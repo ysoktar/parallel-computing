@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp shuffle ve warp düzeyi işlemler · Lecture 8 · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 8: __shfl_sync, __shfl_up/down/xor_sync, mask, warp içi toplama, slayttaki blok reduction&#x27;ı, __ballot_sync, __activemask, __syncwarp.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="l8-shuffle">
+<main><div class="content">
+
+<h1>Warp shuffle ve warp düzeyi işlemler</h1>
+<p class="lead"><a href="l8-reduction.html">8.1</a>'deki ağacın son 5 adımı tek bir warp'ta geçer ve verimsizdir. Warp shuffle, bir warp'ın thread'lerinin register değerlerini shared memory ve bariyer olmadan doğrudan değiştirmesini sağlar.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Dört shuffle fonksiyonunun (<code>__shfl_sync</code>, <code>_up</code>, <code>_down</code>, <code>_xor</code>) hangi lane'den değer aldığını söylemek.</li>
+    <li>Bir <code>__shfl_down_sync</code> toplamasını lane lane izlemek; aralık dışı lane'in ne aldığını bilmek.</li>
+    <li>Slayttaki blok reduction'ında shuffle'ın, shared memory'nin ve <code>__syncthreads()</code>'in nerede, neden kullanıldığını açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Neden warp düzeyinde?</h2>
+<ul>
+<li>Reduction ağacının son 5 adımında (stride &lt; 32) tek bir warp kalır ve gittikçe boşalır; her adımda shared memory'ye yazıp <code>__syncthreads()</code> ile beklemek pahalıdır.</li>
+<li><strong>Warp-level primitives:</strong> Kepler (2014) ile geldi, CUDA 9 (2018) ile <code>_sync</code> sürümleri. Bir warp'ın thread'leri <strong>register değerlerini doğrudan</strong> değiştirir: shared memory yok, ekstra register yok, tek komut.</li>
+<li><strong>Lane</strong> = thread'in warp içindeki sırası (0–31) = <code>threadIdx.x % warpSize</code> (1D blokta).</li>
+<li><strong>Mask:</strong> katılan lane'leri gösteren 32 bitlik maske; hepsi için <code>0xffffffff</code>. Kaynak ve hedef lane ikisi de katılmalı; koşullu bir dalda shuffle sadece aynı (aktif) daldaki lane'ler arasında çalışır, maske ona göre verilmelidir. Volta ve sonrasında diverge eden dallarda da kullanılabilir.</li>
+</ul>
+
+<h2>Shuffle fonksiyonları</h2>
+<table class="simple"><thead><tr><th>Fonksiyon</th><th>Lane i neyi alır?</th><th>Tipik kullanım</th></tr></thead><tbody>
+<tr><td><code>__shfl_sync(mask, var, srcLane)</code></td><td>srcLane'in <code>var</code>'ı (herkes aynı lane'den okuyabilir)</td><td>yayın (broadcast): <code>__shfl_sync(m, v, 0)</code></td></tr>
+<tr><td><code>__shfl_up_sync(mask, var, delta)</code></td><td>lane i − delta'nın değeri; i − delta &lt; 0 ise kendi değeri</td><td>prefix sum (scan)</td></tr>
+<tr><td><code>__shfl_down_sync(mask, var, delta)</code></td><td>lane i + delta'nın değeri; i + delta ≥ 32 ise kendi değeri</td><td>reduction (sonuç lane 0'da)</td></tr>
+<tr><td><code>__shfl_xor_sync(mask, var, laneMask)</code></td><td>lane i XOR laneMask'in değeri</td><td>butterfly reduction (sonuç her lane'de)</td></tr>
+</tbody></table>
+<p>Hepsinin son isteğe bağlı parametresi <code>width</code> (varsayılan <code>warpSize</code> = 32). Aktif olmayan bir lane'den okunan değer tanımsızdır.</p>
+<p><strong>Diğer ilkel işlemler:</strong> <code>__ballot_sync(mask, pred)</code> predicate'i doğru olan lane'lerin bitleri 1 olan maskeyi döndürür; <code>__activemask()</code> o an aynı komutu yürüten lane'lerin maskesi; <code>__syncwarp()</code> sadece warp içinde bariyer (<code>__syncthreads()</code>'in warp düzeyindeki karşılığı).</p>
+
+<h2>Warp içi toplama adım adım</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Warp toplamı: 5 shuffle, sonuç lane 0&#x27;da">
+int lane = threadIdx.x % 32;
+int v = lane;
+for (int offset = 16; offset &gt; 0; offset /= 2)
+    v += __shfl_down_sync(FULL, v, offset);   // lane i, lane i + offset'in değerini ekler
+if (lane == 0) out[0] = v;
+</pre>
+<ul>
+<li>Slayttaki örnek (8 lane, hepsi 1): offset 4 ⇒ lane 0–3'te 2; offset 2 ⇒ lane 0–1'de 4; offset 1 ⇒ lane 0'da 8. 32 lane için offset 16, 8, 4, 2, 1 ⇒ <strong>log<sub>2</sub>32 = 5 adım</strong>.</li>
+<li>v = lane ile başlarsa: offset 16'dan sonra lane 0 = 0 + 16 = 16, lane 5 = 5 + 21 = 26; lane 20 için 20 + 16 = 36 ≥ 32 ⇒ <strong>kendi değerini</strong> alır: 20 + 20 = 40 (anlamsız ama zararsız; sadece lane 0'ın sonucu kullanılır). Sonunda lane 0 = 0 + 1 + … + 31 = <strong>496</strong>.</li>
+<li><code>__shfl_xor_sync(FULL, v, mask)</code> ile mask = 16, 8, 4, 2, 1 kullanılırsa her lane eşiyle (i ^ mask) toplar ve sonunda <strong>32 lane'in hepsinde</strong> 496 olur.</li>
+<li>Shared memory sürümüyle farkı: dizi yok, adımlar arasında <code>__syncthreads()</code> yok (warp zaten birlikte yürür ve <code>_sync</code> lane'leri eşitler), bank conflict yok, adım başına tek komut.</li>
+</ul>
+
+<h2>Slayttaki blok reduction'ı</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Slayt: reduce_warpShuffle (N parametre olarak eklendi)">
+__global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
+    __shared__ float sdata[32];                  // blokta en fazla 32 warp
+    int tid = threadIdx.x;
+    int idx = threadIdx.x + blockDim.x * blockIdx.x;
+    float val = 0.0f;
+    unsigned mask = 0xFFFFFFFFU;                 // bütün lane'ler katılır
+    int lane = threadIdx.x % warpSize;
+    int warpID = threadIdx.x / warpSize;
+    while (idx &lt; N) {                            // grid-stride döngüsü: her thread'in özel toplamı
+        val += gdata[idx];
+        idx += gridDim.x * blockDim.x;
+    }
+    for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+        val += __shfl_down_sync(mask, val, offset);
+    if (lane == 0) sdata[warpID] = val;          // her warp'tan bir değer
+    __syncthreads();                             // bütün warp'lar yazdı
+    if (warpID == 0) {
+        val = (tid &lt; blockDim.x / warpSize) ? sdata[lane] : 0;
+        for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+            val += __shfl_down_sync(mask, val, offset);
+        if (tid == 0) atomicAdd(out, val);
+    }
+}
+</pre>
+<ol>
+<li><strong>Grid-stride döngüsü:</strong> her thread <code>gridDim.x · blockDim.x</code> adımla birçok elemanı kendi <code>val</code>'ına toplar (thread coarsening gibi); grid N'den küçük olabilir.</li>
+<li><strong>Warp içi shuffle:</strong> her warp'ın toplamı kendi lane 0'ında.</li>
+<li><strong>Shared memory + <code>__syncthreads()</code>:</strong> warp'lar arası veri gerekir (farklı warp'lar); her warp'ın lane 0'ı <code>sdata[warpID]</code>'ye yazar, bariyerle herkes bekler. En fazla 32 warp olduğu için <code>sdata[32]</code> statik.</li>
+<li><strong>Warp 0 toplar:</strong> warp sayısından fazla lane'ler 0 alır (256 thread ⇒ 8 warp ⇒ lane 8–31 sıfır), yine shuffle ile.</li>
+<li><strong>Thread 0, <code>atomicAdd</code></strong> ile blok sonucunu global çıktıya ekler.</li>
+</ol>
+<p><strong>Faydalar (slayt):</strong> shared memory kullanımı azalır ya da kalkar; iki ya da daha fazla komut yerine tek komut; açık senkronizasyon azalır. Başka kullanımlar: yayın, warp düzeyinde prefix sum, atomik toplama (atomic aggregation: bir warp'ın atomiklerini tek atomiğe indirmek).</p>
+
+<h2>Final için açık uçlu sorular</h2>
+<p><strong>1.</strong> 32 lane, başlangıçta <code>v = 2·lane</code>. <code>v += __shfl_down_sync(0xffffffff, v, 16);</code> ve ardından <code>v += __shfl_down_sync(0xffffffff, v, 8);</code> çalışıyor. Lane 0, 3 ve 28'de v kaç olur?</p>
+<div class="hint"><p>1. adım (offset 16): lane i &lt; 16 ⇒ 2i + 2(i+16) = 4i + 32; lane i ≥ 16 ⇒ kendi değeri ⇒ 2i + 2i = 4i. 2. adım (offset 8): lane 0 ⇒ 32 + (lane 8: 4·8 + 32 = 64) = <strong>96</strong>; lane 3 ⇒ (12 + 32) + (lane 11: 44 + 32 = 76) = <strong>120</strong>; lane 28 ⇒ 28 + 8 = 36 ≥ 32 ⇒ kendi değeri: 112 + 112 = <strong>224</strong>. Tuzak: aralık dışı lane 0 almaz, kendi değerini alır.</p></div>
+<p><strong>2.</strong> <code>reduce_warpShuffle</code> 512 thread'lik bloklarla çalışıyor. Blok başına kaç shuffle komutu (warp başına sayın), <code>sdata</code>'nın kaç elemanı dolu? <code>__syncthreads()</code> kaldırılırsa ne olur?</p>
+<div class="hint"><p>16 warp × 5 = 80 warp-shuffle, sonra warp 0'da 5 tane daha ⇒ <strong>85</strong>. <code>sdata[0..15]</code> dolu; warp 0'da lane 16–31 0 kullanır. Bariyer kaldırılırsa warp 0, diğer warp'lar <code>sdata</code>'ya yazmadan okuyabilir (farklı warp'lar, sıra garantisi yok) ⇒ yanlış/eksik toplam. Warp içi shuffle bariyer istemez, warp'lar arası shared erişimi ister.</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p><code>__shfl_down_sync(0xffffffff, v, 4)</code> çağrısında lane 30 hangi değeri alır?</p>
+  <ol>
+    <li data-why="Sıfır gelmez.">0</li>
+    <li data-why="Doğru: kaynak lane aralık dışındaysa değer değişmez.">Kendi v değerini (30 + 4 = 34 ≥ 32)</li>
+    <li data-why="shfl_down sarmaz; sarma __shfl_sync ile srcLane hesaplanarak yapılır.">Lane 2'nin değerini (sarar)</li>
+    <li data-why="Tanımlıdır: kendi değeri.">Tanımsız</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Warp shuffle için hangisi doğru?</p>
+  <ol>
+    <li data-why="Sadece aynı warp&#x27;ın lane&#x27;leri arasında.">Farklı warp'lar arasında veri taşır.</li>
+    <li data-why="Warp içi; _sync ve mask yeter.">Her adımdan sonra __syncthreads() gerekir.</li>
+    <li data-why="Doğru: aktif olmayan lane&#x27;den okunan değer tanımsızdır.">Register'ları shared memory kullanmadan lane'ler arasında paylaştırır; kaynak lane de katılmalıdır.</li>
+    <li data-why="float ve diğer türlerle de çalışır.">Sadece int türüyle çalışır.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>
