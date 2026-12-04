@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final soru tipleri (CUDA) · Paralel Hesaplama</title>
+<meta name="description" content="Final için soru tipleri: GPU kaynak hesabı, launch configuration ve GPU&#x27;ya göre warp, execution modeli ve kapsam, shared memory ile yeniden yazma, warp divergence, CUDA stream&#x27;leri, warp shuffle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="final-types">
+<main><div class="content">
+
+<h1>Final soru tipleri (CUDA)</h1>
+<p class="lead">Hocanın söylediği final soru tiplerine göre çalışma sayfası: her tip için formül ya da kural, çözümlü örnek ve çözümü gizli alıştırma. Bütün dönemin özeti için <a href="final-review.html">finale hazırlık</a>, zor sorular için <a href="final-prep.html">deli gibi finale hazırlık</a>.</p>
+
+<div class="callout gotcha" data-label="Final: 5 Aralık 17:30–19:30, Mavi Amfi"><p><strong>Sınav tamamen CUDA</strong>; CPU tarafında multithreading sorusu yok; <strong>CUDA stream'leri ile ilgili soru var</strong>. Her başlıkta önce kural/formül, sonra çözümlü örnek, sonra çözümü gizli alıştırma. Ayrıntılar bağlantılı alt sayfalarda.</p></div>
+
+<h2>1 · GPU kaynak hesabı</h2>
+<p>İki ayrı hesap var, karıştırmayın: <strong>grid'de başlattığın</strong> toplam blok/thread/warp ile <strong>bir SM'ye aynı anda yerleşebilen</strong> blok sayısı.</p>
+<div class="formula-box">thread/blok = blockDim.x · blockDim.y · blockDim.z
+warp/blok   = ⌈thread/blok ÷ 32⌉
+toplam blok = gridDim.x · gridDim.y · gridDim.z
+toplam warp = toplam blok · warp/blok
+
+register/blok = register/thread · thread/blok
+blok/SM (register) = ⌊register/SM ÷ register/blok⌋
+blok/SM (shared)   = ⌊shared/SM ÷ shared/blok⌋
+blok/SM (thread)   = ⌊thread/SM ÷ thread/blok⌋
+blok/SM (warp)     = ⌊warp/SM ÷ warp/blok⌋
+blok/SM = min(yukarıdakiler, blok/SM sınırı)
+occupancy = blok/SM · warp/blok ÷ warp/SM</div>
+<p>Soruda donanımın ayırma birimi (ör. register'lar 256'lık gruplar hâlinde) verilirse önce o birime yuvarlayın. Bütün grid'in kaç "dalga"da biteceği: toplam blok ÷ (blok/SM · SM sayısı), yukarı yuvarla.</p>
+<p><strong>Çözümlü örnek.</strong> <code>kernel&lt;&lt;&lt;dim3(10, 8), dim3(16, 16)&gt;&gt;&gt;</code>; thread başına 32 register, blok başına 12 KB shared. SM: 2048 thread, 64 warp, 32 blok, 65.536 register, 96 KB shared; GPU'da 20 SM. Grid toplamları? Blok/SM, occupancy? Grid kaç dalgada biter? Shared 16 KB olsaydı?</p>
+<div class="hint"><p><strong>Grid:</strong> 256 thread/blok, 8 warp/blok, 80 blok, 20.480 thread, 640 warp. <strong>SM:</strong> thread 2048/256 = 8; warp 64/8 = 8; register 256·32 = 8192 ⇒ 65536/8192 = 8; shared 96/12 = 8; blok sınırı 32 ⇒ <strong>8 blok/SM</strong> = 64 warp = <strong>%100</strong>. Bir anda 20·8 = 160 blok sığar ⇒ 80 blok <strong>tek dalgada</strong> (SM'lerin yarısı kadar dolu). Shared 16 KB ⇒ 96/16 = 6 ⇒ 6 blok = 48 warp = <strong>%75</strong>; sınırlayan shared.</p></div>
+<p><strong>Alıştırma.</strong> N = 100.000 eleman, blok 384 thread, thread başına 48 register, shared yok. SM: 1536 thread, 48 warp, 16 blok, 65.536 register. (a) Grid kaç blok, kaç warp? (b) Blok/SM ve occupancy? (c) Register 40'a inerse?</p>
+<div class="hint"><p>(a) ⌈100000/384⌉ = <strong>261 blok</strong> (260,4), 12 warp/blok ⇒ <strong>3132 warp</strong>; son blokta 100000 − 260·384 = 160 geçerli thread. (b) thread 1536/384 = 4; warp 48/12 = 4; register 384·48 = 18432 ⇒ 65536/18432 = 3,55 ⇒ <strong>3</strong> ⇒ 3 blok = 36 warp / 48 = <strong>%75</strong> (sınırlayan register). (c) 384·40 = 15360 ⇒ 4,26 ⇒ 4 ⇒ 48 warp = <strong>%100</strong>.</p></div>
+
+<h2>2 · Launch configuration ve GPU'ya göre warp</h2>
+<ul>
+<li><code>kernel&lt;&lt;&lt;grid, block, sharedBytes, stream&gt;&gt;&gt;(…)</code>: grid ve blok <code>dim3</code> ya da int; üçüncüsü <strong>dinamik shared memory</strong> baytı (kernel'de <code>extern __shared__ float s[];</code>), dördüncüsü stream (<a href="l8-streams.html">8.3</a>). Son ikisi verilmezse 0.</li>
+<li>Grid = ⌈N / blok⌉ ve kernel'de <code>if (i &lt; N)</code>. Blok boyutu 32'nin katı olsun (kısmi warp tam slot kaplar). Sınırlar: blok başına ≤ 1024 thread (x, y ≤ 1024, z ≤ 64); grid x ≤ 2<sup>31</sup> − 1, y, z ≤ 65.535.</li>
+<li><strong>GPU özelliklerine göre warp:</strong> warp boyu <code>warpSize</code> = 32 (<code>cudaDeviceProp::warpSize</code>). SM başına en fazla warp = SM başına en fazla thread ÷ 32: G80 768 ⇒ 24, GT200 1024 ⇒ 32, Fermi 1536 ⇒ 48, çoğu yeni GPU 2048 ⇒ 64 (bazıları 1536 ⇒ 48). GPU'da aynı anda yerleşik warp = SM sayısı × warp/SM. Bu değerler <code>cudaGetDeviceProperties</code> ile okunur (<code>maxThreadsPerMultiProcessor</code>, <code>multiProcessorCount</code>, <code>regsPerMultiprocessor</code>, <code>sharedMemPerMultiprocessor</code>).</li>
+<li>İyi bir blok boyutu SM'nin thread sınırını tam bölmeli ve blok/SM sınırına takılmamalıdır.</li>
+</ul>
+<p><strong>Alıştırma.</strong> SM başına 1536 thread ve en fazla 16 blok olan bir GPU'da (register/shared sınırlamıyor) blok boyutu 64, 128, 512 ve 1024 için SM başına kaç warp yerleşir, occupancy nedir? Hangisi en kötü?</p>
+<div class="hint"><p>48 warp/SM. <strong>64:</strong> 1536/64 = 24 ama blok sınırı 16 ⇒ 16·2 = 32 warp = %66,7. <strong>128:</strong> 12 blok ⇒ 48 warp = %100. <strong>512:</strong> 3 blok ⇒ 48 = %100. <strong>1024:</strong> 1536/1024 = 1 blok ⇒ 32 warp = %66,7 (ikinci blok sığmaz). En kötü 64 ve 1024 (eşit). Ders: çok küçük blok blok sınırına, çok büyük blok bölünmezliğe takılır.</p></div>
+
+<h2>3 · Execution modeli ve değişken kapsamı</h2>
+<table class="simple"><thead><tr><th>İfade / değişken</th><th>Kapsam ya da değerin dağılımı</th></tr></thead><tbody>
+<tr><td><code>threadIdx</code></td><td>her thread'in blok içindeki koordinatı; blokta her thread'de farklı, bloklar arasında aynı değerler tekrar eder</td></tr>
+<tr><td><code>blockIdx</code></td><td>aynı bloktaki thread'lerde aynı, bloklar arasında değişir</td></tr>
+<tr><td><code>blockDim</code></td><td>normal kernel çağrısında bütün bloklarda aynı (tek değer)</td></tr>
+<tr><td><code>gridDim</code></td><td>kernel çağrısının tamamında aynı (tek değer)</td></tr>
+<tr><td>kernel içindeki normal yerel değişken</td><td>thread başına bir kopya (register ya da local)</td></tr>
+<tr><td><code>__shared__</code> değişken</td><td>blok başına bir kopya, blok yaşadıkça</td></tr>
+<tr><td>global bellekteki nesne (<code>__device__</code>, cudaMalloc)</td><td>tek kopya; bütün thread'ler ve host erişir; kernel çağrıları boyunca kalır</td></tr>
+<tr><td><code>__constant__</code></td><td>tek kopya, kernel'den salt okunur, host yazar</td></tr>
+</tbody></table>
+<p>Sorunun ne istediğine dikkat: "kaç <em>farklı değer</em>" (<code>blockDim</code>: 1) ile "kaç <em>kopya</em>" (yerel değişken: thread sayısı kadar) ayrı sorulardır.</p>
+<p><strong>Alıştırma.</strong> <code>k&lt;&lt;&lt;dim3(4, 2), dim3(16, 8)&gt;&gt;&gt;()</code>; kernel'de <code>int x;</code>, <code>__shared__ float s[64];</code> ve dosyada <code>__device__ float g;</code>. (a) <code>blockIdx</code>, <code>threadIdx</code>, <code>threadIdx.x</code>, <code>blockDim</code>, <code>gridDim</code> kaç farklı değer alır? (b) <code>x</code>, <code>s</code>, <code>g</code>'nin kaç kopyası var; <code>s</code> toplam kaç float?</p>
+<div class="hint"><p>(a) <code>blockIdx</code>: 4·2 = <strong>8</strong>; <code>threadIdx</code>: 16·8 = <strong>128</strong> (her blokta aynı 128 değer); <code>threadIdx.x</code>: <strong>16</strong>; <code>blockDim</code>: <strong>1</strong> (16, 8, 1); <code>gridDim</code>: <strong>1</strong> (4, 2, 1). (b) Toplam 8·128 = 1024 thread ⇒ <code>x</code>: <strong>1024 kopya</strong>; <code>s</code>: blok başına bir ⇒ <strong>8 kopya</strong> = 8·64 = <strong>512 float</strong> (2 KB); <code>g</code>: <strong>1</strong>.</p></div>
+
+<h2>4 · Kernel'i shared memory ile yeniden yazmak</h2>
+<p>Tarif: (1) hangi global veriyi bloktaki thread'lerin <em>tekrar tekrar</em> okuduğunu bul; (2) o bölgeyi (gerekirse halo ile) işbirliğiyle shared'a <strong>bir kez</strong> yükle, sınır dışına 0; (3) <code>__syncthreads()</code> (herkes ulaşmalı, erken return yok); (4) hesabı shared'dan yap; (5) karo bir döngüde yeniden yükleniyorsa hesaptan sonra ikinci bariyer. Avantajı sayıyla göster: global okuma/çıktı önce ve sonra.</p>
+<pre class="code" data-run="stencil1d.cu" data-title="1D stencil (R = 3): shared memory sürümü">
+__global__ void stencilShared(const float* in, float* out, int n) {
+    __shared__ float s[BLOCK + 2 * R];
+    int g = blockIdx.x * blockDim.x + threadIdx.x;   // global indeks
+    int l = threadIdx.x + R;                         // shared dizideki indeks (solda R halo)
+    s[l] = (g &lt; n) ? in[g] : 0;                      // her thread kendi elemanını yükler
+    if (threadIdx.x &lt; R) {                           // ilk R thread iki halo'yu da yükler
+        s[l - R]     = (g - R &gt;= 0) ? in[g - R] : 0;
+        s[l + BLOCK] = (g + BLOCK &lt; n) ? in[g + BLOCK] : 0;
+    }
+    __syncthreads();                                 // karo ve halo'su tamam
+    if (g &lt; n) {
+        float sum = 0;
+        for (int k = -R; k &lt;= R; k++)
+            sum += s[l + k];                         // 2R+1 okumanın hepsi shared'dan
+        out[g] = sum;
+    }
+}
+</pre>
+<p><strong>Alıştırma.</strong> Bu kernel için: (a) naive sürümde çıktı başına kaç global okuma, shared sürümde blok başına ve çıktı başına kaç? (b) Neden tek bariyer yeterli? (c) Naive sürümde <code>if (g &gt;= n) return;</code> sorun değilken burada neden olur?</p>
+<div class="hint"><p>(a) Naive: 2R + 1 = <strong>7</strong>. Shared: blok başına 256 + 2·3 = <strong>262</strong> ⇒ çıktı başına ≈ <strong>1,02</strong> ⇒ yaklaşık 6,8 kat az. (b) Karo bir kez yüklenip bir kez kullanılıyor; üzerine yazan bir sonraki faz yok ⇒ ikinci bariyer (write-after-read) gerekmez. (c) Burada bariyer var: return eden thread'ler <code>__syncthreads()</code>'e ulaşmaz (tanımsız) ve son bloktaki halo/eleman yüklemeleri eksik kalır. Bu yüzden yükleme sınır kontrolüyle yapılır, herkes bariyere gelir, sadece yazma <code>if</code> içinde.</p></div>
+
+<h2>5 · Warp divergence hesabı</h2>
+<p>Yöntem: (1) her warp'ın lineer id aralığını yaz (warp w: 32w … 32w + 31; 2D blokta id = y·Bx + x); (2) koşulu bu aralıkta değerlendir; (3) warp'ta hem true hem false varsa <strong>diverge eder</strong>: iki dal sırayla yürür, her geçişte sadece o dalın thread'leri aktif. Hepsi aynıysa tek dal, divergence yok.</p>
+<table class="simple"><thead><tr><th>Koşul (128 thread, 4 warp)</th><th>Diverge eden warp</th><th>Dal geçişlerinde aktif thread (warp başına)</th></tr></thead><tbody>
+<tr><td><code>t % 4 == 0</code></td><td>4</td><td>if: 8, else: 24</td></tr>
+<tr><td><code>t &lt; 40</code></td><td>1 (warp 1)</td><td>warp 1: if 8, else 24; diğerleri tek geçiş 32</td></tr>
+<tr><td><code>t / 32 == 2</code></td><td>0</td><td>her warp tek geçiş, 32</td></tr>
+<tr><td><code>t % 32 &lt; 20</code></td><td>4</td><td>if: 20, else: 12</td></tr>
+<tr><td><code>if (t &lt; 64) { if (t % 2) A; else B; }</code></td><td>2 (warp 0, 1)</td><td>warp 0–1: A 16, B 16; warp 2–3 dışarıda kalır (hiç girmez)</td></tr>
+</tbody></table>
+<p>Reduction kernellerinin adım adım divergence tablosu: <a href="l8-reduction.html">8.1</a>. Verim (kullanım) = aktif thread ÷ (geçiş sayısı · 32).</p>
+<p><strong>Alıştırma.</strong> Blok (16, 16), <code>if (threadIdx.x &lt; 4) A(); else B();</code>. Kaç warp diverge eder, her warp'ta A ve B geçişlerinde kaç thread aktif, verim nedir? <code>threadIdx.y &lt; 4</code> olsaydı?</p>
+<div class="hint"><p>Her warp = 2 satır × 16 sütun. x &lt; 4 her satırda 4 thread ⇒ warp başına A'da 8, B'de 24 aktif; <strong>8 warp'ın hepsi</strong> diverge eder; iki geçiş ⇒ verim 32/64 = %50 (her iki dal da ayrı geçiş). <code>threadIdx.y &lt; 4</code>: satır 0–3 = warp 0–1 tamamen A, warp 2–7 tamamen B ⇒ <strong>divergence yok</strong>.</p></div>
+
+<h2>6 · CUDA stream'leri: kopya ve hesabı örtüştürmek</h2>
+<ul>
+<li>Pinned host bellek (<code>cudaMallocHost</code>/<code>cudaHostAlloc</code>, <code>cudaFreeHost</code>) + <code>cudaStreamCreate</code> + <code>cudaMemcpyAsync(…, stream)</code> + <code>kernel&lt;&lt;&lt;g, b, 0, stream&gt;&gt;&gt;</code> + <code>cudaStreamSynchronize</code>/<code>cudaDeviceSynchronize</code>.</li>
+<li>Aynı stream sıralı, farklı stream'ler örtüşebilir; varsayılan stream diğerleriyle senkronize olur.</li>
+<li>Süre: örtüşmesiz H + K + D; k parça ve üç motorla ≈ h + c + d + (k − 1)·max(h, c, d).</li>
+<li>CPU işini stream'e bağlamak: <code>cudaLaunchHostFunc</code> (callback'te CUDA çağrısı yok). Managed bellek: <code>cudaMallocManaged</code>, okumadan önce <code>cudaDeviceSynchronize</code>.</li>
+</ul>
+<p>Ayrıntı, kod ve soru: <a href="l8-streams.html">8.3</a>.</p>
+<p><strong>Alıştırma.</strong> Bir görüntü işleme hattında H2D 10 ms, kernel 20 ms, D2H 10 ms. (a) Stream'siz? (b) 5 parça, 3 motor? (c) Kernel'i 2 kat hızlandırınca (b)?</p>
+<div class="hint"><p>(a) <strong>40 ms</strong>. (b) h = 2, c = 4, d = 2 ⇒ 2 + 4 + 2 + 4·4 = <strong>24 ms</strong>. (c) c = 2 ⇒ 2 + 2 + 2 + 4·2 = <strong>14 ms</strong>: burada darboğaz kernel olduğu için hızlandırmak çok kazandırır (8.3'teki örneğin tersi).</p></div>
+
+<h2>7 · Warp shuffle</h2>
+<ul>
+<li><code>__shfl_sync(m, v, src)</code> src lane'den; <code>__shfl_up_sync(m, v, d)</code> lane i − d'den; <code>__shfl_down_sync(m, v, d)</code> lane i + d'den (aralık dışıysa kendi değeri); <code>__shfl_xor_sync(m, v, x)</code> lane i ^ x'ten. Mask hepsi için <code>0xffffffff</code>.</li>
+<li>Warp toplamı: <code>for (offset = 16; offset &gt; 0; offset /= 2) v += __shfl_down_sync(m, v, offset);</code> ⇒ 5 adım, sonuç lane 0'da; xor ile her lane'de.</li>
+<li>Blok toplamı: warp'lar shuffle ile, lane 0'lar <code>sdata[warpID]</code>'ye, <code>__syncthreads()</code>, warp 0 yine shuffle, thread 0 <code>atomicAdd</code>.</li>
+</ul>
+<p>Ayrıntı ve iz sürme soruları: <a href="l8-shuffle.html">8.2</a>.</p>
+<p><strong>Alıştırma.</strong> 32 lane'de <code>v = 1</code>. <code>v += __shfl_xor_sync(0xffffffff, v, 16);</code> ve <code>v += __shfl_xor_sync(0xffffffff, v, 8);</code> sonrası lane 0, 7 ve 31'de v kaç? Beş adımın sonunda?</p>
+<div class="hint"><p>xor'da her lane'in bir eşi vardır, aralık dışı yok: 1. adım herkes 2, 2. adım herkes 4 ⇒ lane 0, 7, 31: <strong>4, 4, 4</strong>. Beş adım sonunda her lane'de <strong>32</strong>. (<code>shfl_down</code> ile ise sadece lane 0 32 olurdu.)</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p><code>&lt;&lt;&lt;dim3(8, 4), dim3(32, 4)&gt;&gt;&gt;</code> ile toplam warp sayısı ve <code>gridDim</code>'in kaç farklı değeri var?</p>
+  <ol>
+    <li data-why="gridDim tek değerdir.">128 warp, 32 değer</li>
+    <li data-why="32 blok × 4 warp = 128.">32 warp, 1 değer</li>
+    <li data-why="Doğru: blok 128 thread = 4 warp, 32 blok ⇒ 128 warp; gridDim (8, 4, 1) her yerde aynı.">128 warp, 1 değer</li>
+    <li data-why="4096 thread sayısıdır.">4096 warp, 1 değer</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Bir kernel'de <code>__shared__ int c;</code> var ve 50 blok başlatılıyor. <code>c</code>'nin kaç kopyası vardır?</p>
+  <ol>
+    <li data-why="Tek kopya global bellek için geçerli.">1</li>
+    <li data-why="Doğru: her blok kendi shared kopyasını görür; aynı anda yerleşik olanlar kadar fiziksel olarak bulunur.">50 (blok başına bir)</li>
+    <li data-why="O, yerel değişkenin kopya sayısı.">blok başına thread sayısı kadar</li>
+    <li data-why="Yerel değişken için doğru olurdu.">Toplam thread sayısı kadar</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>
