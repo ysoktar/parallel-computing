@@ -67,6 +67,7 @@ export const NAV = [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },
   ] },
   { part: "Sınav", part_en: "Exams", short: "Final", short_en: "Final", items: [
+    { id: "final-types", title: "Final soru tipleri (CUDA)", title_en: "Final question types (CUDA)", desc: "Kaynak hesabı, launch config, kapsam, shared ile yeniden yazma, divergence, stream'ler, warp shuffle.", desc_en: "Resources, launch config, scope, shared-memory rewrites, divergence, streams, warp shuffle." },
     { id: "final-review", title: "Finale hazırlık", title_en: "Final review", desc: "Her dersin ana fikirleri, sık hataları, final soruları ve sınamaları tek sayfada.", desc_en: "Every lecture's key ideas, common mistakes, final questions and quizzes on one page." },
     { id: "final-prep", title: "Deli gibi finale hazırlık", title_en: "All-out final prep", desc: "Bütün dersin ayrıntılı özeti ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "A detailed summary of the whole course and hard questions that combine topics; hidden solutions." },
     { id: "quiz-cuda", title: "CUDA quiz: çözümlü sorular", title_en: "CUDA quiz: solved questions", desc: "31 soru, son konulardan başlayarak; çözümleri gizli.", desc_en: "31 questions, latest topics first; hidden solutions." },

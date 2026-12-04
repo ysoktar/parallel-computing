@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final question types (CUDA) · Parallel Computing</title>
+<meta name="description" content="Question types for the final: GPU resource calculations, launch configuration and warps per GPU, the execution model and scope, rewriting with shared memory, warp divergence, CUDA streams, warp shuffle.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/theme-init.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="final-types">
+<main><div class="content">
+
+<h1>Final question types (CUDA)</h1>
+<p class="lead">A study page built around the final's question types announced by the instructor: for each type a formula or rule, a worked example and practice with hidden solutions. For the whole-term summary see <a href="final-review.html">final review</a>, for hard questions <a href="final-prep.html">all-out final prep</a>.</p>
+
+<div class="callout gotcha" data-label="Final: 5 December 17:30–19:30, Mavi Amfi"><p><strong>The exam is entirely CUDA</strong>; no CPU multithreading question; <strong>there is a question on CUDA streams</strong>. Each section gives the rule/formula first, then a worked example, then practice with hidden solutions. Details are in the linked subpages.</p></div>
+
+<h2>1 · GPU resource calculations</h2>
+<p>There are two separate calculations; do not mix them up: the total blocks/threads/warps <strong>you launch in the grid</strong>, and the number of blocks that <strong>fit on one SM at the same time</strong>.</p>
+<div class="formula-box">threads/block = blockDim.x · blockDim.y · blockDim.z
+warps/block   = ⌈threads/block ÷ 32⌉
+total blocks  = gridDim.x · gridDim.y · gridDim.z
+total warps   = total blocks · warps/block
+
+registers/block = registers/thread · threads/block
+blocks/SM (registers) = ⌊registers/SM ÷ registers/block⌋
+blocks/SM (shared)    = ⌊shared/SM ÷ shared/block⌋
+blocks/SM (threads)   = ⌊threads/SM ÷ threads/block⌋
+blocks/SM (warps)     = ⌊warps/SM ÷ warps/block⌋
+blocks/SM = min(the above, the blocks/SM limit)
+occupancy = blocks/SM · warps/block ÷ warps/SM</div>
+<p>If the question gives the hardware's allocation unit (e.g. registers in groups of 256), round to that unit first. How many "waves" the whole grid takes: total blocks ÷ (blocks/SM · number of SMs), rounded up.</p>
+<p><strong>Worked example.</strong> <code>kernel&lt;&lt;&lt;dim3(10, 8), dim3(16, 16)&gt;&gt;&gt;</code>; 32 registers per thread, 12 KB shared per block. SM: 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared; 20 SMs on the GPU. Grid totals? Blocks/SM, occupancy? How many waves? What if shared were 16 KB?</p>
+<div class="hint"><p><strong>Grid:</strong> 256 threads/block, 8 warps/block, 80 blocks, 20,480 threads, 640 warps. <strong>SM:</strong> threads 2048/256 = 8; warps 64/8 = 8; registers 256·32 = 8192 ⇒ 65536/8192 = 8; shared 96/12 = 8; block limit 32 ⇒ <strong>8 blocks/SM</strong> = 64 warps = <strong>100%</strong>. 20·8 = 160 blocks fit at once ⇒ the 80 blocks run in <strong>one wave</strong> (half the capacity). Shared 16 KB ⇒ 96/16 = 6 ⇒ 6 blocks = 48 warps = <strong>75%</strong>; shared is the limit.</p></div>
+<p><strong>Practice.</strong> N = 100,000 elements, blocks of 384 threads, 48 registers per thread, no shared memory. SM: 1536 threads, 48 warps, 16 blocks, 65,536 registers. (a) Grid blocks and warps? (b) Blocks/SM and occupancy? (c) With 40 registers?</p>
+<div class="hint"><p>(a) ⌈100000/384⌉ = <strong>261 blocks</strong> (260.4), 12 warps/block ⇒ <strong>3132 warps</strong>; the last block has 100000 − 260·384 = 160 valid threads. (b) threads 1536/384 = 4; warps 48/12 = 4; registers 384·48 = 18432 ⇒ 65536/18432 = 3.55 ⇒ <strong>3</strong> ⇒ 3 blocks = 36 warps / 48 = <strong>75%</strong> (registers limit). (c) 384·40 = 15360 ⇒ 4.26 ⇒ 4 ⇒ 48 warps = <strong>100%</strong>.</p></div>
+
+<h2>2 · Launch configuration and warps per GPU</h2>
+<ul>
+<li><code>kernel&lt;&lt;&lt;grid, block, sharedBytes, stream&gt;&gt;&gt;(…)</code>: grid and block are <code>dim3</code> or int; the third is the <strong>dynamic shared memory</strong> in bytes (in the kernel <code>extern __shared__ float s[];</code>), the fourth the stream (<a href="l8-streams.html">8.3</a>). The last two default to 0.</li>
+<li>Grid = ⌈N / block⌉ and <code>if (i &lt; N)</code> in the kernel. Make the block size a multiple of 32 (a partial warp takes a full slot). Limits: ≤ 1024 threads per block (x, y ≤ 1024, z ≤ 64); grid x ≤ 2<sup>31</sup> − 1, y, z ≤ 65,535.</li>
+<li><strong>Warps per GPU:</strong> the warp size is <code>warpSize</code> = 32 (<code>cudaDeviceProp::warpSize</code>). Max warps per SM = max threads per SM ÷ 32: G80 768 ⇒ 24, GT200 1024 ⇒ 32, Fermi 1536 ⇒ 48, most newer GPUs 2048 ⇒ 64 (some 1536 ⇒ 48). Warps resident on the whole GPU = number of SMs × warps/SM. These values come from <code>cudaGetDeviceProperties</code> (<code>maxThreadsPerMultiProcessor</code>, <code>multiProcessorCount</code>, <code>regsPerMultiprocessor</code>, <code>sharedMemPerMultiprocessor</code>).</li>
+<li>A good block size divides the SM's thread limit exactly and does not run into the blocks/SM limit.</li>
+</ul>
+<p><strong>Practice.</strong> On a GPU with 1536 threads and at most 16 blocks per SM (registers/shared do not limit), how many warps are resident per SM, and what is the occupancy, for block sizes 64, 128, 512 and 1024? Which is worst?</p>
+<div class="hint"><p>48 warps/SM. <strong>64:</strong> 1536/64 = 24 but the block limit is 16 ⇒ 16·2 = 32 warps = 66.7%. <strong>128:</strong> 12 blocks ⇒ 48 warps = 100%. <strong>512:</strong> 3 blocks ⇒ 48 = 100%. <strong>1024:</strong> 1536/1024 = 1 block ⇒ 32 warps = 66.7% (a second block does not fit). Worst: 64 and 1024 (equal). Lesson: tiny blocks hit the block limit, huge blocks do not divide the thread limit.</p></div>
+
+<h2>3 · The execution model and variable scope</h2>
+<table class="simple"><thead><tr><th>Expression / variable</th><th>Scope or how the value is distributed</th></tr></thead><tbody>
+<tr><td><code>threadIdx</code></td><td>each thread's coordinate in its block; different for every thread of a block, the same values repeat across blocks</td></tr>
+<tr><td><code>blockIdx</code></td><td>the same for threads of one block, varies across blocks</td></tr>
+<tr><td><code>blockDim</code></td><td>the same in every block of a normal launch (one value)</td></tr>
+<tr><td><code>gridDim</code></td><td>the same in the whole launch (one value)</td></tr>
+<tr><td>an ordinary local variable in a kernel</td><td>one copy per thread (register or local)</td></tr>
+<tr><td>a <code>__shared__</code> variable</td><td>one copy per block, for the block's lifetime</td></tr>
+<tr><td>an object in global memory (<code>__device__</code>, cudaMalloc)</td><td>one copy; every thread and the host can access it; persists across launches</td></tr>
+<tr><td><code>__constant__</code></td><td>one copy, read-only for kernels, written by the host</td></tr>
+</tbody></table>
+<p>Read what the question asks: "how many <em>different values</em>" (<code>blockDim</code>: 1) and "how many <em>copies</em>" (a local variable: as many as threads) are different questions.</p>
+<p><strong>Practice.</strong> <code>k&lt;&lt;&lt;dim3(4, 2), dim3(16, 8)&gt;&gt;&gt;()</code>; the kernel has <code>int x;</code> and <code>__shared__ float s[64];</code>, and the file <code>__device__ float g;</code>. (a) How many different values do <code>blockIdx</code>, <code>threadIdx</code>, <code>threadIdx.x</code>, <code>blockDim</code>, <code>gridDim</code> take? (b) How many copies of <code>x</code>, <code>s</code>, <code>g</code>; how many floats of <code>s</code> in total?</p>
+<div class="hint"><p>(a) <code>blockIdx</code>: 4·2 = <strong>8</strong>; <code>threadIdx</code>: 16·8 = <strong>128</strong> (the same 128 values in every block); <code>threadIdx.x</code>: <strong>16</strong>; <code>blockDim</code>: <strong>1</strong> (16, 8, 1); <code>gridDim</code>: <strong>1</strong> (4, 2, 1). (b) 8·128 = 1024 threads ⇒ <code>x</code>: <strong>1024 copies</strong>; <code>s</code>: one per block ⇒ <strong>8 copies</strong> = 8·64 = <strong>512 floats</strong> (2 KB); <code>g</code>: <strong>1</strong>.</p></div>
+
+<h2>4 · Rewriting a kernel with shared memory</h2>
+<p>Recipe: (1) find the global data that the block's threads read <em>again and again</em>; (2) load that region (with a halo if needed) cooperatively into shared memory <strong>once</strong>, 0 outside the bounds; (3) <code>__syncthreads()</code> (everyone must reach it, no early return); (4) compute from shared memory; (5) if the tile is reloaded in a loop, a second barrier after the computation. Show the benefit with numbers: global reads per output before and after.</p>
+<pre class="code" data-run="stencil1d.cu" data-title="1D stencil (R = 3): the shared-memory version">
+__global__ void stencilShared(const float* in, float* out, int n) {
+    __shared__ float s[BLOCK + 2 * R];
+    int g = blockIdx.x * blockDim.x + threadIdx.x;   // global index
+    int l = threadIdx.x + R;                         // index in the shared array (R slots of left halo)
+    s[l] = (g &lt; n) ? in[g] : 0;                      // every thread loads its own element
+    if (threadIdx.x &lt; R) {                           // the first R threads also load both halos
+        s[l - R]     = (g - R &gt;= 0) ? in[g - R] : 0;
+        s[l + BLOCK] = (g + BLOCK &lt; n) ? in[g + BLOCK] : 0;
+    }
+    __syncthreads();                                 // the tile and its halo are complete
+    if (g &lt; n) {
+        float sum = 0;
+        for (int k = -R; k &lt;= R; k++)
+            sum += s[l + k];                         // all 2R+1 reads from shared memory
+        out[g] = sum;
+    }
+}
+</pre>
+<p><strong>Practice.</strong> For this kernel: (a) global reads per output in the naive version, and per block and per output in the shared version? (b) Why is one barrier enough? (c) Why is <code>if (g &gt;= n) return;</code> fine in the naive version but not here?</p>
+<div class="hint"><p>(a) Naive: 2R + 1 = <strong>7</strong>. Shared: 256 + 2·3 = <strong>262</strong> per block ⇒ ≈ <strong>1.02</strong> per output ⇒ about 6.8 times fewer. (b) The tile is loaded once and used once; no next phase overwrites it ⇒ no second (write-after-read) barrier. (c) Here there is a barrier: returning threads would not reach <code>__syncthreads()</code> (undefined), and the last block's halo/element loads would be missing. So the loads use bounds checks, everyone reaches the barrier, and only the write is inside the <code>if</code>.</p></div>
+
+<h2>5 · Warp divergence calculations</h2>
+<p>Method: (1) write each warp's linear id range (warp w: 32w … 32w + 31; in a 2D block id = y·Bx + x); (2) evaluate the condition over that range; (3) if a warp has both true and false it <strong>diverges</strong>: the two branches run in turn, with only that branch's threads active in each pass. If all agree, one branch, no divergence.</p>
+<table class="simple"><thead><tr><th>Condition (128 threads, 4 warps)</th><th>Diverging warps</th><th>Active threads per branch pass (per warp)</th></tr></thead><tbody>
+<tr><td><code>t % 4 == 0</code></td><td>4</td><td>if: 8, else: 24</td></tr>
+<tr><td><code>t &lt; 40</code></td><td>1 (warp 1)</td><td>warp 1: if 8, else 24; the others one pass of 32</td></tr>
+<tr><td><code>t / 32 == 2</code></td><td>0</td><td>one pass of 32 in every warp</td></tr>
+<tr><td><code>t % 32 &lt; 20</code></td><td>4</td><td>if: 20, else: 12</td></tr>
+<tr><td><code>if (t &lt; 64) { if (t % 2) A; else B; }</code></td><td>2 (warps 0, 1)</td><td>warps 0–1: A 16, B 16; warps 2–3 skip it entirely</td></tr>
+</tbody></table>
+<p>The step-by-step divergence tables of the reduction kernels: <a href="l8-reduction.html">8.1</a>. Efficiency (utilisation) = active threads ÷ (passes · 32).</p>
+<p><strong>Practice.</strong> Block (16, 16), <code>if (threadIdx.x &lt; 4) A(); else B();</code>. How many warps diverge, how many threads are active in the A and B passes of each warp, what is the efficiency? And for <code>threadIdx.y &lt; 4</code>?</p>
+<div class="hint"><p>Each warp = 2 rows × 16 columns. x &lt; 4 gives 4 threads per row ⇒ 8 active in A, 24 in B per warp; <strong>all 8 warps</strong> diverge; two passes ⇒ efficiency 32/64 = 50% (each branch a separate pass). <code>threadIdx.y &lt; 4</code>: rows 0–3 = warps 0–1 entirely A, warps 2–7 entirely B ⇒ <strong>no divergence</strong>.</p></div>
+
+<h2>6 · CUDA streams: overlapping copies and computation</h2>
+<ul>
+<li>Pinned host memory (<code>cudaMallocHost</code>/<code>cudaHostAlloc</code>, <code>cudaFreeHost</code>) + <code>cudaStreamCreate</code> + <code>cudaMemcpyAsync(…, stream)</code> + <code>kernel&lt;&lt;&lt;g, b, 0, stream&gt;&gt;&gt;</code> + <code>cudaStreamSynchronize</code>/<code>cudaDeviceSynchronize</code>.</li>
+<li>One stream is ordered, different streams may overlap; the default stream synchronises with the others.</li>
+<li>Time: H + K + D without overlap; with k chunks and three engines ≈ h + c + d + (k − 1)·max(h, c, d).</li>
+<li>Chaining CPU work to a stream: <code>cudaLaunchHostFunc</code> (no CUDA calls in the callback). Managed memory: <code>cudaMallocManaged</code>, <code>cudaDeviceSynchronize</code> before reading.</li>
+</ul>
+<p>Details, code and questions: <a href="l8-streams.html">8.3</a>.</p>
+<p><strong>Practice.</strong> An image-processing pipeline: H2D 10 ms, kernel 20 ms, D2H 10 ms. (a) Without streams? (b) 5 chunks, 3 engines? (c) (b) with a 2 times faster kernel?</p>
+<div class="hint"><p>(a) <strong>40 ms</strong>. (b) h = 2, c = 4, d = 2 ⇒ 2 + 4 + 2 + 4·4 = <strong>24 ms</strong>. (c) c = 2 ⇒ 2 + 2 + 2 + 4·2 = <strong>14 ms</strong>: here the kernel is the bottleneck, so speeding it up pays off a lot (the opposite of the example on 8.3).</p></div>
+
+<h2>7 · Warp shuffle</h2>
+<ul>
+<li><code>__shfl_sync(m, v, src)</code> from lane src; <code>__shfl_up_sync(m, v, d)</code> from lane i − d; <code>__shfl_down_sync(m, v, d)</code> from lane i + d (its own value if out of range); <code>__shfl_xor_sync(m, v, x)</code> from lane i ^ x. Mask <code>0xffffffff</code> for all.</li>
+<li>Warp sum: <code>for (offset = 16; offset &gt; 0; offset /= 2) v += __shfl_down_sync(m, v, offset);</code> ⇒ 5 steps, the result in lane 0; with xor in every lane.</li>
+<li>Block sum: warps with shuffles, lane 0s into <code>sdata[warpID]</code>, <code>__syncthreads()</code>, warp 0 shuffles again, thread 0 <code>atomicAdd</code>.</li>
+</ul>
+<p>Details and tracing questions: <a href="l8-shuffle.html">8.2</a>.</p>
+<p><strong>Practice.</strong> <code>v = 1</code> in all 32 lanes. After <code>v += __shfl_xor_sync(0xffffffff, v, 16);</code> and <code>v += __shfl_xor_sync(0xffffffff, v, 8);</code>, what is v in lanes 0, 7 and 31? After all five steps?</p>
+<div class="hint"><p>With xor every lane has a partner, none is out of range: after step 1 everyone has 2, after step 2 everyone 4 ⇒ lanes 0, 7, 31: <strong>4, 4, 4</strong>. After five steps every lane holds <strong>32</strong>. (With <code>shfl_down</code> only lane 0 would reach 32.)</p></div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>With <code>&lt;&lt;&lt;dim3(8, 4), dim3(32, 4)&gt;&gt;&gt;</code>, how many warps in total, and how many different values does <code>gridDim</code> take?</p>
+  <ol>
+    <li data-why="gridDim is a single value.">128 warps, 32 values</li>
+    <li data-why="32 blocks × 4 warps = 128.">32 warps, 1 value</li>
+    <li data-why="Correct: a block is 128 threads = 4 warps, 32 blocks ⇒ 128 warps; gridDim (8, 4, 1) is the same everywhere.">128 warps, 1 value</li>
+    <li data-why="4096 is the number of threads.">4096 warps, 1 value</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>A kernel has <code>__shared__ int c;</code> and 50 blocks are launched. How many copies of <code>c</code> exist?</p>
+  <ol>
+    <li data-why="A single copy holds for global memory.">1</li>
+    <li data-why="Correct: every block sees its own shared copy; physically there are as many as resident blocks at a time.">50 (one per block)</li>
+    <li data-why="That is the copy count of a local variable.">as many as threads per block</li>
+    <li data-why="That would be true for a local variable.">As many as total threads</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>
