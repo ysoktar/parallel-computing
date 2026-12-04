@@ -57,8 +57,8 @@ int main() {
         cpuWork = cpuWork * 1664525ULL + i + 1013904223ULL;
 
     cudaStreamSynchronize(stream);                                   // wait only when the result is needed
-    // squares of 0..9 sum to 285, repeated N/10 times (N is not a multiple of 10: the tail adds 0+1+4+9+16+25)
-    printf("callback checksum = %.0f (CPU work %llu)\n", cb.checksum, (unsigned long long)(cpuWork & 0xff));
+    // squares of 0..9 sum to 285: N/10 = 419430 full groups, plus a tail of N%10 = 4 elements (0+1+4+9 = 14)
+    printf("callback checksum = %.0f (expected 119537564; CPU work %llu)\n", cb.checksum, (unsigned long long)(cpuWork & 0xff));
 
     // (2) unified memory: no explicit copies; the CPU writes, the GPU computes, the CPU reads
     const int M = 1 << 20;

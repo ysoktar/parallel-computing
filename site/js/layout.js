@@ -6,8 +6,8 @@ import { attachRunner } from "./lib/runner.js";
 import { annotateGlossary } from "./lib/glossary.js";
 
 export const REPO = "https://github.com/ysoktar/parallel-computing";
-/** Midterm 2: Wednesday 11 November 2026, 15:30–17:30 (Türkiye, UTC+3), room 306. */
-export const EXAM = { start: new Date("2026-11-11T15:30:00+03:00"), end: new Date("2026-11-11T17:30:00+03:00") };
+/** Final: Saturday 5 December 2026, 17:30–19:30 (Türkiye, UTC+3), Mavi Amfi. */
+export const EXAM = { start: new Date("2026-12-05T17:30:00+03:00"), end: new Date("2026-12-05T19:30:00+03:00") };
 
 /**
  * Site map, in the order of the course. `lec` = lecture slide deck. An item may carry a `scope` key from SCOPES.
@@ -57,6 +57,11 @@ export const NAV = [
     { id: "l7-cuda-control", title: "CUDA'da hata kontrolü", title_en: "Error checking in CUDA", lec: "L7", num: "7.1" },
     { id: "l7-branching", title: "Dallanma, predication ve döngüler", title_en: "Branching, predication and loops", lec: "L7", num: "7.2" },
     { id: "l7-review", title: "Özet ve sınama", title_en: "Summary and quiz", lec: "L7", num: "7.3" },
+  ] },
+  { part: "Lecture 8 · Reduction ve stream'ler", part_en: "Lecture 8 · Reduction and streams", lecture: true, items: [
+    { id: "l8-reduction", title: "Parallel reduction", title_en: "Parallel reduction", lec: "L8", num: "8.1" },
+    { id: "l8-shuffle", title: "Warp shuffle ve warp düzeyi işlemler", title_en: "Warp shuffle and warp-level primitives", lec: "L8", num: "8.2" },
+    { id: "l8-streams", title: "CUDA stream'leri ve kopya–hesap örtüşmesi", title_en: "CUDA streams and copy–compute overlap", lec: "L8", num: "8.3" },
   ] },
   { part: "Uygulama", part_en: "Practice", items: [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },

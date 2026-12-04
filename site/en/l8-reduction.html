@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel reduction · Lecture 8 · Parallel Computing</title>
+<meta name="description" content="Lecture 8: the reduction tree, the simple and convergent kernels, control and memory divergence, shared memory, segments + atomicAdd, thread coarsening.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/theme-init.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="l8-reduction">
+<main><div class="content">
+
+<h1>Parallel reduction</h1>
+<p class="lead">Reducing an array to one value (sum, maximum…) parallelises as a tree. Lecture 8 improves it step by step: first the simple kernel, then the convergent kernel that cuts divergence and scattered accesses, shared memory, segments + <code>atomicAdd</code> for any length, and thread coarsening. The last step with warp shuffle is on <a href="l8-shuffle.html">8.2</a>.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Compute the number of steps (log<sub>2</sub>N), the total number of operations (N − 1) and the average parallelism of a reduction tree.</li>
+    <li>Compare how many warps diverge at each step, and how memory is accessed, in the simple and the convergent kernels.</li>
+    <li>Explain what shared memory, segments + <code>atomicAdd</code> and thread coarsening improve, and why.</li>
+  </ul>
+</div>
+
+<h2>What is a reduction?</h2>
+<ul>
+<li>A general operation that "reduces" an array to one value: sum, maximum, minimum, product…</li>
+<li>It needs an <strong>operator ✦</strong> that is <strong>associative</strong> ((a ✦ b) ✦ c = a ✦ (b ✦ c)), <strong>commutative</strong> (a ✦ b = b ✦ a) and has an <strong>identity</strong> (a ✦ I = a; 0 for sum, −∞ for max).</li>
+<li>The serial version is one loop: N steps for N elements (one operation per step).</li>
+<li>Associativity and commutativity are what make the parallel version correct: we may group the operations in a different order. (Floating-point addition is not exactly associative; the result may differ from the serial one in the last digits.)</li>
+</ul>
+
+<h2>The reduction tree</h2>
+<div class="formula-box">N elements → log2(N) time steps
+total operations = N/2 + N/4 + … + 1 = N − 1   (same as serial: work efficient)
+N/2 execution units in the first step, 1 in the last
+average parallelism = (N − 1) / log2(N)</div>
+<ul>
+<li>8 elements: 8 serial steps, 3 tree steps (4 + 2 + 1 operations) ⇒ 62.5% fewer steps, speedup 8/3 ≈ 2.67.</li>
+<li>N = 1024: 10 steps; average parallelism 1023/10 ≈ 102.3 but the peak is 512 (first step). Parallelism shrinking step by step makes reduction a hard pattern for hardware: resources are short in the first step and idle at the end.</li>
+<li>The "tree" is not a data structure; its edges show information flowing from one step to the next.</li>
+</ul>
+
+<h2>The simple kernel and control divergence</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slide: SimpleSumReductionKernel (one block, N/2 threads)">
+__global__ void SimpleSumReductionKernel(float* input, float* output) {
+    unsigned int i = 2 * threadIdx.x;                // thread t owns position 2t
+    for (unsigned int stride = 1; stride &lt;= blockDim.x; stride *= 2) {
+        if (threadIdx.x % stride == 0) {             // active threads: multiples of stride
+            input[i] += input[i + stride];
+        }
+        __syncthreads();                             // this step's partial sums must be written
+    }
+    if (threadIdx.x == 0) {
+        *output = input[0];
+    }
+}
+</pre>
+<ul>
+<li>One block, N/2 threads: a block has at most 1024 threads ⇒ at most 2048 elements (the limit is lifted below). One block because <code>__syncthreads()</code> does not work across blocks.</li>
+<li>At each step only threads with <code>threadIdx.x % stride == 0</code> add; the active threads drift apart step by step ⇒ <strong>control divergence</strong> and wasted execution units.</li>
+</ul>
+<p><strong>Example: N = 256 ⇒ 128 threads = 4 warps.</strong> Active threads per warp and diverging warps:</p>
+<table class="simple"><thead><tr><th>stride</th><th>active per warp</th><th>diverging warps</th></tr></thead><tbody>
+<tr><td>1</td><td>32/32 (everyone)</td><td>0</td></tr>
+<tr><td>2</td><td>16/32</td><td>4</td></tr>
+<tr><td>4</td><td>8/32</td><td>4</td></tr>
+<tr><td>8</td><td>4/32</td><td>4</td></tr>
+<tr><td>16</td><td>2/32</td><td>4</td></tr>
+<tr><td>32</td><td>1/32</td><td>4</td></tr>
+<tr><td>64</td><td>1 in warps 0 and 2, 0 in warps 1 and 3</td><td>2 (1 and 3 are fully idle, no divergence)</td></tr>
+<tr><td>128</td><td>1 only in warp 0 (thread 0)</td><td>1</td></tr>
+</tbody></table>
+<p>7 of the 8 steps diverge; 23 "diverging warp-steps" in total. At stride 2 half of the execution units are wasted, at stride 32, 31/32 of them.</p>
+
+<h2>The convergent kernel: a shrinking stride</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slide: ConvergentSumReductionKernel">
+__global__ void ConvergentSumReductionKernel(float* input, float* output) {
+    unsigned int i = threadIdx.x;                    // thread t owns position t in the first half
+    for (unsigned int stride = blockDim.x; stride &gt;= 1; stride /= 2) {
+        if (threadIdx.x &lt; stride) {                  // the active threads are always consecutive: 0 .. stride−1
+            input[i] += input[i + stride];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) {
+        *output = input[0];
+    }
+}
+</pre>
+<ul>
+<li>The number of operations is the same; the difference is <strong>where the active threads are</strong>. The threads own the first half and add the element half a section away; the active ones always start at 0 and are consecutive.</li>
+<li>N = 256 (4 warps): stride 128 ⇒ everyone active; 64 ⇒ warps 0–1 fully active, 2–3 fully idle; 32 ⇒ only warp 0, fully ⇒ <strong>no divergence</strong>. Strides 16, 8, 4, 2, 1 ⇒ 16, 8, 4, 2, 1 active in warp 0 ⇒ only in these last <strong>5 steps</strong>, and only 1 warp, diverges (5 warp-steps, against 23 in the simple kernel).</li>
+<li><strong>Memory divergence:</strong> in the simple kernel neighbouring threads access positions 2, 4, 8… elements apart ⇒ 2 requests per warp, half/a quarter of the data wasted; with one active thread left, 31/32 is thrown away. In the convergent kernel neighbouring threads access neighbouring addresses ⇒ every read/write is <strong>coalesced</strong>, idle warps do not access memory at all.</li>
+</ul>
+
+<h2>Fewer global accesses with shared memory</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slide: SharedMemorySumReductionKernel">
+__global__ void SharedMemorySumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int t = threadIdx.x;
+    input_s[t] = input[t] + input[t + BLOCK_DIM];        // the first step from global memory (both reads coalesced)
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();                                 // the previous step's results are ready in shared memory
+        if (threadIdx.x &lt; stride) {
+            input_s[t] += input_s[t + stride];           // every other step in shared memory
+        }
+    }
+    if (threadIdx.x == 0) {
+        *output = input_s[0];
+    }
+}
+</pre>
+<ul>
+<li>In the earlier kernels every step's partial sums were written to global memory and reread in the next step. Here only the first step reads global memory; the partial sums stay in shared memory.</li>
+<li><strong>Global traffic:</strong> the convergent kernel does N − 1 additions × (2 reads + 1 write) ≈ 2N reads + N writes; the shared kernel <strong>N reads + 1 write</strong>. The input array is also left unchanged (no in-place writes).</li>
+<li>Where the barrier goes: at the <em>start</em> of the loop. In the first round it waits for the <code>input_s[t]</code> loads. After the loop thread 0 reads what it wrote itself, so no extra barrier is needed.</li>
+<li>The slide's code does not declare <code>output</code> as a parameter (a typo); the runnable version does.</li>
+</ul>
+
+<h2>Any length: segments + atomicAdd</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slide: SegmentedSumReductionKernel">
+__global__ void SegmentedSumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int segment = 2 * blockDim.x * blockIdx.x;  // start of this block's segment
+    unsigned int i = segment + threadIdx.x;
+    unsigned int t = threadIdx.x;
+    input_s[t] = input[i] + input[i + BLOCK_DIM];
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();
+        if (t &lt; stride) {
+            input_s[t] += input_s[t + stride];
+        }
+    }
+    if (t == 0) {
+        atomicAdd(output, input_s[0]);                   // blocks cannot wait for each other: add the partial sum atomically
+    }
+}
+</pre>
+<ul>
+<li>With no barrier across blocks, each block reduces its own segment of <strong>2·blockDim.x</strong> elements independently; the results are combined into one value with <code>atomicAdd</code> (the output must be zeroed first).</li>
+<li>Grid = N / (2·blockDim.x). Example: N = 1,048,576, blocks of 512 ⇒ 1024 blocks, 1024 atomicAdds.</li>
+<li>Alternative: write the block results to an array and sum them with a second kernel (the kernel boundary = a barrier across blocks).</li>
+</ul>
+
+<h2>Thread coarsening</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slide: CoarsenedSumReductionKernel">
+__global__ void CoarsenedSumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int segment = COARSE_FACTOR * 2 * blockDim.x * blockIdx.x;
+    unsigned int i = segment + threadIdx.x;
+    unsigned int t = threadIdx.x;
+    float sum = input[i];
+    for (unsigned int tile = 1; tile &lt; COARSE_FACTOR * 2; ++tile) {
+        sum += input[i + tile * BLOCK_DIM];              // serial part: no divergence, no barrier
+    }
+    input_s[t] = sum;
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();
+        if (t &lt; stride) {
+            input_s[t] += input_s[t + stride];
+        }
+    }
+    if (t == 0) {
+        atomicAdd(output, input_s[0]);
+    }
+}
+</pre>
+<ul>
+<li><strong>Idea:</strong> if the hardware cannot run all blocks at once, it serialises them anyway; and every block underuses the hardware in the last steps of the tree (idle warps, divergence in the last warp). If the work will be serial, let us serialise it more efficiently ourselves: each thread first sums a few elements on its own (no divergence, no barrier), then the tree.</li>
+<li>Elements per block: <strong>COARSE_FACTOR · 2 · blockDim.x</strong>; the number of blocks drops COARSE_FACTOR times. Example: N = 2<sup>20</sup>, blocks of 512, factor 2 ⇒ 2048 elements per block, 512 blocks; each thread sums 4 elements serially (3 additions), then 9 tree steps.</li>
+<li><strong>Cost:</strong> with too large a factor fewer blocks are launched than the hardware can run, and parallelism is lost. The best factor depends on the input size and the device.</li>
+</ul>
+
+<h2>Open-ended questions for the final</h2>
+<p><strong>1.</strong> We sum N = 2048 elements with the simple (SimpleSum) kernel. How many threads, warps, steps? At which strides do how many warps diverge?</p>
+<div class="hint"><p>1024 threads = <strong>32 warps</strong>; strides 1, 2, …, 1024 ⇒ <strong>11 steps</strong>. Stride 1: no divergence. Strides 2–32 (5 steps): all 32 warps diverge (16, 8, 4, 2, 1 active per warp). Stride 64: 1 active in the 16 even warps ⇒ 16 warps diverge, the odd ones are idle. Stride 128: 8 warps; 256: 4; 512: 2; 1024: 1. Total 5·32 + 16 + 8 + 4 + 2 + 1 = <strong>191 diverging warp-steps</strong>. In the convergent kernel only 1 warp in the last 5 steps ⇒ 5.</p></div>
+<p><strong>2.</strong> In the first step of the simple kernel, how many memory requests do a warp's reads make, and how much of the data is used? In the convergent kernel?</p>
+<div class="hint"><p>Simple: thread t reads <code>input[2t]</code> and <code>input[2t+1]</code>; in one read instruction the warp's addresses are 2 elements apart ⇒ spread over 64 floats (256 B) instead of 32 ⇒ <strong>2 requests, half wasted</strong>. As the stride grows the used fraction falls to 1/4, 1/8… Convergent: <code>input[t]</code> and <code>input[t + stride]</code> are both consecutive within the warp ⇒ <strong>1 request per read</strong>, all used.</p></div>
+<p><strong>3.</strong> We sum N = 10<sup>7</sup> elements with the SegmentedSum kernel and 256-thread blocks. How many blocks, and what must change if N is not a multiple of 512? Why is the output zeroed first?</p>
+<div class="hint"><p>2·256 = 512 elements per block ⇒ ⌈10<sup>7</sup>/512⌉ = <strong>19,532 blocks</strong> (10<sup>7</sup>/512 = 19,531.25). The last block is partial: the loads need bounds checks (<code>i &lt; N ? input[i] : 0</code>, likewise for <code>i + BLOCK_DIM</code>), the barriers still for everyone. <code>atomicAdd</code> adds to the existing value; if the output is not 0 the old value ends up in the result.</p></div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>How many operations does a reduction tree over 1024 elements do, and how many steps does it take?</p>
+  <ol>
+    <li data-why="The number of operations is N − 1.">1024 operations, 10 steps</li>
+    <li data-why="512 is only the first step.">512 operations, 10 steps</li>
+    <li data-why="Correct: 512 + 256 + … + 1 = 1023; log&lt;sub&gt;2&lt;/sub&gt;1024 = 10.">1023 operations, 10 steps</li>
+    <li data-why="That would be serial.">1023 operations, 1023 steps</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>What does the convergent kernel reduce compared with the simple kernel?</p>
+  <ol>
+    <li data-why="The number of operations is the same (N − 1).">The number of additions.</li>
+    <li data-why="Correct: active threads stay consecutive, so warps are fully active or fully idle (except in the last 5 steps), and neighbouring threads access neighbouring addresses.">Control divergence and scattered (uncoalesced) memory accesses.</li>
+    <li data-why="One barrier per step in both.">The number of barriers.</li>
+    <li data-why="That is the shared-memory kernel.">Never writing to global memory.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Why does thread coarsening help?</p>
+  <ol>
+    <li data-why="On the contrary, the number of blocks drops.">It launches more blocks.</li>
+    <li data-why="The barriers stay in the tree part.">It removes the barriers entirely.</li>
+    <li data-why="Blocks are still combined with atomicAdd.">It makes atomicAdd unnecessary.</li>
+    <li data-why="Correct: the inefficient last steps of the tree happen in fewer blocks; with too large a factor parallelism is lost.">It does work the hardware would serialise anyway inside the threads, as serial sums without divergence or barriers.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

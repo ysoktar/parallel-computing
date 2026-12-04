@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel reduction · Lecture 8 · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 8: reduction ağacı, basit ve convergent kernel, control ve memory divergence, shared memory, segment + atomicAdd, thread coarsening.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="l8-reduction">
+<main><div class="content">
+
+<h1>Parallel reduction</h1>
+<p class="lead">Bir diziyi tek bir değere indirmek (toplam, maksimum…) ağaç biçiminde paralelleşir. Lecture 8 bunu adım adım iyileştiriyor: önce basit kernel, sonra divergence'ı ve dağınık erişimi azaltan convergent kernel, shared memory, her uzunluk için segment + <code>atomicAdd</code> ve thread coarsening. Warp shuffle ile son adım <a href="l8-shuffle.html">8.2</a>'de.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Reduction ağacının adım sayısını (log<sub>2</sub>N), toplam işlem sayısını (N − 1) ve ortalama paralelliği hesaplamak.</li>
+    <li>Basit ve convergent kernel'lerde her adımda kaç warp'ın diverge ettiğini ve belleğe nasıl erişildiğini karşılaştırmak.</li>
+    <li>Shared memory, segment + <code>atomicAdd</code> ve thread coarsening adımlarının neyi neden iyileştirdiğini açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Reduction nedir?</h2>
+<ul>
+<li>Bir diziyi tek bir değere "indirgeyen" genel işlem: toplam, maksimum, minimum, çarpım…</li>
+<li>Bir <strong>operatör ✦</strong> gerekir: <strong>birleşmeli</strong> ((a ✦ b) ✦ c = a ✦ (b ✦ c)), <strong>değişmeli</strong> (a ✦ b = b ✦ a) ve bir <strong>birim eleman</strong>ı olan (a ✦ I = a; toplamda 0, maksimumda −∞).</li>
+<li>Seri hâli tek bir döngüdür: N eleman için N adım (her adımda bir işlem).</li>
+<li>Paralel hâlin doğru olmasını birleşme ve değişme özelliği sağlar: işlemleri farklı sırada gruplayabiliriz. (Kayan noktalı toplamada birleşme tam tutmaz; sonuç son basamaklarda seriden farklı çıkabilir.)</li>
+</ul>
+
+<h2>Reduction ağacı</h2>
+<div class="formula-box">N eleman → log2(N) zaman adımı
+toplam işlem = N/2 + N/4 + … + 1 = N − 1   (seri ile aynı: iş verimli)
+ilk adımda N/2 yürütme birimi, son adımda 1
+ortalama paralellik = (N − 1) / log2(N)</div>
+<ul>
+<li>8 eleman: seri 8 adım, ağaç 3 adım (4 + 2 + 1 işlem) ⇒ adım sayısında %62,5 azalma, hızlanma 8/3 ≈ 2,67.</li>
+<li>N = 1024: 10 adım; ortalama paralellik 1023/10 ≈ 102,3 ama tepe 512 (ilk adım). Paralelliğin adım adım azalması, reduction'ı donanım için zor bir desen yapar: kaynaklar ilk adımda yetmez, sonlarda boş kalır.</li>
+<li>"Ağaç" bir veri yapısı değildir; kenarlar bir adımdan sonrakine akan bilgiyi gösterir.</li>
+</ul>
+
+<h2>Basit kernel ve control divergence</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slayt: SimpleSumReductionKernel (tek blok, N/2 thread)">
+__global__ void SimpleSumReductionKernel(float* input, float* output) {
+    unsigned int i = 2 * threadIdx.x;                // thread t, 2t konumunun sahibi
+    for (unsigned int stride = 1; stride &lt;= blockDim.x; stride *= 2) {
+        if (threadIdx.x % stride == 0) {             // aktif thread'ler: stride'ın katları
+            input[i] += input[i + stride];
+        }
+        __syncthreads();                             // bu adımın kısmi toplamları yazılsın
+    }
+    if (threadIdx.x == 0) {
+        *output = input[0];
+    }
+}
+</pre>
+<ul>
+<li>Tek blok, N/2 thread: blok en fazla 1024 thread ⇒ en fazla 2048 eleman (bu sınır aşağıda kalkıyor). <code>__syncthreads()</code> bloklar arası çalışmadığı için tek blok.</li>
+<li>Her adımda sadece <code>threadIdx.x % stride == 0</code> olanlar toplar; aktif thread'ler adım adım birbirinden uzaklaşır ⇒ <strong>control divergence</strong> ve boşa giden yürütme birimi.</li>
+</ul>
+<p><strong>Örnek: N = 256 ⇒ 128 thread = 4 warp.</strong> Warp başına aktif thread ve diverge eden warp sayısı:</p>
+<table class="simple"><thead><tr><th>stride</th><th>warp başına aktif</th><th>diverge eden warp</th></tr></thead><tbody>
+<tr><td>1</td><td>32/32 (herkes)</td><td>0</td></tr>
+<tr><td>2</td><td>16/32</td><td>4</td></tr>
+<tr><td>4</td><td>8/32</td><td>4</td></tr>
+<tr><td>8</td><td>4/32</td><td>4</td></tr>
+<tr><td>16</td><td>2/32</td><td>4</td></tr>
+<tr><td>32</td><td>1/32</td><td>4</td></tr>
+<tr><td>64</td><td>warp 0 ve 2'de 1, warp 1 ve 3'te 0</td><td>2 (1 ve 3 tamamen boş, diverge etmez)</td></tr>
+<tr><td>128</td><td>sadece warp 0'da 1 (thread 0)</td><td>1</td></tr>
+</tbody></table>
+<p>8 adımın 7'sinde divergence var; toplam 23 "diverge eden warp-adımı". stride = 2'de yürütme biriminin yarısı, stride = 32'de 31/32'si boşa gider.</p>
+
+<h2>Convergent kernel: stride küçülerek</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slayt: ConvergentSumReductionKernel">
+__global__ void ConvergentSumReductionKernel(float* input, float* output) {
+    unsigned int i = threadIdx.x;                    // thread t, ilk yarıdaki t konumunun sahibi
+    for (unsigned int stride = blockDim.x; stride &gt;= 1; stride /= 2) {
+        if (threadIdx.x &lt; stride) {                  // aktif thread'ler hep ardışık: 0 .. stride−1
+            input[i] += input[i + stride];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) {
+        *output = input[0];
+    }
+}
+</pre>
+<ul>
+<li>İşlem sayısı aynı; fark <strong>aktif thread'lerin yerinde</strong>. Thread'ler ilk yarının sahibi, her adımda yarım bölüm ötesindeki elemanı ekler; aktif olanlar hep 0'dan başlayıp ardışık.</li>
+<li>N = 256 (4 warp): stride 128 ⇒ herkes aktif; 64 ⇒ warp 0–1 tamamen aktif, 2–3 tamamen boş; 32 ⇒ sadece warp 0, tamamen ⇒ <strong>divergence yok</strong>. stride 16, 8, 4, 2, 1 ⇒ warp 0'da 16, 8, 4, 2, 1 aktif ⇒ sadece bu son <strong>5 adımda</strong>, sadece 1 warp diverge eder (5 warp-adımı, basit kernelde 23).</li>
+<li><strong>Memory divergence:</strong> basit kernelde komşu thread'ler 2, 4, 8… eleman aralıklı konumlara erişir ⇒ warp başına 2 istek, verinin yarısı/çeyreği boşa; tek aktif thread kalınca 31/32'si atılır. Convergent kernelde komşu thread'ler komşu adreslere erişir ⇒ her okuma/yazma <strong>coalesced</strong>, boş warp'lar hiç erişmez.</li>
+</ul>
+
+<h2>Shared memory ile global erişimi azaltmak</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slayt: SharedMemorySumReductionKernel">
+__global__ void SharedMemorySumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int t = threadIdx.x;
+    input_s[t] = input[t] + input[t + BLOCK_DIM];        // ilk adım global'den (iki okuma da coalesced)
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();                                 // önceki adımın sonuçları shared'da hazır
+        if (threadIdx.x &lt; stride) {
+            input_s[t] += input_s[t + stride];           // diğer bütün adımlar shared'da
+        }
+    }
+    if (threadIdx.x == 0) {
+        *output = input_s[0];
+    }
+}
+</pre>
+<ul>
+<li>Önceki kernellerde her adımın kısmi toplamları global'e yazılıp sonraki adımda yeniden okunuyordu. Burada sadece ilk adım global'den okur; kısmi toplamlar shared'da kalır.</li>
+<li><strong>Global trafik:</strong> convergent kernel N − 1 toplama × (2 okuma + 1 yazma) ≈ 2N okuma + N yazma; shared kernel <strong>N okuma + 1 yazma</strong>. Ayrıca girdi dizisi değişmez (yerinde yazmıyor).</li>
+<li>Bariyerin yeri: döngünün <em>başında</em>. İlk turdaki bariyer, <code>input_s[t]</code> yüklemelerinin bitmesini bekler. Döngüden sonra thread 0 kendi son yazdığını okuduğu için ek bariyer gerekmez.</li>
+<li>Slayttaki kodda <code>output</code> parametre olarak bildirilmemiş (yazım hatası); çalışan sürümde parametre.</li>
+</ul>
+
+<h2>Her uzunluk için: segment + atomicAdd</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slayt: SegmentedSumReductionKernel">
+__global__ void SegmentedSumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int segment = 2 * blockDim.x * blockIdx.x;  // bu bloğun segmentinin başı
+    unsigned int i = segment + threadIdx.x;
+    unsigned int t = threadIdx.x;
+    input_s[t] = input[i] + input[i + BLOCK_DIM];
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();
+        if (t &lt; stride) {
+            input_s[t] += input_s[t + stride];
+        }
+    }
+    if (t == 0) {
+        atomicAdd(output, input_s[0]);                   // bloklar birbirini bekleyemez: kısmi toplamı atomik ekle
+    }
+}
+</pre>
+<ul>
+<li>Bloklar arası bariyer olmadığı için her blok kendi <strong>2·blockDim.x</strong> elemanlık segmentini bağımsız indirger; sonuçlar <code>atomicAdd</code> ile tek değere toplanır (çıktı önceden 0'lanmalı).</li>
+<li>Grid = N / (2·blockDim.x). Örnek: N = 1.048.576, blok 512 ⇒ 1024 blok, 1024 atomicAdd.</li>
+<li>Alternatif: blok sonuçlarını bir diziye yazıp ikinci bir kernel ile toplamak (kernel sınırı = bloklar arası bariyer).</li>
+</ul>
+
+<h2>Thread coarsening</h2>
+<pre class="code" data-run="reduction.cu" data-title="Slayt: CoarsenedSumReductionKernel">
+__global__ void CoarsenedSumReductionKernel(float* input, float* output) {
+    __shared__ float input_s[BLOCK_DIM];
+    unsigned int segment = COARSE_FACTOR * 2 * blockDim.x * blockIdx.x;
+    unsigned int i = segment + threadIdx.x;
+    unsigned int t = threadIdx.x;
+    float sum = input[i];
+    for (unsigned int tile = 1; tile &lt; COARSE_FACTOR * 2; ++tile) {
+        sum += input[i + tile * BLOCK_DIM];              // seri kısım: divergence yok, bariyer yok
+    }
+    input_s[t] = sum;
+    for (unsigned int stride = blockDim.x / 2; stride &gt;= 1; stride /= 2) {
+        __syncthreads();
+        if (t &lt; stride) {
+            input_s[t] += input_s[t + stride];
+        }
+    }
+    if (t == 0) {
+        atomicAdd(output, input_s[0]);
+    }
+}
+</pre>
+<ul>
+<li><strong>Fikir:</strong> donanım zaten bütün blokları aynı anda çalıştıramıyorsa onları sıraya koyar; her blok da ağacın son adımlarında donanımı az kullanır (boş warp'lar, son warp'ta divergence). Seri yapılacaksa bunu biz, daha verimli yapalım: her thread önce birkaç elemanı kendi içinde toplar (divergence ve bariyer yok), sonra ağaç.</li>
+<li>Blok başına eleman: <strong>COARSE_FACTOR · 2 · blockDim.x</strong>; blok sayısı COARSE_FACTOR kat azalır. Örnek: N = 2<sup>20</sup>, blok 512, faktör 2 ⇒ blok başına 2048 eleman, 512 blok; her thread 4 elemanı seri toplar (3 toplama), sonra 9 ağaç adımı.</li>
+<li><strong>Bedel:</strong> faktör çok büyürse donanımın çalıştırabileceğinden az blok başlatılır, paralellik kaybedilir. En iyi faktör girdi boyutuna ve cihaza bağlıdır.</li>
+</ul>
+
+<h2>Final için açık uçlu sorular</h2>
+<p><strong>1.</strong> N = 2048 elemanı basit (SimpleSum) kernel ile topluyoruz. Kaç thread, kaç warp, kaç adım? Hangi stride değerlerinde kaç warp diverge eder?</p>
+<div class="hint"><p>1024 thread = <strong>32 warp</strong>; stride 1, 2, …, 1024 ⇒ <strong>11 adım</strong>. stride 1: divergence yok. stride 2–32 (5 adım): 32 warp'ın hepsi diverge eder (warp başına 16, 8, 4, 2, 1 aktif). stride 64: çift numaralı 16 warp'ta 1 aktif ⇒ 16 warp diverge, tekler boş. stride 128: 8 warp; 256: 4; 512: 2; 1024: 1. Toplam 5·32 + 16 + 8 + 4 + 2 + 1 = <strong>191 diverge eden warp-adımı</strong>. Convergent kernelde sadece son 5 adımda 1 warp ⇒ 5.</p></div>
+<p><strong>2.</strong> Basit kernelin ilk adımında bir warp'ın okumaları kaç bellek isteği yapar, verinin ne kadarı kullanılır? Convergent kernelde?</p>
+<div class="hint"><p>Basit: thread t, <code>input[2t]</code> ve <code>input[2t+1]</code>'i okur; bir okuma komutunda warp'ın adresleri 2 eleman aralıklı ⇒ 32 float yerine 64 float'lık (256 B) alana yayılır ⇒ <strong>2 istek, yarısı boşa</strong>. Stride büyüdükçe kullanılan oran 1/4, 1/8… Convergent: <code>input[t]</code> ve <code>input[t + stride]</code>, ikisi de warp içinde ardışık ⇒ <strong>okuma başına 1 istek</strong>, hepsi kullanılır.</p></div>
+<p><strong>3.</strong> N = 10<sup>7</sup> elemanı 256 thread'lik bloklarla SegmentedSum kernel ile topluyoruz. Kaç blok gerekir, N 512'nin katı değilse ne değişmelidir? Çıktı neden önceden 0'lanır?</p>
+<div class="hint"><p>Blok başına 2·256 = 512 eleman ⇒ ⌈10<sup>7</sup>/512⌉ = <strong>19.532 blok</strong> (10<sup>7</sup>/512 = 19.531,25). Son blok yarım: yüklemeler sınır kontrolüyle yapılmalı (<code>i &lt; N ? input[i] : 0</code>, aynı şekilde <code>i + BLOCK_DIM</code>), bariyerler yine herkes için. <code>atomicAdd</code> mevcut değerin üzerine ekler; çıktı 0 değilse eski değer sonuca karışır.</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p>1024 elemanlık bir reduction ağacında toplam kaç işlem yapılır, kaç adım sürer?</p>
+  <ol>
+    <li data-why="İşlem sayısı N − 1.">1024 işlem, 10 adım</li>
+    <li data-why="512 sadece ilk adım.">512 işlem, 10 adım</li>
+    <li data-why="Doğru: 512 + 256 + … + 1 = 1023; log&lt;sub&gt;2&lt;/sub&gt;1024 = 10.">1023 işlem, 10 adım</li>
+    <li data-why="Seri olurdu.">1023 işlem, 1023 adım</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Convergent kernel basit kernele göre neyi azaltır?</p>
+  <ol>
+    <li data-why="İşlem sayısı aynı (N − 1).">Toplama işlemi sayısını.</li>
+    <li data-why="Doğru: aktif thread&#x27;ler ardışık kaldığı için warp&#x27;lar ya tamamen aktif ya tamamen boş (son 5 adım hariç), komşu thread&#x27;ler komşu adreslere erişir.">Control divergence'ı ve dağınık (coalesce olmayan) bellek erişimini.</li>
+    <li data-why="Adım başına bir bariyer, ikisinde de aynı.">Bariyer sayısını.</li>
+    <li data-why="O shared memory kernelidir.">Global belleğe hiç yazmamayı.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Thread coarsening neden işe yarar?</p>
+  <ol>
+    <li data-why="Tersine, blok sayısı azalır.">Daha çok blok başlatır.</li>
+    <li data-why="Ağaç kısmında bariyerler durur.">Bariyerleri tamamen kaldırır.</li>
+    <li data-why="Bloklar hâlâ atomicAdd ile birleşir.">atomicAdd'i gereksiz kılar.</li>
+    <li data-why="Doğru: ağacın verimsiz son adımları daha az blokta yaşanır; faktör çok büyürse paralellik kaybolur.">Donanımın zaten sıraya koyacağı işi, divergence ve bariyer olmayan seri toplama ile thread'lerin içinde yapar.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

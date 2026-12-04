@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp shuffle and warp-level primitives · Lecture 8 · Parallel Computing</title>
+<meta name="description" content="Lecture 8: __shfl_sync, __shfl_up/down/xor_sync, masks, the warp sum, the slides&#x27; block reduction, __ballot_sync, __activemask, __syncwarp.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/theme-init.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="l8-shuffle">
+<main><div class="content">
+
+<h1>Warp shuffle and warp-level primitives</h1>
+<p class="lead">The last 5 steps of the tree in <a href="l8-reduction.html">8.1</a> happen in a single warp and are inefficient. Warp shuffle lets the threads of a warp exchange register values directly, without shared memory or barriers.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Say which lane each of the four shuffle functions (<code>__shfl_sync</code>, <code>_up</code>, <code>_down</code>, <code>_xor</code>) takes its value from.</li>
+    <li>Trace a <code>__shfl_down_sync</code> sum lane by lane; know what an out-of-range lane gets.</li>
+    <li>Explain where and why the slides' block reduction uses shuffles, shared memory and <code>__syncthreads()</code>.</li>
+  </ul>
+</div>
+
+<h2>Why at the warp level?</h2>
+<ul>
+<li>In the last 5 steps of the reduction tree (stride &lt; 32) a single warp remains and empties out; writing to shared memory and waiting with <code>__syncthreads()</code> at every step is expensive.</li>
+<li><strong>Warp-level primitives:</strong> introduced with Kepler (2014), the <code>_sync</code> versions with CUDA 9 (2018). The threads of a warp exchange <strong>register values directly</strong>: no shared memory, no extra register, one instruction.</li>
+<li><strong>Lane</strong> = a thread's position in its warp (0–31) = <code>threadIdx.x % warpSize</code> (in a 1D block).</li>
+<li><strong>Mask:</strong> a 32-bit mask of the participating lanes; <code>0xffffffff</code> for all. Both source and destination lanes must participate; in a conditional branch a shuffle works only between lanes in the same (active) branch, and the mask must say so. From Volta on it can be used in divergent branches too.</li>
+</ul>
+
+<h2>The shuffle functions</h2>
+<table class="simple"><thead><tr><th>Function</th><th>What does lane i get?</th><th>Typical use</th></tr></thead><tbody>
+<tr><td><code>__shfl_sync(mask, var, srcLane)</code></td><td>srcLane's <code>var</code> (everyone may read the same lane)</td><td>broadcast: <code>__shfl_sync(m, v, 0)</code></td></tr>
+<tr><td><code>__shfl_up_sync(mask, var, delta)</code></td><td>the value of lane i − delta; its own value if i − delta &lt; 0</td><td>prefix sum (scan)</td></tr>
+<tr><td><code>__shfl_down_sync(mask, var, delta)</code></td><td>the value of lane i + delta; its own value if i + delta ≥ 32</td><td>reduction (result in lane 0)</td></tr>
+<tr><td><code>__shfl_xor_sync(mask, var, laneMask)</code></td><td>the value of lane i XOR laneMask</td><td>butterfly reduction (result in every lane)</td></tr>
+</tbody></table>
+<p>All of them have an optional last parameter <code>width</code> (default <code>warpSize</code> = 32). A value read from an inactive lane is undefined.</p>
+<p><strong>Other primitives:</strong> <code>__ballot_sync(mask, pred)</code> returns a mask whose bits are 1 for the lanes where the predicate is true; <code>__activemask()</code> is the mask of the lanes currently executing the same instruction; <code>__syncwarp()</code> is a barrier within a warp only (the warp-level counterpart of <code>__syncthreads()</code>).</p>
+
+<h2>A warp sum step by step</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Warp sum: 5 shuffles, the result in lane 0">
+int lane = threadIdx.x % 32;
+int v = lane;
+for (int offset = 16; offset &gt; 0; offset /= 2)
+    v += __shfl_down_sync(FULL, v, offset);   // lane i adds the value of lane i + offset
+if (lane == 0) out[0] = v;
+</pre>
+<ul>
+<li>The slide's example (8 lanes, all 1): offset 4 ⇒ 2 in lanes 0–3; offset 2 ⇒ 4 in lanes 0–1; offset 1 ⇒ 8 in lane 0. For 32 lanes offsets 16, 8, 4, 2, 1 ⇒ <strong>log<sub>2</sub>32 = 5 steps</strong>.</li>
+<li>Starting with v = lane: after offset 16, lane 0 = 0 + 16 = 16, lane 5 = 5 + 21 = 26; for lane 20, 20 + 16 = 36 ≥ 32 ⇒ it gets <strong>its own value</strong>: 20 + 20 = 40 (meaningless but harmless; only lane 0's result is used). At the end lane 0 = 0 + 1 + … + 31 = <strong>496</strong>.</li>
+<li>With <code>__shfl_xor_sync(FULL, v, mask)</code> and mask = 16, 8, 4, 2, 1, every lane adds its partner (i ^ mask) and at the end <strong>all 32 lanes</strong> hold 496.</li>
+<li>Compared with the shared-memory version: no array, no <code>__syncthreads()</code> between steps (the warp runs together and <code>_sync</code> aligns the lanes), no bank conflicts, one instruction per step.</li>
+</ul>
+
+<h2>The slides' block reduction</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Slide: reduce_warpShuffle (N added as a parameter)">
+__global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
+    __shared__ float sdata[32];                  // at most 32 warps per block
+    int tid = threadIdx.x;
+    int idx = threadIdx.x + blockDim.x * blockIdx.x;
+    float val = 0.0f;
+    unsigned mask = 0xFFFFFFFFU;                 // all lanes take part
+    int lane = threadIdx.x % warpSize;
+    int warpID = threadIdx.x / warpSize;
+    while (idx &lt; N) {                            // grid-stride loop: every thread's private sum
+        val += gdata[idx];
+        idx += gridDim.x * blockDim.x;
+    }
+    for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+        val += __shfl_down_sync(mask, val, offset);
+    if (lane == 0) sdata[warpID] = val;          // one value per warp
+    __syncthreads();                             // every warp has written its sum
+    if (warpID == 0) {
+        val = (tid &lt; blockDim.x / warpSize) ? sdata[lane] : 0;
+        for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+            val += __shfl_down_sync(mask, val, offset);
+        if (tid == 0) atomicAdd(out, val);
+    }
+}
+</pre>
+<ol>
+<li><strong>Grid-stride loop:</strong> every thread sums many elements into its own <code>val</code> with step <code>gridDim.x · blockDim.x</code> (like thread coarsening); the grid may be smaller than N.</li>
+<li><strong>Shuffle within the warp:</strong> every warp's sum ends up in its lane 0.</li>
+<li><strong>Shared memory + <code>__syncthreads()</code>:</strong> data must cross warps; lane 0 of every warp writes <code>sdata[warpID]</code>, the barrier makes everyone wait. There are at most 32 warps, so <code>sdata[32]</code> is static.</li>
+<li><strong>Warp 0 sums them:</strong> lanes beyond the number of warps take 0 (256 threads ⇒ 8 warps ⇒ lanes 8–31 zero), again with shuffles.</li>
+<li><strong>Thread 0 adds</strong> the block result to the global output with <code>atomicAdd</code>.</li>
+</ol>
+<p><strong>Benefits (slide):</strong> less or no shared memory; one instruction instead of two or more; less explicit synchronisation. Other uses: broadcast, warp-level prefix sum, atomic aggregation (turning a warp's atomics into a single atomic).</p>
+
+<h2>Open-ended questions for the final</h2>
+<p><strong>1.</strong> 32 lanes, initially <code>v = 2·lane</code>. <code>v += __shfl_down_sync(0xffffffff, v, 16);</code> then <code>v += __shfl_down_sync(0xffffffff, v, 8);</code> run. What is v in lanes 0, 3 and 28?</p>
+<div class="hint"><p>Step 1 (offset 16): lane i &lt; 16 ⇒ 2i + 2(i+16) = 4i + 32; lane i ≥ 16 ⇒ its own value ⇒ 2i + 2i = 4i. Step 2 (offset 8): lane 0 ⇒ 32 + (lane 8: 4·8 + 32 = 64) = <strong>96</strong>; lane 3 ⇒ (12 + 32) + (lane 11: 44 + 32 = 76) = <strong>120</strong>; lane 28 ⇒ 28 + 8 = 36 ≥ 32 ⇒ its own value: 112 + 112 = <strong>224</strong>. Trap: an out-of-range lane gets its own value, not 0.</p></div>
+<p><strong>2.</strong> <code>reduce_warpShuffle</code> runs with 512-thread blocks. How many shuffle instructions per block (count per warp), and how many elements of <code>sdata</code> are filled? What happens without <code>__syncthreads()</code>?</p>
+<div class="hint"><p>16 warps × 5 = 80 warp-shuffles, then 5 more in warp 0 ⇒ <strong>85</strong>. <code>sdata[0..15]</code> are filled; lanes 16–31 of warp 0 use 0. Without the barrier warp 0 may read <code>sdata</code> before other warps have written it (different warps, no ordering) ⇒ a wrong/partial sum. Shuffles within a warp need no barrier; shared-memory exchange between warps does.</p></div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>In <code>__shfl_down_sync(0xffffffff, v, 4)</code>, what value does lane 30 get?</p>
+  <ol>
+    <li data-why="It does not get zero.">0</li>
+    <li data-why="Correct: if the source lane is out of range the value is unchanged.">Its own v (30 + 4 = 34 ≥ 32)</li>
+    <li data-why="shfl_down does not wrap; wrapping is done with __shfl_sync and a computed srcLane.">Lane 2's value (wraps)</li>
+    <li data-why="It is defined: its own value.">Undefined</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Which is true about warp shuffle?</p>
+  <ol>
+    <li data-why="Only between lanes of the same warp.">It moves data between different warps.</li>
+    <li data-why="It is within a warp; _sync and the mask are enough.">It needs __syncthreads() after every step.</li>
+    <li data-why="Correct: a value read from an inactive lane is undefined.">It shares registers between lanes without shared memory; the source lane must take part too.</li>
+    <li data-why="It also works with float and other types.">It works only with int.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

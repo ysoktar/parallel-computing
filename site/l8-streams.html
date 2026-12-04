@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUDA stream'leri ve kopya–hesap örtüşmesi · Lecture 8 · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 8 (ders örnekleri): pinned bellek, cudaStream_t, cudaMemcpyAsync, kopya ve hesabı örtüştürmek, zaman çizelgesi hesabı, cudaLaunchHostFunc, managed bellek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="l8-streams">
+<main><div class="content">
+
+<h1>CUDA stream'leri ve kopya–hesap örtüşmesi</h1>
+<p class="lead">Finalde CUDA stream'leri ile ilgili soru var. Bu sayfa derste verilen örnek kodlara dayanıyor (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): veriyi parçalara bölüp kopyaları ve kernel'leri farklı stream'lerde örtüştürmek, CPU'yu stream'e bağlamak ve tek pointer'lı managed bellek.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Pinned bellek, stream ve <code>cudaMemcpyAsync</code> ile kopya ve hesabın nasıl örtüştüğünü açıklamak; çok stream'li kod boşluklarını doldurmak.</li>
+    <li>Örtüşmeli ve örtüşmesiz toplam süreyi zaman çizelgesiyle hesaplamak.</li>
+    <li><code>cudaLaunchHostFunc</code> ile CPU'yu stream'e bağlamayı ve managed (unified) belleği açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Sorun: kopya ve hesap sırayla</h2>
+<ul>
+<li>Şimdiye kadarki akış: <code>cudaMemcpy</code> H2D → kernel → <code>cudaMemcpy</code> D2H. Her biri öncekinin bitmesini bekler; kopyalar sürerken GPU'nun hesap birimleri boştur, kernel sürerken PCIe boştur.</li>
+<li>Çözüm: veriyi parçalara (chunk) bölmek ve parçaları farklı <strong>stream</strong>'lere vermek. Bir parça kopyalanırken başka bir parça hesaplanır, üçüncüsü geri kopyalanır.</li>
+</ul>
+
+<h2>Stream, pinned bellek, asenkron kopya</h2>
+<ul>
+<li><strong>Stream:</strong> GPU'ya verilen işlerin sıralı kuyruğu. <em>Aynı</em> stream'deki işler verildiği sırayla, biri bitince diğeri yürür; <em>farklı</em> stream'lerdeki işler aynı anda yürüyebilir (donanım izin verdikçe).</li>
+<li><strong>Varsayılan stream</strong> (stream 0, stream belirtilmeyince): klasik davranışta diğer stream'lerle de senkronize olur; örtüşme için <code>cudaStreamCreate</code> ile oluşturulan stream'ler kullanılır.</li>
+<li><strong>Pinned (page-locked) host bellek:</strong> <code>cudaMallocHost(&amp;p, bytes)</code> ya da <code>cudaHostAlloc(&amp;p, bytes, cudaHostAllocDefault)</code>, serbest bırakma <code>cudaFreeHost</code>. İşletim sistemi bu sayfaları diske taşımaz, GPU'nun DMA motoru doğrudan okuyabilir. Normal (pageable) bellekten kopya önce gizli bir pinned tampona aktarılır ve asenkron olamaz ⇒ <code>cudaMemcpyAsync</code>'in örtüşmesi için host tamponu <strong>pinned</strong> olmalı. Fazla pinned bellek sistemin geri kalanını zorlar.</li>
+<li><strong>Asenkron kopya:</strong> <code>cudaMemcpyAsync(dst, src, bytes, kind, stream)</code> hemen döner, kopya o stream'in sırasında yapılır.</li>
+<li><strong>Kernel'i stream'e vermek:</strong> dördüncü başlatma parametresi: <code>kernel&lt;&lt;&lt;grid, block, sharedBytes, stream&gt;&gt;&gt;(…)</code> (üçüncüsü dinamik shared memory baytı, genelde 0).</li>
+<li><strong>Beklemek:</strong> <code>cudaStreamSynchronize(s)</code> o stream'in bitmesini, <code>cudaDeviceSynchronize()</code> hepsini bekler. İş bitince <code>cudaStreamDestroy(s)</code>.</li>
+</ul>
+<pre class="code" data-run="stream_pipeline.cu" data-title="Ders örneği (streams.cu) ile aynı desen: her parça kendi stream&#x27;inde">
+cudaMallocHost((void**)&amp;h_in, bytes);           // pinned host bellek
+cudaMallocHost((void**)&amp;h_out, bytes);
+cudaStream_t* s = new cudaStream_t[nStreams];
+for (int i = 0; i &lt; nStreams; i++)
+    cudaStreamCreate(&amp;s[i]);
+for (int i = 0; i &lt; nStreams; i++) {
+    int off = i * chunk;
+    cudaMemcpyAsync(d_in + off, h_in + off, chunkBytes, cudaMemcpyHostToDevice, s[i]);
+    work&lt;&lt;&lt;(chunk + 255) / 256, 256, 0, s[i]&gt;&gt;&gt;(d_in + off, d_out + off, chunk);
+    cudaMemcpyAsync(h_out + off, d_out + off, chunkBytes, cudaMemcpyDeviceToHost, s[i]);
+}
+cudaDeviceSynchronize();                        // bütün stream'leri bekle
+</pre>
+<p>Derste verilen <code>streams.cu</code>'da 16 M eleman 1 M'lik 16 parçaya bölünür ve parçalar 4 stream'e sırayla dağıtılır (<code>s = chunk % NUM_STREAMS</code>); her stream'in kendi cihaz tamponu (<code>d_input[s]</code>) vardır. Aynı tamponu kullanan parçalar aynı stream'de olduğu için sırayla çalışır, birbirinin verisini ezmez. Sonda her stream <code>cudaStreamSynchronize</code> ile beklenir.</p>
+
+<h2>Zaman çizelgesi hesabı</h2>
+<div class="formula-box">örtüşmesiz:  T = H + K + D
+  (H, K, D: bütün verinin kopyası, kernel'i, geri kopyası)
+k parça: h = H/k, c = K/k, d = D/k
+  üç ayrı motor (H2D kopya, hesap, D2H kopya) ile:
+T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
+<ul>
+<li>Pipeline gibi düşünün (<a href="l2-patterns.html">2.2</a>): ilk parçanın üç aşaması sırayla, sonra her "en uzun aşama" süresinde bir parça biter.</li>
+<li><strong>Örnek:</strong> H = 8 ms, K = 12 ms, D = 8 ms. Örtüşmesiz 28 ms. 4 parça ⇒ h = 2, c = 3, d = 2 ⇒ 2 + 3 + 2 + 3·3 = <strong>16 ms</strong> (1,75× hızlı). k → ∞ iken alt sınır en uzun aşama: max(H, K, D) = 12 ms.</li>
+<li>Kazanç ancak aşamalar dengeliyse büyüktür; kernel çok kısaysa kopyalar, kopyalar kısaysa kernel sınırlar. Çok küçük parçalar her çağrının sabit maliyeti yüzünden zarar verir.</li>
+<li>Donanım: H2D ve D2H'nin aynı anda yürümesi için GPU'da <strong>iki kopya motoru</strong> gerekir; tek motorlu GPU'da iki yöndeki kopyalar sıraya girer (o zaman kopyalar toplamı H + D bir alt sınırdır). <code>cudaDeviceProp::asyncEngineCount</code> motor sayısını verir.</li>
+</ul>
+
+<h2>CPU'yu stream'e bağlamak: cudaLaunchHostFunc</h2>
+<pre class="code" data-run="stream_callback.cu" data-title="Ders örneği (overlappedExec.cu) özeti">
+cudaMemcpyAsync(d_input, h_input, bytes, cudaMemcpyHostToDevice, stream);
+producerKernel&lt;&lt;&lt;(N + 255) / 256, 256, 0, stream&gt;&gt;&gt;(d_input, d_output, N);
+cudaMemcpyAsync(h_output, d_output, bytes, cudaMemcpyDeviceToHost, stream);
+cudaLaunchHostFunc(stream, consumerCallback, &amp;cb);              // CPU tüketicisi, kopyadan sonra sırada
+// ... ana thread bu arada GPU sonucuna bağlı olmayan işler yapar ...
+cudaStreamSynchronize(stream);                                   // sadece sonuç gerektiğinde bekle
+</pre>
+<ul>
+<li><code>cudaLaunchHostFunc(stream, fonksiyon, veri)</code>: CPU fonksiyonunu stream'in sırasına koyar; stream'de kendinden önceki her şey (burada D2H kopyası) bitince runtime'ın bir CPU thread'inde çalışır. GPU üretici, CPU tüketici olur: <strong>producer-consumer</strong>.</li>
+<li>Kurallar: callback içinden <strong>CUDA API çağrılmaz</strong>; verdiğiniz veri yapısı callback bitene kadar yaşamalıdır; callback stream'in sonraki işlerini bekletir (uzun sürmemeli).</li>
+<li>Ana thread GPU işini verip hemen döner, bağımsız CPU işini yapar ve ancak sonuca ihtiyaç olunca <code>cudaStreamSynchronize</code> çağırır ⇒ CPU ve GPU zamanı örtüşür.</li>
+</ul>
+
+<h2>Unified (managed) bellek</h2>
+<ul>
+<li><code>cudaMallocManaged(&amp;p, bytes)</code>: CPU'da da GPU'da da geçerli <strong>tek pointer</strong>; açık <code>cudaMemcpy</code> yok, veri ihtiyaç oldukça sayfa sayfa taşınır. Serbest bırakma <code>cudaFree</code>.</li>
+<li>Kernel asenkron olduğu için CPU sonucu okumadan önce <code>cudaDeviceSynchronize()</code> şarttır.</li>
+<li>Pascal (CC 6.x) ve sonrası: sayfa hatasıyla isteğe bağlı taşıma; <strong>oversubscription</strong> mümkün (derste <code>managed_2.cu</code>: GPU belleğinin 2 katı ayrılıp kernel'de doldurulur). Bedeli: sayfa taşıma trafiği, açık kopyalardan yavaş olabilir.</li>
+<li>Kod kısalır ama performans kontrolü azalır; stream'li açık kopyalar örtüşmeyi elle planlamayı sağlar.</li>
+</ul>
+
+<h2>Final için açık uçlu sorular</h2>
+<p><strong>1.</strong> Boşlukları doldurun: 4 stream, her biri N/4 eleman; host tamponları ____ ile ayrılır, kopya ____(d + off, h + off, b, ____, s[i]), kernel ____&lt;&lt;&lt;g, 256, ____, ____&gt;&gt;&gt;(…), sonda ____.</p>
+<div class="hint"><p><code>cudaMallocHost</code> (ya da <code>cudaHostAlloc</code>) · <code>cudaMemcpyAsync</code> · <code>cudaMemcpyHostToDevice</code> · <code>&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;</code> (shared baytı 0, stream s[i]) · <code>cudaDeviceSynchronize()</code> ya da her stream için <code>cudaStreamSynchronize(s[i])</code>; ardından <code>cudaStreamDestroy</code> ve <code>cudaFreeHost</code>.</p></div>
+<p><strong>2.</strong> H2D 12 ms, kernel 6 ms, D2H 12 ms. (a) Stream'siz toplam? (b) 3 parça ve 3 ayrı motorla? (c) Kernel'i 2 kat hızlandırmak (b)'yi ne kadar değiştirir, neden?</p>
+<div class="hint"><p>(a) 12 + 6 + 12 = <strong>30 ms</strong>. (b) h = 4, c = 2, d = 4 ⇒ 4 + 2 + 4 + 2·4 = <strong>18 ms</strong>. (c) c = 1 ⇒ 4 + 1 + 4 + 2·4 = <strong>17 ms</strong>: sadece 1 ms. Darboğaz kopyalar (max(h, c, d) = 4); kernel'i hızlandırmak çok az kazandırır. Kopyaları azaltmak (veriyi GPU'da tutmak, daha az veri taşımak) daha etkili.</p></div>
+<p><strong>3.</strong> Bir öğrenci stream'li kodu yazdı ama hiç örtüşme görmüyor. Üç olası neden yazın.</p>
+<div class="hint"><p>(1) Host tamponları <code>malloc</code>/<code>new</code> ile ayrılmış (pageable) ⇒ asenkron kopya olmaz. (2) Kopyalar <code>cudaMemcpy</code> (senkron) ile ya da kernel stream parametresi verilmeden (varsayılan stream) başlatılmış ⇒ işler sıraya girer. (3) Her parçadan sonra <code>cudaDeviceSynchronize()</code>/<code>cudaStreamSynchronize</code> çağrılıyor ⇒ bir sonraki parça verilmeden beklenir. Ayrıca: aşamalardan biri diğerlerine göre çok uzun ya da GPU'da tek kopya motoru var.</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="4">
+  <p><code>cudaMemcpyAsync</code>'in kernel'lerle örtüşmesi için hangisi şart?</p>
+  <ol>
+    <li data-why="Varsayılan stream diğerleriyle senkronize olur.">Kopyanın varsayılan stream'de olması.</li>
+    <li data-why="Sıra değil, stream ve bellek türü belirler.">Kernel'in kopyadan önce başlatılması.</li>
+    <li data-why="Managed bellek açık kopya yapmaz.">Managed bellek.</li>
+    <li data-why="Doğru: pageable bellekten kopya asenkron olamaz; aynı stream&#x27;deki işler zaten sırayla yürür.">Host tamponunun pinned olması ve işlerin farklı (varsayılan olmayan) stream'lerde olması.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Aynı stream'e sırasıyla H2D kopyası, kernel ve D2H kopyası verildi. Hangisi doğru?</p>
+  <ol>
+    <li data-why="Aynı stream sıralıdır.">Üçü aynı anda yürüyebilir.</li>
+    <li data-why="Doğru: örtüşme farklı stream&#x27;lerdeki işler arasında olur.">Sırayla yürürler; host ise (asenkron çağrılar sayesinde) hemen devam eder.</li>
+    <li data-why="Aynı stream&#x27;de bekler.">Kernel kopyayı beklemez.</li>
+    <li data-why="Son verilen, en son yürür.">D2H kopyası en önce biter.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p><code>cudaLaunchHostFunc</code> ile kuyruğa konan callback'te hangisi yapılmamalı?</p>
+  <ol>
+    <li data-why="Tam olarak bunun için: D2H kopyasından sonra çalışır.">Sonuç dizisini okumak.</li>
+    <li data-why="Örnekte çıktıyı korumak için mutex kullanılıyor.">Bir mutex almak.</li>
+    <li data-why="Doğru: ders örneği de &quot;Do not call CUDA APIs from this callback&quot; diyor.">CUDA API fonksiyonu çağırmak.</li>
+    <li data-why="CPU işlemidir; senkronizasyon gerekirse yapılabilir.">Global bir sayaç güncellemek.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>
