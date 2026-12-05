@@ -222,6 +222,7 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 <li>In a 16×16 block a warp = 2 rows (y = 2w and 2w+1); in an 8×32 block a warp = 4 rows × 8 columns; in a 32×8 block a warp = one full row.</li>
 <li>A 48-thread block = 2 warps: the second is half full but takes a full warp slot ⇒ choose block sizes that are multiples of 32.</li>
 </ul>
+<p class="fig-how"><strong>Checked against the slides:</strong> the linear id formula is the “thread index” formula of Lecture 4 p. 46 (2D: <code>threadIdx.y * blockDim.x + threadIdx.x</code>; 3D adds <code>threadIdx.z * blockDim.x * blockDim.y</code>). “Threads 0–31 → the first warp, 32–63 → the second” is Lecture 5 p. 50; “a 256-thread block = 256/32 = 8 warps, 3 blocks per SM ⇒ 8 × 3 = 24 warps” is Lecture 5 p. 51; <code>lane = threadIdx.x % warpSize</code>, <code>warpID = threadIdx.x / warpSize</code> is Lecture 8 p. 56 (for a 1D block; in a 2D/3D block use the linear id instead of threadIdx.x).</p>
 
 <h3>Warp divergence and how to calculate it</h3>
 <p>If the threads of a warp take different paths at an <code>if</code> (some true, some false), the warp runs the two paths <strong>one after the other</strong>: first the if branch (the else threads wait, masked off), then the else branch. The time is the sum of both branches. It does not give wrong results, it only slows down. <strong>Different warps</strong> taking different paths is <em>not</em> divergence.</p>
@@ -233,6 +234,7 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 <tr><td><code>t % 32 &lt; 20</code></td><td>4</td><td>20 and 12</td></tr>
 </tbody></table>
 <p>In a 16×16 block <code>threadIdx.x &lt; 8</code> ⇒ half of both rows of every warp ⇒ all 8 warps diverge; <code>threadIdx.y &lt; 8</code> ⇒ warps 0–3 all true, 4–7 all false ⇒ 0.</p>
+<p class="fig-how"><strong>Checked against the slides:</strong> the definition of divergence and “the different paths are serialized, because the threads of a warp share one program counter” are Lecture 7 p. 7; if the condition depends only on <code>threadIdx / WSIZE</code>, no warp diverges (the <code>t / 32 == 1</code> row of the table), Lecture 7 p. 8. The reduction example (256 elements, 128 threads = 4 warps) is Lecture 8 pp. 20–21: in the first steps all 4 warps diverge; at the <code>% 64</code> step warps 1 and 3 are completely idle (no divergence) and warps 0 and 2 have one active thread each; at the <code>% 128</code> step only warp 0. Careful: p. 20 says “one-fourth” for the third iteration but writes <code>%8</code>; one-fourth means <code>%4</code>. Always count from the code: the active threads are those with <code>t % stride == 0</code>.</p>
 <figure class="memmap" role="img" aria-label="Diagram of warp mapping and divergence in a 16×16 block">
 <p class="fig-label"><span>Diagram</span> Warps in a 16×16 block and what an if condition does to them</p>
 <p class="fig-how">Each small square is a thread; thick lines are warp boundaries (2 rows = 1 warp). Green: condition true. Below: the two passes of one warp.</p>

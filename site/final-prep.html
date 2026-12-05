@@ -222,6 +222,7 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 <li>16×16 blokta bir warp = 2 satır (y = 2w ve 2w+1); 8×32 blokta bir warp = 4 satır × 8 sütun; 32×8 blokta bir warp = tam bir satır.</li>
 <li>48 thread'lik blok = 2 warp: ikincisi yarı dolu ama tam bir warp yeri kaplar ⇒ blok boyutunu 32'nin katı seçin.</li>
 </ul>
+<p class="fig-how"><strong>Slaytlarla kontrol:</strong> lineer id formülü Lecture 4 s. 46'daki “thread index” formülüyle aynı (2D: <code>threadIdx.y * blockDim.x + threadIdx.x</code>, 3D'de <code>threadIdx.z * blockDim.x * blockDim.y</code> eklenir). “Thread 0–31 → ilk warp, 32–63 → ikinci warp” Lecture 5 s. 50; “256 thread'lik blok = 256/32 = 8 warp, SM'de 3 blok varsa 8 × 3 = 24 warp” Lecture 5 s. 51; <code>lane = threadIdx.x % warpSize</code>, <code>warpID = threadIdx.x / warpSize</code> Lecture 8 s. 56 (1D blok için; 2D/3D blokta threadIdx.x yerine lineer id kullanılır).</p>
 
 <h3>Warp divergence ve nasıl hesaplanır</h3>
 <p>Bir warp'ın thread'leri bir <code>if</code>'te farklı yollara saparsa (bazıları true, bazıları false) warp iki yolu <strong>sırayla</strong> yürütür: önce if kolu (else'tekiler beklerken maskelenir), sonra else kolu. Süre iki kolun toplamıdır. Yanlış sonuç vermez, sadece yavaşlatır. <strong>Farklı warp'ların</strong> farklı yola gitmesi divergence <em>değildir</em>.</p>
@@ -233,6 +234,7 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 <tr><td><code>t % 32 &lt; 20</code></td><td>4</td><td>20 ve 12</td></tr>
 </tbody></table>
 <p>16×16 blokta <code>threadIdx.x &lt; 8</code> ⇒ her warp'ın iki satırının yarısı ⇒ 8 warp'ın hepsi diverge; <code>threadIdx.y &lt; 8</code> ⇒ warp 0–3 tamamen true, 4–7 tamamen false ⇒ 0.</p>
+<p class="fig-how"><strong>Slaytlarla kontrol:</strong> divergence'ın tanımı ve “farklı yollar sırayla yürütülür, çünkü warp'ın thread'leri tek bir program counter paylaşır” Lecture 7 s. 7; koşul sadece <code>threadIdx / WSIZE</code>'a bağlıysa hiçbir warp diverge etmez (tablodaki <code>t / 32 == 1</code> satırı) Lecture 7 s. 8. Reduction örneği (256 eleman, 128 thread = 4 warp) Lecture 8 s. 20–21: ilk adımlarda 4 warp'ın hepsi diverge eder; <code>% 64</code> adımında warp 1 ve 3 tamamen boş (divergence yok), warp 0 ve 2'de birer aktif thread var; <code>% 128</code> adımında sadece warp 0. Dikkat: s. 20'de 3. iterasyon için “one-fourth” yazıp <code>%8</code> diyor; dörtte bir <code>%4</code> demektir. Sayımı her zaman koddan yapın: aktif olanlar <code>t % stride == 0</code> tutan thread'lerdir.</p>
 <figure class="memmap" role="img" aria-label="16×16 blokta warp eşlemesi ve divergence şeması">
 <p class="fig-label"><span>Şema</span> 16×16 blokta warp'lar ve bir if koşulunun warp'lara etkisi</p>
 <p class="fig-how">Her küçük kare bir thread; kalın çizgiler warp sınırı (2 satır = 1 warp). Yeşil: koşul true. Altta tek bir warp'ın iki geçişi.</p>
