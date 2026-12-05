@@ -39,6 +39,13 @@
   <li>When a warp executes an instruction that accesses global memory, it <strong>combines</strong> the threads' accesses into one or more transactions. What decides how many: <strong>(1)</strong> the size of the word each thread accesses, <strong>(2)</strong> the distribution of the addresses across the threads.</li>
   <li>The more transactions needed, the more words the threads did not ask for are moved too, and instruction throughput drops accordingly. General rule: <strong>the more scattered the addresses, the lower the throughput.</strong></li>
 </ul>
+<div class="callout key" data-label="What is a segment?">
+  <p>The GPU does not fetch data from global memory byte by byte but in <strong>32-byte blocks</strong>. These blocks are called <strong>segments</strong>. Segments start at addresses that are multiples of 32: 0–31, 32–63, 64–95, … Which segment an address is in is found by integer division:</p>
+  <div class="formula-box">segment = ⌊byte address / 32⌋        example: float a[29] → address 29 · 4 = 116 → segment ⌊116 / 32⌋ = 3</div>
+  <p>The key point: even if a thread asks for a single 4-byte <code>float</code> inside a segment, the hardware moves <strong>all 32 bytes of the segment</strong>. So the real question is: <strong>how many segments do the requests of the warp's 32 threads spread over?</strong> If the threads read adjacent elements, 32 · 4 = 128 bytes fit exactly into 4 segments and no byte is wasted (a coalesced access). If they read with gaps, the requests spread over many segments; most of each segment is moved without being used and bandwidth is wasted.</p>
+  <p><strong>Analogy:</strong> you order goods from a warehouse that only ships boxes of 8 (one segment = 8 floats). If the 8 items you want are in one box, 1 box is enough; if each is in a different box, 8 boxes arrive and only 1 item from each is useful.</p>
+  <p>You can see this directly in the "Apply: warp accesses and segments" tool below: the lanes at the top, the segments touched at the bottom, with their empty (wasted) boxes.</p>
+</div>
 <div class="callout example">
   <p><strong>Slide 47: why "throughput / 8"?</strong></p>
   <ul>

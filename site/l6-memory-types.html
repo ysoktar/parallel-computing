@@ -35,6 +35,7 @@
   <li><strong>Shared memory</strong> kullanın.</li>
 </ol>
 <p>Ayrıntılar, segment hesapları, pitch ve transpose: <a href="coalescing.html">6.6 (coalescing)</a> ve <a href="coalescing-transpose.html">6.7 (transpose)</a>. Kısaca: <code>cudaMalloc</code> adresleri en az 256 bayta hizalıdır; ama 2D bir dizide bir sonraki satırın başı genişliğe bağlıdır, bu yüzden <code>cudaMallocPitch</code>/<code>cudaMalloc3D</code> satırları doldurup pitch döndürür. Adreslenebilir belleğe (global, local, shared, constant, texture) erişen bir komut, adreslerin warp'taki dağılımına göre birkaç kez yeniden verilmek (re-issue) zorunda kalabilir.</p>
+<p><strong>Segment:</strong> GPU global bellekten veriyi bayt bayt değil, 32 baytlık bloklar (segment) hâlinde getirir; segmentler 32'nin katı adreslerde başlar ve bir thread tek bir <code>float</code> istese bile segmentin 32 baytının hepsi taşınır. Bu yüzden coalescing'in sorusu şudur: warp'ın 32 isteği kaç segmente dağılıyor? Ayrıntısı <a href="coalescing.html">6.6</a>'da, aşağıdaki "warp erişimleri ve segmentler" aracında da görebilirsiniz.</p>
 <pre class="code" data-run="pitch3d.cu" data-title="3D pitch'li erişim (slayt 41)">
 cudaExtent extent = make_cudaExtent(width * sizeof(float), height, depth);
 cudaPitchedPtr devPitchedPtr;
