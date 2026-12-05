@@ -1074,14 +1074,22 @@ cudaFree(dA);                                         // 5) free</div>
 </svg></div>
 <figcaption>While warp 0 waits for memory the SM does not idle; it runs warp 1, which is ready. Switching warps is free (every warp's registers stay on the SM). If the bottom lane never empties, the latency is hidden. That needs enough warps on the SM, which is why occupancy matters.</figcaption>
 </figure>
-<div class="mfig"><p class="fig-label"><span>Diagram</span> Resource calculation: the formulas step by step</p><p class="fig-how">Three steps, top to bottom. The green numbers are the worked example below: a block of 256 threads, 32 registers/thread, 12 KB shared; an SM with 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. ⌊ ⌋ means round down, ⌈ ⌉ round up.</p><div class="mflow"><div class="mcard c1"><span class="step">Step 1</span>
+<div class="mfig"><p class="fig-label"><span>Diagram</span> Resource calculation: the formulas step by step</p><p class="fig-how">Three steps, top to bottom. The code in step 1 launches the worked example; the green numbers are its values: a block of 256 threads, 32 registers/thread, 12 KB shared; an SM with 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. ⌊ ⌋ means round down, ⌈ ⌉ round up.</p><div class="mflow"><div class="mcard c1"><span class="step">Step 1</span>
 <h4>Know the block (what you launch)</h4>
+<div class="formula-box" style="margin:0 0 10px;font-size:.82rem;white-space:pre;overflow-wrap:normal;overflow-x:auto">dim3 block(16, 16);              // bx = 16, by = 16, bz = 1   → 256 threads/block
+dim3 grid(10, 8);                // gx = 10, gy = 8,  gz = 1   → 80 blocks
+kernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(...);    // grid first, then block
+
+__global__ void kernel(...) {
+    __shared__ float tile[3072]; // 3072 · 4 B = 12 KB shared/block   (Step 2)
+    ...                          // registers/thread: the compiler tells you (32)
+}                                //   nvcc --ptxas-options=-v → "Used 32 registers"</div>
 <div class="cols"><div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">one block</span>
-<div class="mrow"><span class="mx"><span class="v">thread</span><sub>block</sub> = <span class="v">bx</span> · <span class="v">by</span> · <span class="v">bz</span></span><span class="ex">= 256</span></div>
+<div class="mrow"><span class="mx"><span class="v">thread</span><sub>block</sub> = <span class="v">bx</span> · <span class="v">by</span> · <span class="v">bz</span></span><span class="ex">= 16 · 16 · 1 = 256</span></div>
 <div class="mrow"><span class="mx"><span class="v">warp</span><sub>block</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>block</sub></span><span>32</span></span></span></span><span class="ex">= ⌈256/32⌉ = 8</span></div></div>
 <div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">the whole grid</span>
-<div class="mrow"><span class="mx"><span class="v">block</span><sub>total</sub> = <span class="v">gx</span> · <span class="v">gy</span> · <span class="v">gz</span></span></div>
-<div class="mrow"><span class="mx"><span class="v">warp</span><sub>total</sub> = <span class="v">block</span><sub>total</sub> · <span class="v">warp</span><sub>block</sub></span></div></div></div>
+<div class="mrow"><span class="mx"><span class="v">block</span><sub>total</sub> = <span class="v">gx</span> · <span class="v">gy</span> · <span class="v">gz</span></span><span class="ex">= 10 · 8 · 1 = 80</span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span><sub>total</sub> = <span class="v">block</span><sub>total</sub> · <span class="v">warp</span><sub>block</sub></span><span class="ex">= 80 · 8 = 640</span></div></div></div>
 </div><div class="arrow">↓</div><div class="mcard c2"><span class="step">Step 2</span>
 <h4>For each resource: how many of these blocks fit on the SM?</h4>
 <div class="mres"><span class="lab">thread</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">thread</span><sub>SM</sub></span><span><span class="v">thread</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊2048/256⌋ = 8</span></span><span class="lab">warp</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">warp</span><sub>SM</sub></span><span><span class="v">warp</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊64/8⌋ = 8</span></span><span class="lab">register</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">reg</span><sub>SM</sub></span><span><span class="v">reg</span><sub>thread</sub> · <span class="v">thread</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊65536/(32·256)⌋ = 8</span></span><span class="lab">shared</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">shared</span><sub>SM</sub></span><span><span class="v">shared</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊96/12⌋ = 8</span></span><span class="lab">block limit</span><span><span class="mx"><span class="v">block</span><sub>SM,max</sub></span> <span class="ex">= 32</span></span></div>
