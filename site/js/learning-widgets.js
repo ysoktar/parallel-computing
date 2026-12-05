@@ -438,10 +438,17 @@ function mountPitch(root){
  }
  render();
 }
+function summary(x,eff){
+ const waste=x.bytes-128,e=lang(String(eff).replace(".",","),String(eff));
+ if(waste===0)return lang(`Warp 128 bayt istedi ve donanım tam 4 segment, yani 128 bayt taşıdı. Taşınan her bayt kullanıldı: erişim tam birleştirilmiş (verim %${e}).`,
+   `The warp asked for 128 bytes and the hardware moved exactly 4 segments, 128 bytes. Every byte moved was used: the access is fully coalesced (efficiency ${e}%).`);
+ return lang(`Warp 128 bayt istedi ama istekler ${x.segments} segmente dağıldığı için donanım ${x.bytes} bayt taşıdı. Bunun ${waste} baytı hiçbir thread'in istemediği boş kutulardır; taşınan baytın yalnızca %${e}'i işe yaradı.`,
+   `The warp asked for 128 bytes, but the requests spread over ${x.segments} segments, so the hardware moved ${x.bytes} bytes. ${waste} of those bytes are empty boxes no thread asked for; only ${e}% of the bytes moved were useful.`);
+}
 function mountCoalesce(root){
  const p=lesson(root,lang("Warp bellek istekleri: şerit → segment","Warp memory requests: lane → segment"),
-  lang("Üstte warp'ın 32 thread'i (lane), altta bellek. Her lane bir float (4 B) okur; bellek 32 B'lık segmentler hâlinde taşınır (her segment 8 float). Lane'in rengi gittiği segmentin rengidir. Altta dolu kutu = istenen float, boş kutu = taşınan ama kullanılmayan float. Stride ve offset'i değiştirip segment sayısının nasıl değiştiğine bak.",
-    "Top: the warp's 32 threads (lanes); bottom: memory. Every lane reads one float (4 B); memory moves in 32 B segments (8 floats each). A lane's colour is the colour of the segment it hits. Below, a filled box = a float that was asked for, an empty box = a float moved but not used. Change stride and offset and watch the segment count."),[
+  lang("Bir warp'ın 32 thread'i aynı komutu aynı anda çalıştırır, bu yüzden bellek isteklerini de birlikte gönderirler. Donanım bu istekleri tek tek değil, 32 baytlık parçalar hâlinde karşılar. Araç, isteklerin kaç parçaya dağıldığını gösterir.",
+    "The 32 threads of a warp run the same instruction at the same time, so they also send their memory requests together. The hardware does not serve them one by one but in 32-byte pieces. The tool shows how many pieces the requests spread over."),[
   {role:"lane",code:"int lane = threadIdx.x; // one warp, lanes 0..31"},
   {role:"address",code:"float x = a[offset + lane * stride];"},
   {role:"segment",code:"// aligned 32-byte segments touched by the warp"}
@@ -454,7 +461,11 @@ function mountCoalesce(root){
  const lanes=elt("div","learning-lanes");
  const cap2=elt("p","learning-cap",lang("2 · Bellek: warp'ın dokunduğu 32 B segmentler (kutu = 1 float, içindeki sayı = onu isteyen lane)","2 · Memory: the 32 B segments the warp touches (box = 1 float, number = the lane that asked for it)"));
  const mem=elt("div","learning-mem");
- p.figure.append(cap1,lanes,cap2,mem);
+ const explain=elt("div","learning-explain");
+ explain.innerHTML=lang(
+  "<p><strong>Lane</strong>, bir thread'in warp içindeki sırasıdır (0–31). Her lane <code>a[offset + lane · stride]</code> elemanını okur; bir eleman 4 baytlık bir <code>float</code>'tır, yani elemanın bayt adresi indeksinin 4 katıdır.</p><p><strong>Stride</strong>, komşu iki lane'in okuduğu elemanlar arasındaki mesafedir: stride 1'de lane'ler yan yana elemanları, stride 2'de birer atlayarak okur. <strong>Offset</strong>, warp'ın okumaya kaçıncı elemandan başladığıdır.</p><p><strong>Segment</strong>, belleğin 32 baytlık, 32'nin katı bir adreste başlayan parçasıdır (8 float sığar). Donanım bir segmentin yalnızca bir elemanı istense bile segmentin tamamını taşır. Warp'ın istekleri ne kadar az segmente sığarsa erişim o kadar verimlidir; en iyi durumda 32 · 4 = 128 bayt tam 4 segmente sığar. Buna <strong>coalescing</strong> (birleştirilmiş erişim) denir.</p>",
+  "<p>A <strong>lane</strong> is a thread's position inside the warp (0–31). Every lane reads the element <code>a[offset + lane · stride]</code>; an element is a 4-byte <code>float</code>, so its byte address is 4 times its index.</p><p>The <strong>stride</strong> is the distance between the elements two neighbouring lanes read: with stride 1 the lanes read adjacent elements, with stride 2 they skip one each time. The <strong>offset</strong> is the element the warp starts reading at.</p><p>A <strong>segment</strong> is a 32-byte piece of memory starting at a multiple of 32 (8 floats fit in it). The hardware moves the whole segment even if only one of its elements was asked for. The fewer segments the warp's requests fit into, the more efficient the access; in the best case 32 · 4 = 128 bytes fit exactly into 4 segments. This is called <strong>coalescing</strong>.</p>");
+ p.figure.append(explain,cap1,lanes,cap2,mem);
  const btns=Array.from({length:32},(_,i)=>{
    const b=h("button",{type:"button",class:"learning-lane"},"");
    b.addEventListener("mouseenter",()=>s.hoverGrace.enter(()=>{s.hover=i;render();}));
@@ -474,7 +485,7 @@ function mountCoalesce(root){
    btns.forEach((b,i)=>{
      const seg=segOf[i];
      b.className="learning-lane"+(i===s.pinned?" is-pinned":"")+(i===lane?" is-active":"")+(seg===segment?" is-same-segment":"");
-     b.style.setProperty("--seg",color(seg,order));
+     b.setAttribute("style",`--seg:${color(seg,order)}`);
      b.replaceChildren(h("span",{class:"learning-lane-n"},String(i)),h("span",{class:"learning-lane-e"},`a[${s.offset+i*s.stride}]`));
      b.title=`lane ${i}: a[${s.offset+i*s.stride}], byte ${x.addresses[i]}, segment ${seg}`;
      b.setAttribute("aria-pressed",i===s.pinned?"true":"false");
@@ -483,7 +494,7 @@ function mountCoalesce(root){
    order.forEach((seg,k)=>{
      if(k>0&&seg!==order[k-1]+1)mem.append(h("span",{class:"learning-mem-gap","aria-hidden":"true"},"⋯"));
      const card=elt("div","learning-seg"+(seg===segment?" is-same-segment":""));
-     card.style.setProperty("--seg",color(seg,order));
+     card.setAttribute("style",`--seg:${color(seg,order)}`);
      card.append(h("span",{class:"learning-seg-h"},lang(`segment ${seg} · bayt ${seg*32}–${seg*32+31}`,`segment ${seg} · bytes ${seg*32}–${seg*32+31}`)));
      const slots=elt("div","learning-slots");
      for(let w=0;w<8;w++){
@@ -501,8 +512,9 @@ function mountCoalesce(root){
      text(lang("İstenen","Asked for"),"32 · 4 B = 128 B"),
      text(lang("Taşınan","Moved"),`${x.segments} segment · 32 B = ${x.bytes} B`),
      text(lang("Verim","Efficiency"),`128 / ${x.bytes} = `+lang(`%${fmt(eff)}`,`${eff}%`)),
-     elt("p","learning-note",lang("Kural: stride s için segment sayısı min(32, 4·s); offset 8'in katı değilse 4 yerine 5 segment. Adresler 32 B hizalı bir tabandan itibaren; bu bir öğretim modelidir, donanım zamanlaması değil.",
-       "Rule: for stride s the segment count is min(32, 4·s); an offset that is not a multiple of 8 gives 5 segments instead of 4. Addresses are relative to a 32 B-aligned base; this is a teaching model, not a hardware timing.")));
+     h("p",{class:"learning-note"},summary(x,eff)),
+     elt("p","learning-note",lang("Genel kural: stride s için segment sayısı min(32, 4·s) olur. Offset 8'in katı değilse warp'ın 128 baytı bir segment sınırını aşar ve 4 yerine 5 segment taşınır. Adresler 32 B hizalı bir tabandan itibaren hesaplanır; bu bir öğretim modelidir, donanım zamanlaması değildir.",
+       "General rule: for stride s the number of segments is min(32, 4·s). If the offset is not a multiple of 8, the warp's 128 bytes cross a segment boundary and 5 segments are moved instead of 4. Addresses are relative to a 32 B-aligned base; this is a teaching model, not a hardware timing.")));
  }
  render();
 }

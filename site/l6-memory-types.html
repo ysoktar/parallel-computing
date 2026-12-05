@@ -417,7 +417,7 @@ __global__ void MyKernel(cudaPitchedPtr devPitchedPtr, int width, int height, in
 <ul>
   <li>Sadece bazı otomatik değişkenler local memory'ye gider: <strong>(1)</strong> sabit indekslendiği belirlenemeyen diziler, <strong>(2)</strong> çok register yiyecek büyük struct/diziler, <strong>(3)</strong> kernel mevcut register'dan fazlasını kullanıyorsa herhangi bir değişken (<strong>register spilling</strong>).</li>
   <li>PTX'te (<code>-ptx</code> veya <code>-keep</code>) <code>.local</code> ile bildirilip <code>ld.local</code>/<code>st.local</code> ile erişilir. Sonraki derleme aşamaları yine de karar değiştirebilir: <code>cuobjdump</code> ile cubin'e bakın; <code>--ptxas-options=-v</code> toplam local kullanımını (<code>lmem</code>) raporlar. Bazı matematik fonksiyonları da local memory kullanabilir.</li>
-  <li>Cihaz belleğinde durur: global kadar yüksek gecikme, düşük bant genişliği, aynı coalescing kuralları. Ama ardışık 32-bit kelimeler ardışık thread ID'lerine düşecek şekilde düzenlenmiştir: warp'taki tüm thread'ler <strong>aynı göreli adrese</strong> (aynı dizi indeksi, aynı struct üyesi) erişirse tam coalesced. Compute capability 5.x ve sonrası: L2'de önbelleklenir.</li>
+  <li>Cihaz belleğinde durur: global kadar yüksek gecikme, düşük bant genişliği, aynı coalescing kuralları. Ama ardışık 32-bit elemanlar ardışık thread ID'lerine düşecek şekilde düzenlenmiştir: warp'taki tüm thread'ler <strong>aynı göreli adrese</strong> (aynı dizi indeksi, aynı struct üyesi) erişirse tam coalesced. Compute capability 5.x ve sonrası: L2'de önbelleklenir.</li>
 </ul>
 
 <h2>Shared memory</h2>
@@ -428,16 +428,17 @@ __global__ void MyKernel(cudaPitchedPtr devPitchedPtr, int width, int height, in
   <li>Kullanımı ve tiled matmul: <a href="l5-tiling.html#tiling-ile-shared-memory">5.3</a>.</li>
 </ul>
 <h3>Bank'lar ve bank conflict'ler</h3>
-<p><strong>Benzetme:</strong> shared memory 32 kasası olan bir market gibidir. Her müşteri (thread) kendi ürününün bulunduğu kasaya gider. 32 müşteri 32 farklı kasaya dağılırsa herkes aynı anda ödeme yapar. Hepsi aynı kasaya yığılırsa sırayla beklerler. İstisna: aynı ürünü (aynı kelimeyi) isteyenler tek seferde servis edilir (yayın, broadcast).</p>
+<p><strong>Benzetme:</strong> shared memory 32 kasası olan bir market gibidir. Her müşteri (thread) kendi ürününün bulunduğu kasaya gider. 32 müşteri 32 farklı kasaya dağılırsa herkes aynı anda ödeme yapar. Hepsi aynı kasaya yığılırsa sırayla beklerler. İstisna: aynı ürünü (aynı adresi) isteyenler tek seferde servis edilir (yayın, broadcast).</p>
 <ul>
-  <li>Shared memory, aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür. Ardışık 4 baytlık kelimeler ardışık bank'lara düşer (yeni mimarilerde 8 bayt modu da var):</li>
+  <li>Shared memory, aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür. Ardışık 4 baytlık elemanlar ardışık bank'lara düşer (yeni mimarilerde 8 bayt modu da var):</li>
+  <li>Bu bölümde <strong>eleman</strong>, shared dizideki 4 baytlık tek bir değer (bir <code>float</code> ya da <code>int</code>) demektir; İngilizce kaynaklarda buna <em>word</em> denir. Bank'ı belirleyen şey o elemanın adresidir, bu yüzden "aynı bank'a farklı adresler düşüyor" deriz.</li>
 </ul>
 <div class="formula-box">bank = (bayt adresi / 4) % 32  =  (float/int dizi indeksi) % 32
 s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 tekrar</div>
 <ul>
   <li>Bir warp'ın isteğindeki adresler 32 farklı bank'a düşüyorsa istek <strong>tek turda</strong> karşılanır.</li>
-  <li>Aynı bank'a <strong>farklı</strong> kelimeler düşüyorsa <strong>bank conflict</strong>: donanım isteği çakışmasız parçalara böler ve sırayla yapar. Bir bank'a en çok n farklı kelime düşüyorsa n-yollu conflict, throughput / n.</li>
-  <li>Aynı kelimeyi okuyan thread'ler çakışma yaratmaz (yayın).</li>
+  <li>Aynı bank'a <strong>farklı</strong> adresler düşüyorsa <strong>bank conflict</strong>: donanım isteği çakışmasız parçalara böler ve sırayla yapar. Bir bank'a en çok n farklı adres düşüyorsa n-yollu conflict, throughput / n.</li>
+  <li>Aynı adresi okuyan thread'ler çakışma yaratmaz (yayın).</li>
   <li>Global bellekten farklı olarak shared bellek beklerken başka warp'a geçilerek gecikme gizlenmez; conflict doğrudan yavaşlatır.</li>
 </ul>
 <h4>Örnekler (32 thread, 4 baytlık eleman)</h4>
@@ -445,18 +446,18 @@ s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 tekra
   <thead><tr><th>Erişim (<code>tid = threadIdx.x</code>)</th><th>Thread i'nin bank'ı</th><th>Sonuç</th></tr></thead>
   <tbody>
     <tr><td><code>s[tid]</code></td><td>i % 32: hepsi farklı</td><td>conflict yok</td></tr>
-    <tr><td><code>s[2*tid]</code></td><td>0, 2, 4, …, 30, 0, 2, …: thread i ve i+16 aynı bank, farklı kelime</td><td>2-yollu</td></tr>
+    <tr><td><code>s[2*tid]</code></td><td>0, 2, 4, …, 30, 0, 2, …: thread i ve i+16 aynı bank, farklı adres</td><td>2-yollu</td></tr>
     <tr><td><code>s[3*tid]</code></td><td>0, 3, 6, …: 3 ile 32 aralarında asal → hepsi farklı</td><td>conflict yok</td></tr>
     <tr><td><code>s[4*tid]</code></td><td>sadece 8 bank kullanılır, her birine 4 kelime</td><td>4-yollu</td></tr>
     <tr><td><code>s[32*tid]</code></td><td>hepsi bank 0</td><td>32-yollu (en kötü)</td></tr>
-    <tr><td><code>s[0]</code></td><td>hepsi aynı kelime</td><td>conflict yok (yayın)</td></tr>
+    <tr><td><code>s[0]</code></td><td>hepsi aynı adres</td><td>conflict yok (yayın)</td></tr>
   </tbody>
 </table>
 <p>Genel kural: <code>s[stride*threadIdx.x]</code> için conflict derecesi <strong>EBOB(stride, 32)</strong>. Tek sayılı stride her zaman çakışmasızdır.</p>
-<p><strong>Dene:</strong> aşağıdaki araç tablodaki erişimleri tek tek gösterir. Üstte 32 bank var; her sütuna o bank'a düşen thread'ler (t0, t1, …) yazılır. Bir bank'ta birden çok <em>farklı</em> kelime varsa sütun kırmızı olur ve tur sayısı artar. "Hazır örnek" listesinden tablodaki satırları seçin ya da stride ve offset'i kendiniz değiştirin.</p>
+<p><strong>Dene:</strong> aşağıdaki araç tablodaki erişimleri tek tek gösterir. Üstte 32 bank var; her sütuna o bank'a düşen thread'ler (t0, t1, …) yazılır. Bir bank'ta birden çok <em>farklı</em> adres varsa sütun kırmızı olur ve tur sayısı artar. "Hazır örnek" listesinden tablodaki satırları seçin ya da stride ve offset'i kendiniz değiştirin.</p>
 <div class="wgt-mount" data-widget="banks" data-preset="s2"></div>
 <h4>2D dizide sütun okumak ve padding</h4>
-<p><code>__shared__ float tile[32][32];</code> dizisinde <code>tile[r][c]</code> elemanının indeksi <code>r·32 + c</code>, bank'ı <code>(r·32 + c) % 32 = c</code>. Yani <strong>bir sütunun tüm elemanları aynı bank'ta</strong>. <a href="coalescing-transpose.html">6.7</a>'deki transpose'ta yazma aşaması <code>tile[threadIdx.x][j]</code> ile sütun okur: warp'taki 32 thread aynı bank'tan 32 farklı kelime ister → <strong>32-yollu conflict</strong>.</p>
+<p><code>__shared__ float tile[32][32];</code> dizisinde <code>tile[r][c]</code> elemanının indeksi <code>r·32 + c</code>, bank'ı <code>(r·32 + c) % 32 = c</code>. Yani <strong>bir sütunun tüm elemanları aynı bank'ta</strong>. <a href="coalescing-transpose.html">6.7</a>'deki transpose'ta yazma aşaması <code>tile[threadIdx.x][j]</code> ile sütun okur: warp'taki 32 thread aynı bank'tan 32 farklı adres ister → <strong>32-yollu conflict</strong>.</p>
 <p>Çözüm: satırları bir eleman uzatmak (padding):</p>
 <div class="formula-box">__shared__ float tile[32][33];           // her satır 33 eleman
 tile[r][c] → indeks r·33 + c → bank (r·33 + c) % 32 = (r + c) % 32
@@ -905,7 +906,7 @@ sütun c'de r = 0..31 → bank'lar c, c+1, …, c+31 (mod 32): hepsi farklı →
 <text class="oc-s" x="724.0" y="341" text-anchor="middle" style="font-size:8.5px">31</text>
 <text class="oc-ok" x="400" y="386">her bank'a 1 istek ⇒ 1 tur</text>
 </svg></div>
-<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 kelime olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu kelimesiyle satır 33 kelime olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
+<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 eleman olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu elemanıyla satır 33 eleman olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
 </figure>
 <p>Yukarıdaki araçta aynı durumu görmek için "Hazır örnek" listesinden <code>tile[tid][0], float tile[32][32]</code> (stride 32 → 32-yollu) ve <code>tile[tid][0], float tile[32][33]</code> (stride 33 → conflict yok) seçeneklerini karşılaştırın: sütun okumak, satır uzunluğu kadar stride ile okumak demektir.</p>
 
@@ -931,7 +932,7 @@ cudaMemcpyToSymbol(constData, data, sizeof(data));   // kernel'den önce kopyala
     <li data-why="Adımı 2 olan erişimde iki thread aynı bank&#x27;a düşer.">Conflict yok</li>
     <li data-why="Doğru: thread t ve t+16 aynı bank&#x27;a ((2t) % 32) düşer → 2-way conflict.">2-way</li>
     <li data-why="16-way için adımın 16 olması gerekir.">16-way</li>
-    <li data-why="32-way, hepsi aynı bank&#x27;ın farklı kelimelerini isterse olur.">32-way</li>
+    <li data-why="32-way, hepsi aynı bank&#x27;ın farklı adreslerini isterse olur.">32-way</li>
   </ol>
 </div>
 <div class="quiz" data-answer="1">

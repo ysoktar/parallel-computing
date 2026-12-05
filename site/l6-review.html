@@ -24,19 +24,19 @@
   <li>Kernel başlatma asenkrondur: süre ölçerken <code>cudaDeviceSynchronize()</code>; ilk çağrı başlatma maliyetini içerir.</li>
   <li>Register ve shared sınırları SM başına thread/blok sayısını belirler; aşırı register → spill → local memory (global kadar yavaş).</li>
   <li>Global: coalescing (32/64/128 B hizalı segmentler), 2D'de pitch. Local: değişken indeksli diziler ve spill.</li>
-  <li>Shared: 32 bank, bank = kelime indeksi % 32; aynı bank'a farklı kelimeler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
+  <li>Shared: 32 bank, bank = eleman indeksi % 32; aynı bank'a farklı adresler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
   <li>Constant: herkes <strong>aynı</strong> adresi okursa en iyi (yayın). Texture: 2D yerellik, interpolasyon, sınır işleme; salt okunur, CUDA array gerekir.</li>
 </ul>
 <h3>Sık yapılan hatalar</h3>
 <ul>
-  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı kelimelerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
+  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı adreslerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
   <li>Pitch'i eleman sayısı sanmak: pitch <strong>bayttır</strong>, satır başı <code>(char*)p + r*pitch</code>.</li>
   <li>Constant belleğe ardışık thread'lerle ardışık adres okutmak: constant için bu kötü desen (32 ayrı istek).</li>
   <li><code>-code=sm_70</code> ile derlenen ikilinin 8.x GPU'da çalışacağını sanmak (major değişince çalışmaz, PTX yoksa JIT de yok).</li>
 </ul>
 <h3>Final için açık uçlu sorular</h3>
 <p><strong>1.</strong> 32 thread <code>__shared__ float s[1024]</code>'ten <code>s[8*threadIdx.x + 1]</code> okuyor. Kaç-yollu bank conflict olur?</p>
-<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı kelime → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p>
+<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı adres → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p>
 <figure class="memmap" role="img" aria-label="Bank eşleme şeması">
 <p class="fig-label"><span>Şema</span> s[8 · threadIdx.x + 1]: hangi thread hangi bank'a gider</p>
 <p class="fig-how">Üst sıra warp'ın 32 thread'i, alt sıra 32 bank. Çizgi: thread'in okuduğu kelimenin bank'ı; renk = bank.</p>
@@ -228,9 +228,9 @@
 <text class="oc-s" x="680.0" y="189" text-anchor="middle" style="font-size:9.5px;">31</text>
 <text class="oc-s" x="696" y="54">thread</text>
 <text class="oc-s" x="696" y="190">bank</text>
-<text class="oc-t" x="10" y="244">4 bank × 8 farklı kelime ⇒ 8-yollu conflict = EBOB(8, 32); +1 sadece bank'ları kaydırır</text>
+<text class="oc-t" x="10" y="244">4 bank × 8 farklı adres ⇒ 8-yollu conflict = EBOB(8, 32); +1 sadece bank'ları kaydırır</text>
 </svg></div>
-<figcaption>32 thread sadece 4 bank'a düşer ve her bank'a 8 farklı adres gelir; bank aynı anda tek kelime verebildiği için okuma 8 tura bölünür. Adım 1 olsaydı (s[threadIdx.x]) her thread ayrı bank'a giderdi: conflict yok.</figcaption>
+<figcaption>32 thread sadece 4 bank'a düşer ve her bank'a 8 farklı adres gelir; bank bir turda tek bir değer verebildiği için okuma 8 tura bölünür. Adım 1 olsaydı (s[threadIdx.x]) her thread ayrı bank'a giderdi: conflict yok.</figcaption>
 </figure>
 </div>
 <p><strong>2.</strong> Transpose'ta <code>__shared__ float tile[32][32]</code> yerine <code>tile[32][33]</code> neden kullanılır? Bank hesabıyla gösterin.</p>
@@ -677,7 +677,7 @@
 <text class="oc-s" x="724.0" y="341" text-anchor="middle" style="font-size:8.5px">31</text>
 <text class="oc-ok" x="400" y="386">her bank'a 1 istek ⇒ 1 tur</text>
 </svg></div>
-<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 kelime olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu kelimesiyle satır 33 kelime olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
+<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 eleman olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu elemanıyla satır 33 eleman olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
 </figure>
 </div>
 <p><strong>3.</strong> Bir kernel thread başına 40 register kullanıyor ve SM'de 65.536 register var. Blok başına 256 thread ile SM'ye en fazla kaç blok sığar (register'a göre)?</p>

@@ -334,19 +334,19 @@ cudaFree(d);
   <li>Kernel başlatma asenkrondur: süre ölçerken <code>cudaDeviceSynchronize()</code>; ilk çağrı başlatma maliyetini içerir.</li>
   <li>Register ve shared sınırları SM başına thread/blok sayısını belirler; aşırı register → spill → local memory (global kadar yavaş).</li>
   <li>Global: coalescing (32/64/128 B hizalı segmentler), 2D'de pitch. Local: değişken indeksli diziler ve spill.</li>
-  <li>Shared: 32 bank, bank = kelime indeksi % 32; aynı bank'a farklı kelimeler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
+  <li>Shared: 32 bank, bank = eleman indeksi % 32; aynı bank'a farklı adresler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
   <li>Constant: herkes <strong>aynı</strong> adresi okursa en iyi (yayın). Texture: 2D yerellik, interpolasyon, sınır işleme; salt okunur, CUDA array gerekir.</li>
 </ul>
 <h3>Sık yapılan hatalar</h3>
 <ul>
-  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı kelimelerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
+  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı adreslerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
   <li>Pitch'i eleman sayısı sanmak: pitch <strong>bayttır</strong>, satır başı <code>(char*)p + r*pitch</code>.</li>
   <li>Constant belleğe ardışık thread'lerle ardışık adres okutmak: constant için bu kötü desen (32 ayrı istek).</li>
   <li><code>-code=sm_70</code> ile derlenen ikilinin 8.x GPU'da çalışacağını sanmak (major değişince çalışmaz, PTX yoksa JIT de yok).</li>
 </ul>
 <h3>Final için açık uçlu sorular</h3>
 <p><strong>1.</strong> 32 thread <code>__shared__ float s[1024]</code>'ten <code>s[8*threadIdx.x + 1]</code> okuyor. Kaç-yollu bank conflict olur?</p>
-<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı kelime → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p></div>
+<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı adres → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p></div>
 <p><strong>2.</strong> Transpose'ta <code>__shared__ float tile[32][32]</code> yerine <code>tile[32][33]</code> neden kullanılır? Bank hesabıyla gösterin.</p>
 <div class="hint"><p>32 genişlikte <code>tile[r][c]</code>'nin bank'ı <code>(32r + c) % 32 = c</code>: bir sütunun 32 elemanı aynı bank'ta, sütun okuyan warp 32-yollu conflict yapar. 33 genişlikte bank <code>(33r + c) % 32 = (r + c) % 32</code>: r = 0..31 için 32 farklı bank → conflict yok. Bedel 32 float.</p></div>
 <p><strong>3.</strong> Bir kernel thread başına 40 register kullanıyor ve SM'de 65.536 register var. Blok başına 256 thread ile SM'ye en fazla kaç blok sığar (register'a göre)?</p>

@@ -126,7 +126,7 @@ __global__ void transposeCoalesced(float* odata, const float* idata)
 </div>
 
 <h3>4) Bank conflict'siz versiyon</h3>
-<p>32×32 karoda <code>tile[r][c]</code>'nin bank'ı <code>(32r + c) % 32 = c</code>: bir sütunun 32 elemanı aynı bank'ta. Yazma aşaması sütun okur (<code>tile[threadIdx.x][threadIdx.y + j]</code>): warp'taki 32 thread aynı bank'tan farklı kelimeler ister → <strong>32-yollu bank conflict</strong>. Çözüm tek satır, satırları bir eleman uzatmak:</p>
+<p>32×32 karoda <code>tile[r][c]</code>'nin bank'ı <code>(32r + c) % 32 = c</code>: bir sütunun 32 elemanı aynı bank'ta. Yazma aşaması sütun okur (<code>tile[threadIdx.x][threadIdx.y + j]</code>): warp'taki 32 thread aynı bank'tan farklı adresler ister → <strong>32-yollu bank conflict</strong>. Çözüm tek satır, satırları bir eleman uzatmak:</p>
 <pre class="code" data-run="transpose.cu">
 __shared__ float tile[TILE_DIM][TILE_DIM + 1];   // bank (33r + c) % 32 = (r + c) % 32: sütun boyunca hepsi farklı
 </pre>
@@ -160,7 +160,7 @@ __shared__ float tile[TILE_DIM][TILE_DIM + 1];   // bank (33r + c) % 32 = (r + c
   <ol>
     <li data-why="Fazladan sütun kullanılmaz; taşma için değildir.">Sınır dışı yazmaları yakalamak için</li>
     <li data-why="Global coalescing shared dizinin boyutuna bağlı değildir.">Global yazmayı coalesced yapmak için</li>
-    <li data-why="Doğru: satırlar 33 kelime olunca bir sütunun elemanları farklı bank&#x27;lara düşer; sütun okumadaki 32-way conflict kalkar.">Sütun okurken bank conflict'i kaldırmak için</li>
+    <li data-why="Doğru: satırlar 33 eleman olunca bir sütunun elemanları farklı bank&#x27;lara düşer; sütun okumadaki 32-way conflict kalkar.">Sütun okurken bank conflict'i kaldırmak için</li>
     <li data-why="Ek bir eleman __syncthreads() ihtiyacını kaldırmaz.">__syncthreads()'e gerek kalmasın diye</li>
   </ol>
 </div>

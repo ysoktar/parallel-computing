@@ -155,8 +155,8 @@ pitch = ceil(satırB/256)*256  (BAYT)
 <h3>9. Shared bank conflict</h3>
 <pre class="copy-sheet-code">32 bank, bank başına 4 B (32*4 = 128 B)
 bank = (bayt/4) % 32 = indeks % 32
-aynı bank, farklı kelime = conflict
-aynı kelime = yayın (conflict yok)
+aynı bank, farklı adres = conflict
+aynı adres = yayın (conflict yok)
 n-yollu -&gt; bant genişliği / n
 s[k*t]: derece = EBOB(k, 32)
   k=2 -&gt; 2   k=8 -&gt; 8   k tek -&gt; yok
