@@ -39,6 +39,13 @@
   <li>Bir warp global belleğe erişen bir komutu çalıştırdığında, thread'lerin erişimlerini bir veya daha fazla transaction'a <strong>birleştirir</strong>. Kaç tane olacağını belirleyen iki şey: <strong>(1)</strong> her thread'in eriştiği elemanın boyu, <strong>(2)</strong> adreslerin thread'lere dağılımı.</li>
   <li>Ne kadar çok transaction gerekirse, thread'lerin istemediği o kadar çok eleman da taşınır ve komut verimi o oranda düşer. Genel kural: <strong>adresler ne kadar dağınıksa throughput o kadar düşük.</strong></li>
 </ul>
+<div class="callout key" data-label="Segment nedir?">
+  <p>GPU global bellekten veriyi tek tek bayt olarak getirmez, <strong>32 baytlık bloklar</strong> hâlinde getirir. Bu bloklara <strong>segment</strong> denir. Segmentler 32'nin katı olan adreslerde başlar: 0–31, 32–63, 64–95, … Bir adresin hangi segmentte olduğu tam bölmeyle bulunur:</p>
+  <div class="formula-box">segment = ⌊bayt adresi / 32⌋        örnek: float a[29] → adres 29 · 4 = 116 → segment ⌊116 / 32⌋ = 3</div>
+  <p>Önemli nokta şu: bir thread segmentin içinden 4 baytlık tek bir <code>float</code> istese bile, donanım <strong>segmentin 32 baytının hepsini</strong> taşır. Bu yüzden asıl soru şudur: <strong>warp'ın 32 thread'inin istekleri kaç segmente dağılıyor?</strong> Thread'ler yan yana elemanları okursa 32 · 4 = 128 bayt tam 4 segmente sığar ve hiç bayt boşa gitmez (coalesced erişim). Thread'ler aralıklı okursa istekler çok sayıda segmente dağılır; her segmentin büyük kısmı kullanılmadan taşınır ve bant genişliği boşa gider.</p>
+  <p><strong>Benzetme:</strong> depodan ürün istiyorsunuz ama depo yalnızca 8'li koli gönderiyor (bir segment = 8 float). İstediğiniz 8 ürün aynı kolideyse 1 koli yeter; her biri ayrı kolideyse 8 koli gelir ve her koliden yalnızca 1 ürün işinize yarar.</p>
+  <p>Aşağıdaki "Uygula: warp erişimleri ve segmentler" aracında bunu doğrudan görebilirsiniz: üstte lane'ler, altta dokunulan segmentler ve içlerindeki boş (boşa taşınan) kutular.</p>
+</div>
 <div class="callout example">
   <p><strong>Slayt 47: neden "throughput / 8"?</strong></p>
   <ul>

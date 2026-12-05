@@ -35,6 +35,7 @@
   <li>Use <strong>shared memory</strong>.</li>
 </ol>
 <p>Details, segment calculations, pitch and the transpose: <a href="coalescing.html">6.6 (coalescing)</a> and <a href="coalescing-transpose.html">6.7 (transpose)</a>. In short: <code>cudaMalloc</code> addresses are aligned to at least 256 bytes; but in a 2D array the start of the next row depends on the width, so <code>cudaMallocPitch</code>/<code>cudaMalloc3D</code> pad the rows and return a pitch. An instruction accessing addressable memory (global, local, shared, constant, texture) may have to be re-issued several times depending on the distribution of addresses across the warp.</p>
+<p><strong>Segment:</strong> the GPU fetches data from global memory not byte by byte but in 32-byte blocks (segments); segments start at multiples of 32, and even if a thread asks for a single <code>float</code>, all 32 bytes of the segment are moved. So the coalescing question is: how many segments do the warp's 32 requests spread over? Details on <a href="coalescing.html">6.6</a>; you can also see it in the "warp accesses and segments" tool below.</p>
 <pre class="code" data-run="pitch3d.cu" data-title="3D pitched access (slide 41)">
 cudaExtent extent = make_cudaExtent(width * sizeof(float), height, depth);
 cudaPitchedPtr devPitchedPtr;
