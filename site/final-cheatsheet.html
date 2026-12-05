@@ -50,12 +50,13 @@ warp = id/32     lane = id%32
 cudaMemcpy(d, h, bytes, H2D);
 dim3 block(16, 16);
 dim3 grid((W+15)/16, (H+15)/16);
+cudaGetLastError();           // önce temizle
 k&lt;&lt;&lt;grid, block, shmB, stream&gt;&gt;&gt;(...);
-cudaGetLastError();       // launch hatası
-cudaDeviceSynchronize();  // çalışma hatası
+e1 = cudaGetLastError();      // launch
+e2 = cudaDeviceSynchronize(); // çalışma
 cudaMemcpy(h, d, bytes, D2H);
 cudaFree(d);</pre>
-<p>H2D = cudaMemcpyHostToDevice. __global__: host çağırır, GPU'da çalışır, void döner. Launch asenkron: süre ölçmeden önce senkronize et.</p>
+<p>H2D = cudaMemcpyHostToDevice. e1: konfigürasyon hatası, e2: kernel çalışırken oluşan hata. __global__: host çağırır, GPU'da çalışır, void döner. Launch asenkron: süre ölçmeden önce senkronize et.</p>
 </section>
 <section class="copy-sheet-card wide" data-copy-card="3">
 <h3>3. Kaynak hesabı: GRID toplamı ≠ SM'ye sığan</h3>
@@ -152,18 +153,24 @@ pitch = ceil(satırB/256)*256  (BAYT)
 <p>Zaman grafiği: süre ∝ taşınan segment. offsetCopy: offset 8'in katı → 4 seg (1×), diğerleri 5 seg (1,25×); dipler arası periyot × eleman boyu = segment boyu (8 × 4 B = 32 B). strideCopy: süre ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (düzleşir).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
-<h3>9. Shared bank conflict</h3>
-<pre class="copy-sheet-code">32 bank, bank başına 4 B (32*4 = 128 B)
-bank = (bayt/4) % 32 = indeks % 32
-aynı bank, farklı adres = conflict
-aynı adres = yayın (conflict yok)
-n-yollu -&gt; bant genişliği / n
-s[k*t]: derece = EBOB(k, 32)
-  k=2 -&gt; 2   k=8 -&gt; 8   k tek -&gt; yok
-tile[32][32] sütun -&gt; 32-yollu (1/32)
-tile[32][33]: bank (r+c)%32 -&gt; yok
-L1 + shared aynı SRAM (16-128 KB)</pre>
-<p>Coalescing global, bank shared içindir. Shared beklerken warp değişmez.</p>
+<h3>9. Bank conflict, shared transpose</h3>
+<pre class="copy-sheet-code">bank = (bayt/4) % 32 = indeks % 32
+aynı bank: farklı adres conflict, aynı yayın
+s[k*t]: derece = EBOB(k, 32); k tek -&gt; yok
+tile[32][32] sütun -&gt; 32-yollu; [32][33] -&gt; yok
+__shared__ float tile[32][33];
+int x = bx*32 + tx;
+int y = by*32 + ty;
+#pragma unroll
+for (int j = 0; j &lt; 32; j += 8)
+    tile[ty+j][tx] = in[(y+j)*N + x];
+__syncthreads();
+x = by*32 + tx;      // bx ile by yer değişir
+y = bx*32 + ty;
+#pragma unroll
+for (int j = 0; j &lt; 32; j += 8)
+    out[(y+j)*N + x] = tile[tx][ty+j];</pre>
+<p>tx en sağda → okuma da yazma da coalesced; sütun erişimi shared'da. Blok (32,8), grid (N/32,N/32): her thread 4 satır (j = 0, 8, 16, 24).</p>
 </section>
 <section class="copy-sheet-card wide" data-copy-card="10">
 <h3>10. Reduction (Lecture 8)</h3>
