@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finalde sorulanlar · Paralel Hesaplama</title>
+<meta name="description" content="5 Aralık 2026 finalinde çıkan soru tipleri (öğrenci notlarından): SM'ye sığan thread ve shared memory, pinned bellek, 2 ve 3 aşamalı stream pipeline, shuffle up/down ile reduction, atomic ve iyileştirmesi, for ve if içeren kernel'de aktif geçiş yüzdesi. Her biri çözümüyle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="final-asked">
+<main><div class="content">
+
+<h1>Finalde sorulanlar</h1>
+<p class="lead">5 Aralık 2026 finalinde çıkan soru tipleri. Sınav alt şıkları olan 4 sorudan oluşuyordu; aşağıda alt şıklar konularına göre ayrı ayrı çözüldü. Sorular sınavdan çıkan öğrencilerin anlattıklarından <strong>yeniden kuruldu</strong>: sayılar ve ifadeler birebir aynı değil, ama soru tipi ve çözüm yolu aynı. Her sorunun altında çözümü ve sitede ilgili konunun yeri var.</p>
+
+<div class="callout key" data-label="Kısa liste">
+<ol>
+  <li><a href="#sm-kaynak">RTX 3060 tablosuyla: bir SM'ye kaç thread düşer, shared memory SM'yi aşarsa ne olur</a> (register ve shared memory verilerek; shared bazen 0)</li>
+  <li><a href="#pinned">Pinned bellek</a> (RAM ve NVMe boyutu verilerek)</li>
+  <li><a href="#pipeline">H2D → kernel → D2H pipeline'ı 2 mi 3 mü aşamalı</a> (kopyalar 5 ms, kernel 10 ms ve her şey 5 ms durumları)</li>
+  <li><a href="#shuffle">shfl_up / shfl_down ile reduction</a> (sağdan sola yerine soldan sağa)</li>
+  <li><a href="#atomic">Atomic'e çevirme ve iyileştirme</a></li>
+  <li><a href="#divergence">for ve if içeren kernel'de aktif geçiş sayısı ve yüzdesi</a> (şıklı)</li>
+</ol>
+</div>
+
+<h2 id="sm-kaynak">1 · SM'ye kaç thread düşer, shared memory aşılırsa ne olur?</h2>
+<p>Bir blok her zaman <strong>tek bir SM'de</strong> çalışır: thread'leri, register'ları ve shared memory'si o SM'den ayrılır, blok iki SM'ye bölünmez. Bu yüzden SM'ye aynı anda kaç blok sığacağını her kaynağın sınırı ayrı ayrı belirler ve en küçüğü kazanır:</p>
+<div class="formula-box">blok/SM = min( thread/SM ÷ thread/blok,
+               maxBlok/SM,
+               register/SM ÷ (register/thread · thread/blok),
+               shared/SM ÷ shared/blok )        (her bölmede taban)
+thread/SM = blok/SM · thread/blok
+shared/blok = 0 ise shared sınırı yoktur, o terim atlanır</div>
+<p><strong>Shared memory aşılırsa:</strong></p>
+<ul>
+  <li><strong>Tek bir blok</strong> SM'nin (ya da blok başına izin verilen) shared memory'sinden fazlasını isterse kernel <strong>hiç başlamaz</strong>: launch hata verir (<code>cudaGetLastError</code> ile görülür, ör. "too many resources requested"). Blok parçalanıp iki SM'ye dağıtılmaz.</li>
+  <li>Her blok tek başına sığıyor ama <strong>blokların toplamı</strong> sığmıyorsa sorun yoktur: SM'ye sadece sığan kadar blok yerleşir, kalanlar sırada bekler ve önceki bloklar bitince çalışır (dalga, İngilizcesi <em>wave</em>). Program doğru çalışır, sadece aynı anda daha az warp olur (occupancy düşer).</li>
+</ul>
+<p><strong>Soru.</strong> Sınavda RTX 3060'ın özellik tablosu verildi ve şıklı sorular bu tabloya göre soruldu. Tablonun ilgili kısmı (Ampere GA106, compute capability 8.6):</p>
+<table class="simple">
+<thead><tr><th>Özellik</th><th>RTX 3060</th></tr></thead>
+<tbody>
+<tr><td>SM sayısı</td><td>28</td></tr>
+<tr><td>SM başına en fazla thread</td><td>1536 (48 warp)</td></tr>
+<tr><td>SM başına en fazla blok</td><td>16</td></tr>
+<tr><td>Blok başına en fazla thread</td><td>1024</td></tr>
+<tr><td>SM başına register</td><td>65 536 (32 bit)</td></tr>
+<tr><td>SM başına shared memory</td><td>en fazla 100 KB</td></tr>
+<tr><td>Blok başına shared memory</td><td>en fazla 99 KB (varsayılan 48 KB)</td></tr>
+</tbody>
+</table>
+<p>Aşağıdaki her durum için bir SM'ye kaç blok ve kaç thread düşer?</p>
+<ol type="a">
+  <li>Blok 256 thread, thread başına 32 register, shared memory 0.</li>
+  <li>Blok 256 thread, thread başına 64 register, shared memory 0.</li>
+  <li>Blok 256 thread, 32 register, blok başına 40 KB shared memory.</li>
+  <li>Blok 256 thread, 32 register, blok başına 128 KB shared memory.</li>
+  <li>Blok 1024 thread, 32 register, shared memory 0.</li>
+  <li>(a)'daki kernel 1000 blokla başlatılırsa kaç dalgada (wave) biter?</li>
+</ol>
+<div class="hint">
+<p>(a) Thread sınırı ⌊1536 / 256⌋ = 6; blok sınırı 16; register sınırı ⌊65 536 / (32 · 256)⌋ = 8; shared sınırı yok (0). min = <strong>6 blok = 1536 thread</strong>, occupancy %100. Darboğaz thread sınırı.</p>
+<p>(b) Register sınırı ⌊65 536 / (64 · 256)⌋ = 4 ⇒ <strong>4 blok = 1024 thread</strong> (%66,7). Darboğaz register.</p>
+<p>(c) Shared sınırı ⌊100 / 40⌋ = 2 ⇒ <strong>2 blok = 512 thread</strong> (%33,3). Darboğaz shared memory.</p>
+<p>(d) Blok başına 128 KB, SM'nin 100 KB'ından (ve blok başına 99 KB sınırından) fazla: tek bir blok bile hiçbir SM'ye sığmaz, kernel <strong>başlatılamaz</strong> ve launch hatası döner. Blok iki SM'ye bölünmez. (Şıklardan biri buydu: shared memory SM'dekini aşıyordu.)</p>
+<p>(e) Thread sınırı ⌊1536 / 1024⌋ = <strong>1 blok = 1024 thread</strong> (%66,7). İkinci blok sığmaz, çünkü 2048 &gt; 1536: büyük blok SM'de 512 thread'lik yeri boşa bırakır. Aynı işi 512'lik bloklarla yapmak 3 blok = 1536 thread verir.</p>
+<p>(f) Aynı anda 6 blok/SM · 28 SM = 168 blok çalışır ⇒ ⌈1000 / 168⌉ = <strong>6 dalga</strong> (5 tam dalga = 840 blok, son dalgada 160 blok).</p>
+</div>
+<p>Konu anlatımı: <a href="final-calc.html#occupancy">hesaplama soruları, occupancy</a>.</p>
+
+<h2 id="pinned">2 · Pinned bellek</h2>
+<p>Normal (<strong>pageable</strong>) host belleği işletim sistemi tarafından gerektiğinde diske (swap, burada NVMe) taşınabilir; fiziksel adresi sabit değildir. GPU'nun kopya motoru (DMA) ise sabit fiziksel adresten okur. Bu yüzden:</p>
+<ul>
+  <li><strong>Pinned (page-locked)</strong> bellek <code>cudaMallocHost</code> / <code>cudaHostAlloc</code> ile ayrılır. İşletim sistemi bu sayfaları diske taşımaz; hep fiziksel RAM'de kalırlar. GPU doğrudan buradan kopyalar, <code>cudaMemcpyAsync</code> gerçekten asenkron olur ve kopya daha hızlıdır.</li>
+  <li>Pageable bellekten kopyalarken sürücü önce veriyi kendi pinned ara tamponuna kopyalar, sonra GPU'ya gönderir: fazladan kopya ve host bekler.</li>
+  <li>Pinned bellek <strong>fiziksel RAM'den ayrılır</strong> ve swap'a gidemez. Bu yüzden toplamı fiziksel RAM'i aşamaz; NVMe (swap) ne kadar büyük olursa olsun pinned sınırı değişmez. Çok fazla pinned ayırmak işletim sisteminin ve diğer programların RAM'ini azaltır, sistem yavaşlar.</li>
+</ul>
+<p><strong>Soru.</strong> Bilgisayarda 16 GB RAM ve 1 TB NVMe disk var. (a) 20 GB pinned bellek ayrılabilir mi? (b) 20 GB pageable bellek? (c) 12 GB pinned ayırmak iyi bir fikir mi?</p>
+<div class="hint">
+<p>(a) <strong>Hayır.</strong> Pinned sayfalar diske taşınamaz, hepsi aynı anda fiziksel RAM'de durmalı; 20 GB &gt; 16 GB. NVMe'nin 1 TB olması işe yaramaz. (Pratikte işletim sistemi ve diğer programlar da RAM kullandığı için sınır 16 GB'tan da azdır.)</p>
+<p>(b) <strong>Evet</strong> (sanal bellek sayesinde). Sığmayan sayfalar NVMe'deki swap alanına taşınır. Ama bu veriden GPU'ya kopya yavaş olur: sayfalar önce diskten RAM'e, sonra sürücünün pinned tamponuna, sonra GPU'ya gider.</p>
+<p>(c) Genelde <strong>hayır</strong>. Sisteme 4 GB kalır; işletim sistemi ve diğer programlar sürekli swap yapar, her şey yavaşlar. Pinned bellek sadece GPU'ya sık kopyalanan tamponlar için ve gerektiği kadar ayrılmalı (ör. streams.cu'daki gibi giriş ve çıkış tamponları).</p>
+</div>
+<p>Konu anlatımı: <a href="l8-streams.html">8.x stream'ler</a>.</p>
+
+<h2 id="pipeline">3 · Pipeline 2 aşamalı mı, 3 aşamalı mı?</h2>
+<p>Veri k parçaya bölünüp her parça kendi stream'inde H2D kopya → kernel → D2H kopya yapınca, farklı parçaların aşamaları örtüşür. Kaç aşamanın aynı anda yürüyebileceği GPU'nun <strong>kopya motoru</strong> sayısına bağlıdır:</p>
+<ul>
+  <li><strong>2 kopya motoru</strong> (biri H2D, biri D2H) + hesap: H2D, kernel ve D2H üçü aynı anda yürüyebilir ⇒ <strong>3 aşamalı</strong> pipeline.</li>
+  <li><strong>1 kopya motoru</strong>: H2D ve D2H aynı motoru paylaşır, aynı anda yürüyemez. Kopya ile kernel örtüşür ⇒ <strong>2 aşamalı</strong> pipeline: aşamalardan biri "kopyalar" (H2D + D2H), diğeri kernel.</li>
+</ul>
+<div class="formula-box">3 aşama:  T ≈ h + c + d + (k − 1) · max(h, c, d)
+2 aşama:  T ≈ h + c + d + (k − 1) · max(h + d, c)       (h + d: tek motorda iki kopya)
+stream'siz: T = k · (h + c + d)
+(h, c, d = bir parçanın H2D, kernel, D2H süresi)</div>
+<p><strong>Soru.</strong> 4 parça var. Durum A: her parçada H2D 5 ms, kernel 10 ms, D2H 5 ms. Durum B: üçü de 5 ms. Her durumda stream'siz, 2 aşamalı ve 3 aşamalı pipeline süresini bulun. Hangi durumda 3 aşama (ikinci kopya motoru) gerçekten fark yaratır?</p>
+<div class="hint">
+<p><strong>A (5, 10, 5):</strong> stream'siz 4 · 20 = <strong>80 ms</strong>. 3 aşama: 20 + 3 · max(5, 10, 5) = 20 + 30 = <strong>50 ms</strong>. 2 aşama: 20 + 3 · max(5 + 5, 10) = 20 + 30 = <strong>50 ms</strong>. Darboğaz kernel (10 ms); iki kopya toplam 10 ms tuttuğu için tek kopya motoru kernel'e yetişir. <strong>2 aşama yeterli</strong>, ikinci kopya motoru bir şey kazandırmaz.</p>
+<p><strong>B (5, 5, 5):</strong> stream'siz 4 · 15 = <strong>60 ms</strong>. 3 aşama: 15 + 3 · 5 = <strong>30 ms</strong>. 2 aşama: 15 + 3 · max(10, 5) = 15 + 30 = <strong>45 ms</strong>. Tek motorda kopyalar parça başına 10 ms sürer ve darboğaz olur. Burada <strong>3 aşama gerçekten fark yaratır</strong> (45 yerine 30 ms).</p>
+<p>Kural: kernel süresi ≥ H2D + D2H ise 2 aşama yeter; kopyalar toplamı kernel'den uzunsa 3 aşama (iki kopya motoru) gerekir. Pipeline'ın hızı her zaman en yavaş motorun parça başına süresiyle sınırlıdır.</p>
+</div>
+<p>Konu anlatımı: <a href="l8-streams.html#ders-kodlari">8.x stream'ler, derste verilen kodlar</a>.</p>
+
+<h2 id="shuffle">4 · shfl_up / shfl_down ile reduction</h2>
+<p>Ders kodunda reduction <code>__shfl_down_sync</code> ile yapılır: lane i, lane i + o'nun değerini alır. Değerler <strong>sağdan sola</strong> (yüksek lane'den düşük lane'e) akar ve toplam <strong>lane 0</strong>'da birikir. Soruda bu yön çevrildi: <code>__shfl_up_sync</code> ile lane i, lane i − o'nun değerini alır; değerler <strong>soldan sağa</strong> akar ve toplam <strong>lane 31</strong>'de birikir.</p>
+<div class="formula-box">// sağdan sola: sonuç lane 0'da
+for (int o = 16; o &gt; 0; o /= 2)
+    v += __shfl_down_sync(0xffffffff, v, o);
+
+// soldan sağa: sonuç lane 31'de
+for (int o = 16; o &gt; 0; o /= 2)
+    v += __shfl_up_sync(0xffffffff, v, o);</div>
+<ul>
+  <li>Aralık dışı kalan lane'ler (<code>down</code>'da i + o ≥ 32, <code>up</code>'ta i − o &lt; 0) <strong>kendi değerini</strong> geri alır, yani o adımda kendi değerini iki kez sayar. Bu lane'lerin sonucu yanlış olur ama sonuç lane'ine (0 ya da 31) hiç ulaşmaz, bu yüzden toplam doğrudur.</li>
+  <li>5 adım (o = 16, 8, 4, 2, 1); shared memory ve <code>__syncthreads()</code> gerekmez, çünkü değerler warp içinde register'dan register'a geçer.</li>
+  <li><strong>"Sync'siz"</strong> sürüm: CUDA 9 öncesi <code>__shfl_down(v, o)</code> / <code>__shfl_up(v, o)</code> mask parametresi almaz. Volta (CC 7.0) ve sonrasında warp'ın thread'leri bağımsız ilerleyebildiği için mask'li <code>_sync</code> sürümleri gerekir; eski sürümler kaldırıldı.</li>
+  <li>Bütün lane'lerin toplamı bilmesi isteniyorsa <code>__shfl_xor_sync(0xffffffff, v, o)</code> kullanılır: 5 adımın sonunda her lane'de toplam olur.</li>
+</ul>
+<p><strong>Soru.</strong> Warp'taki lane i'nin değeri i olsun (0, 1, …, 31). <code>__shfl_up_sync</code> ile o = 16, 8, 4, 2, 1 adımlarından sonra hangi lane'de ne olur? <code>o = 1, 2, 4, 8, 16</code> sırasıyla ve <code>if (lane &gt;= o)</code> koşuluyla yapılırsa ne hesaplanmış olur?</p>
+<div class="hint">
+<p>Toplam 0 + 1 + … + 31 = <strong>496</strong>, <strong>lane 31</strong>'de. (Adım o = 16'da lane 31, lane 15'i ekler; o = 8'de lane 23'ün (artık doğru olan) değerini ekler, …; lane 31'e hep doğru değerler gelir.)</p>
+<p>Artan o ile ve <code>if (lane &gt;= o) v += n;</code> koşuluyla (kendi değerini iki kez saymadan) yapılırsa her lane'de kendisine kadar olan toplam olur: <strong>prefix sum (inclusive scan)</strong>. Lane i'de 0 + 1 + … + i = i(i + 1)/2; lane 31'de yine 496.</p>
+</div>
+<p>Konu anlatımı: <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
+
+<h2 id="atomic">5 · Atomic'e çevirme ve iyileştirme</h2>
+<p>Birden çok thread aynı adrese <code>+=</code> yaparsa <strong>yarış</strong> olur: okuma, toplama ve yazma ayrı adımlardır, iki thread aynı eski değeri okuyup birinin eklemesi kaybolur.</p>
+<div class="formula-box">// yanlış: yarış
+if (i &lt; n)
+    *out += in[i];
+
+// doğru ama yavaş: N atomic, hepsi aynı adreste sıraya girer
+if (i &lt; n)
+    atomicAdd(out, in[i]);
+
+// iyileştirilmiş: önce blok içinde shared reduction, blok başına 1 atomic
+s[t] = (i &lt; n) ? in[i] : 0.0f;
+for (int st = blockDim.x / 2; st &gt; 0; st /= 2) {
+    __syncthreads();
+    if (t &lt; st)
+        s[t] += s[t + st];
+}
+if (t == 0)
+    atomicAdd(out, s[0]);</div>
+<ul>
+  <li><code>atomicAdd</code> oku-değiştir-yaz işlemini bölünmez yapar, sonuç doğru olur. Ama aynı adrese gelen atomic'ler <strong>sırayla</strong> yapılır: N thread ⇒ N sıralı işlem.</li>
+  <li>İyileştirme: atomic sayısını azaltmak. Her blok önce kendi toplamını shared memory'de (ya da warp shuffle ile) bulur, sonra blok başına tek bir <code>atomicAdd</code> yapar. Warp shuffle ile warp başına bir atomic de olur.</li>
+  <li><code>*out</code> kernel'den önce 0 yapılmalı (<code>cudaMemset</code>). <code>__syncthreads()</code> yarışı önlemez: bloklar arası senkronizasyon yapmaz ve aynı anda yazmayı engellemez.</li>
+  <li>Histogram gibi birçok adrese atomic yapılan durumlarda iyileştirme <strong>privatization</strong>: her blok shared memory'de kendi kopyasını tutar, sonunda global'e birleştirir.</li>
+</ul>
+<p><strong>Soru.</strong> N = 2<sup>20</sup>, blok 256 thread. (a) Naif <code>atomicAdd</code> sürümünde kaç atomic işlem var? (b) Blok içi shared reduction sonrasında? (c) Warp shuffle ile warp başına bir atomic yapılsa?</p>
+<div class="hint">
+<p>(a) Her thread bir tane: <strong>1 048 576</strong> atomic, hepsi aynı adreste. (b) Blok sayısı 2<sup>20</sup> / 256 = <strong>4096</strong> atomic (256 kat az). (c) Warp sayısı 2<sup>20</sup> / 32 = <strong>32 768</strong> atomic. Blok başına tek atomic en azı; warp başına atomic, shared memory ve <code>__syncthreads</code> gerektirmeden 32 kat azaltır.</p>
+</div>
+<p>Konu anlatımı: <a href="l8-reduction.html">8.x reduction</a>.</p>
+
+<h2 id="divergence">6 · for ve if içeren kernel: aktif geçiş sayısı ve yüzdesi</h2>
+<p>Bir warp, içindeki thread'lerin farklı dallara gittiği her durumda dalları <strong>sırayla</strong> çalıştırır; her geçişte sadece o dala giden thread'ler aktiftir, diğerleri maskelenip bekler. Döngü içindeki <code>if</code>'te bu her turda tekrar olur.</p>
+<div class="formula-box">geçiş (pass) = warp'ın bir dal gövdesini bir kez çalıştırması
+verim = toplam aktif thread / (geçiş sayısı · 32)
+tur sayısı farklıysa: warp, en çok tur atan thread kadar döner</div>
+<p><strong>Soru.</strong> Bir warp için:</p>
+<div class="formula-box">for (int k = 0; k &lt; 4; k++) {
+    if (threadIdx.x % 4 &lt;= k)
+        work();
+}</div>
+<p>(a) <code>work()</code> gövdesi kaç geçişte çalışır, her geçişte kaç thread aktiftir? (b) Verim yüzde kaç? (c) Koşul <code>threadIdx.x / 8 &lt;= k</code> olsaydı?</p>
+<div class="hint">
+<p>(a) Lane'lerin <code>% 4</code> değeri 0, 1, 2, 3 ve her değerden 8 lane var. k = 0: değeri ≤ 0 olanlar ⇒ 8 aktif; k = 1: ≤ 1 ⇒ 16; k = 2: 24; k = 3: 32. Her turda en az bir lane aktif olduğu için gövde <strong>4 geçişte</strong> çalışır.</p>
+<p>(b) Aktif toplam 8 + 16 + 24 + 32 = 80; olası 4 · 32 = 128 ⇒ 80 / 128 = <strong>%62,5</strong>.</p>
+<p>(c) <code>threadIdx.x / 8</code> de 0, 1, 2, 3 değerlerini alır ve her birinden 8 lane var (ardışık bloklar hâlinde). Aktif sayılar yine 8, 16, 24, 32 ⇒ yine 4 geçiş ve <strong>%62,5</strong>. Hangi lane'lerin aktif olduğu değişir, sayısı değişmez. (Fark sadece warp'tan büyük gruplarda ortaya çıkar: koşul 32'nin katı gruplara göre bölünüyorsa bütün warp ya girer ya girmez ve divergence olmaz.)</p>
+</div>
+<p>Konu anlatımı: <a href="final-calc.html#divergence">hesaplama soruları, divergence</a>.</p>
+
+</div></main>
+</body>
+</html>
