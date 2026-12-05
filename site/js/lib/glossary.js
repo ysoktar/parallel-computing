@@ -6,7 +6,7 @@ import { EN } from "./i18n.js";
 
 const SKIP = "pre, code, a, h1, h2, h3, h4, button, textarea, input, select, label, svg, script, style, .wgt, .learning-widget, "
   + ".run-bar, .run-out, .run-edit, .gloss-term, .gloss-pop, .kicker, .page-toc, .section-toc, .formula-box, .pager, .site-footer, "
-  + ".quiz-label, .countdown-big, .a4, .memmap, .cheat-sheet, .mock-exam";
+  + ".quiz-label, .countdown-big, .a4, .memmap, .cheat-sheet, .mock-exam, .mx";
 const BY_ID = new Map(TERMS.map((t) => [t.id, t]));
 
 // one regex for all patterns, longest first so "bank conflict" wins over "bank"; group k ↔ GROUP_TERM[k]
