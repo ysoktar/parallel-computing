@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asked in the final · Parallel Computing</title>
-<meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, reduction with shuffle up/down, atomics and how to improve them, active passes and efficiency in a kernel with for and if. Each with its solution.">
+<meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, max reduction without shuffle, atomics and how to improve them, active passes and efficiency in a kernel with for and if. Each with its solution.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
@@ -19,9 +19,9 @@
 <div class="callout key" data-label="Short list">
 <ol>
   <li><a href="#sm-resources">With the RTX 3060 table: how many threads land on an SM, what happens if shared memory exceeds the SM</a> (registers and shared memory given; shared sometimes 0)</li>
-  <li><a href="#pinned">Pinned memory</a> (RAM and NVMe sizes given)</li>
-  <li><a href="#pipeline">Is the H2D → kernel → D2H pipeline 2 or 3 stages?</a> (copies 5 ms with kernel 10 ms, and everything 5 ms)</li>
-  <li><a href="#shuffle">Reduction with shfl_up / shfl_down</a> (left to right instead of right to left)</li>
+  <li><a href="#pinned">Pinned memory</a> (32 GB RAM, 2 TB NVMe given; a sub-part of the same question as item 7)</li>
+  <li><a href="#pipeline">Drawing the H2D → kernel → D2H pipeline: 2 or 3 stages?</a> (copies 5 ms with kernel 10 ms, and everything 5 ms)</li>
+  <li><a href="#reduction-direction">Max reduction without shuffle</a> (left to right instead of right to left)</li>
   <li><a href="#atomic">Making it atomic and improving it</a></li>
   <li><a href="#divergence">Active passes and percentage in a kernel with for and if</a> (multiple choice)</li>
   <li><a href="#why-shared">Why is there shared memory if there is an L1 cache?</a> (list the reasons, explain one with an example)</li>
@@ -93,15 +93,16 @@ if shared/block = 0 there is no shared limit; skip that term</div>
 <p>Topic: <a href="final-calc.html#occupancy">calculation questions, occupancy</a>.</p>
 
 <h2 id="pinned">2 · Pinned memory</h2>
+<p>This sub-part was in the same question as the <a href="#why-shared">L1 and shared memory</a> one (question 3 or 4).</p>
 <p>Ordinary (<strong>pageable</strong>) host memory can be moved to disk (swap, here the NVMe) by the operating system when needed; its physical address is not fixed. The GPU's copy engine (DMA), however, reads from a fixed physical address. So:</p>
 <ul>
   <li><strong>Pinned (page-locked)</strong> memory is allocated with <code>cudaMallocHost</code> / <code>cudaHostAlloc</code>. The operating system does not move these pages to disk; they always stay in physical RAM. The GPU copies straight from them, <code>cudaMemcpyAsync</code> is truly asynchronous and the copy is faster.</li>
   <li>When copying from pageable memory, the driver first copies the data into its own pinned staging buffer, then sends it to the GPU: an extra copy, and the host waits.</li>
   <li>Pinned memory <strong>is taken from physical RAM</strong> and cannot go to swap. So its total cannot exceed the physical RAM; however big the NVMe (swap) is, the pinned limit does not change. Pinning too much takes RAM away from the operating system and other programs, and the system slows down.</li>
 </ul>
-<p><strong>Question.</strong> A computer has 16 GB of RAM and a 1 TB NVMe disk. (a) Can 20 GB of pinned memory be allocated? (b) 20 GB of pageable memory? (c) Is pinning 12 GB a good idea?</p>
+<p><strong>Question.</strong> A computer has 32 GB of RAM and a 2 TB NVMe disk. (a) Can 40 GB of pinned memory be allocated? (b) 40 GB of pageable memory? (c) Is pinning 28 GB a good idea?</p>
 <div class="hint">
-<p>(a) <strong>No.</strong> Pinned pages cannot be moved to disk, they all have to be in physical RAM at once; 20 GB &gt; 16 GB. The 1 TB NVMe does not help. (In practice the limit is below 16 GB, since the operating system and other programs use RAM too.)</p>
+<p>(a) <strong>No.</strong> Pinned pages cannot be moved to disk, they all have to be in physical RAM at once; 40 GB &gt; 32 GB. The 2 TB NVMe does not help. (In practice the limit is below 32 GB, since the operating system and other programs use RAM too.)</p>
 <p>(b) <strong>Yes</strong> (thanks to virtual memory). Pages that do not fit go to the swap space on the NVMe. But copying this data to the GPU is slow: pages go from disk to RAM, then to the driver's pinned buffer, then to the GPU.</p>
 <p>(c) Usually <strong>no</strong>. 4 GB is left for the system; the operating system and other programs swap all the time and everything slows down. Pin only the buffers copied to the GPU often, and only as much as needed (e.g. the input and output buffers in streams.cu).</p>
 </div>
@@ -114,38 +115,79 @@ if shared/block = 0 there is no shared limit; skip that term</div>
   <li><strong>1 copy engine</strong>: H2D and D2H share the engine and cannot run at the same time. Copies overlap with the kernel ⇒ a <strong>2-stage</strong> pipeline: one stage is "the copies" (H2D + D2H), the other the kernel.</li>
 </ul>
 <div class="formula-box">3 stages:  T ≈ h + c + d + (k − 1) · max(h, c, d)
-2 stages:  T ≈ h + c + d + (k − 1) · max(h + d, c)       (h + d: two copies on one engine)
+2 stages:  T ≈ max( k · (h + d),  h + k · c + d )        (single copy engine or kernel is the bottleneck)
 no streams: T = k · (h + c + d)
 (h, c, d = one chunk's H2D, kernel, D2H time)</div>
-<p><strong>Question.</strong> There are 4 chunks. Case A: per chunk, H2D 5 ms, kernel 10 ms, D2H 5 ms. Case B: all three 5 ms. In each case find the time without streams, with a 2-stage and with a 3-stage pipeline. In which case does the 3rd stage (the second copy engine) really make a difference?</p>
+<p><strong>Question.</strong> There are 4 chunks. Case A: per chunk, H2D 5 ms, kernel 10 ms, D2H 5 ms. Case B: all three 5 ms. In each case <strong>draw the timeline</strong> without streams, with a 2-stage and with a 3-stage pipeline, and find the time. In which case does the 3rd stage (the second copy engine) really make a difference?</p>
 <div class="hint">
-<p><strong>A (5, 10, 5):</strong> without streams 4 · 20 = <strong>80 ms</strong>. 3 stages: 20 + 3 · max(5, 10, 5) = 20 + 30 = <strong>50 ms</strong>. 2 stages: 20 + 3 · max(5 + 5, 10) = 20 + 30 = <strong>50 ms</strong>. The bottleneck is the kernel (10 ms); the two copies together take 10 ms, so one copy engine keeps up with the kernel. <strong>2 stages are enough</strong>; a second copy engine gains nothing.</p>
-<p><strong>B (5, 5, 5):</strong> without streams 4 · 15 = <strong>60 ms</strong>. 3 stages: 15 + 3 · 5 = <strong>30 ms</strong>. 2 stages: 15 + 3 · max(10, 5) = 15 + 30 = <strong>45 ms</strong>. On one engine the copies take 10 ms per chunk and become the bottleneck. Here <strong>the 3rd stage really makes a difference</strong> (30 instead of 45 ms).</p>
+<p><strong>How to draw it:</strong> one row per engine (3 stages: H2D, kernel, D2H; 2 stages: a single "copy" row and the kernel), time on the horizontal axis. Start each chunk's box once its own previous stage has finished <em>and</em> that engine is free. Below, 1 character = 1 ms; Hi/Ki/Di = chunk i's H2D, kernel, D2H.</p>
+<p><strong>A (5, 10, 5):</strong> without streams 4 · 20 = <strong>80 ms</strong>.</p>
+<p>3 stages: 20 + 3 · max(5, 10, 5) = <strong>50 ms</strong>. The kernel row is never idle (the bottleneck); H2D finishes early, D2H waits for the kernel.</p>
+<div class="formula-box">ms     0         10        20        30        40        50
+H2D    [H0·][H1·][H2·][H3·]
+kernel      [K0······][K1······][K2······][K3······]
+D2H                   [D0·]     [D1·]     [D2·]     [D3·]</div>
+<p>2 stages (one copy engine): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. The two copies take 10 ms together, as long as the kernel: the copy engine keeps up. <strong>2 stages are enough</strong>; a second copy engine gains nothing.</p>
+<div class="formula-box">ms     0         10        20        30        40        50
+copy   [H0·][H1·][H2·][D0·][H3·][D1·]     [D2·]     [D3·]
+kernel      [K0······][K1······][K2······][K3······]</div>
+<p><strong>B (5, 5, 5):</strong> without streams 4 · 15 = <strong>60 ms</strong>.</p>
+<p>3 stages: 15 + 3 · 5 = <strong>30 ms</strong>. All three rows advance one chunk every 5 ms.</p>
+<div class="formula-box">ms     0         10        20        30
+H2D    [H0·][H1·][H2·][H3·]
+kernel      [K0·][K1·][K2·][K3·]
+D2H              [D0·][D1·][D2·][D3·]</div>
+<p>2 stages: max(4 · 10, 5 + 4 · 5 + 5) = <strong>40 ms</strong>. The copy engine does the 8 copies (4 H2D + 4 D2H) back to back and is never idle (the bottleneck); the kernel waits in between. Here <strong>the 3rd stage really makes a difference</strong> (30 instead of 40 ms).</p>
+<div class="formula-box">ms     0         10        20        30        40
+copy   [H0·][H1·][D0·][H2·][D1·][H3·][D2·][D3·]
+kernel      [K0·][K1·]     [K2·]     [K3·]</div>
 <p>Rule: if the kernel time ≥ H2D + D2H, 2 stages are enough; if the copies together take longer than the kernel, 3 stages (two copy engines) are needed. A pipeline is always limited by the per-chunk time of its slowest engine.</p>
 </div>
 <p>Topic: <a href="l8-streams.html#class-codes">8.x streams, the codes given in class</a>.</p>
 
-<h2 id="shuffle">4 · Reduction with shfl_up / shfl_down</h2>
-<p>In the class code the reduction uses <code>__shfl_down_sync</code>: lane i takes the value of lane i + o. Values flow <strong>right to left</strong> (from high lanes to low lanes) and the total ends up in <strong>lane 0</strong>. The question reversed the direction: with <code>__shfl_up_sync</code> lane i takes the value of lane i − o; values flow <strong>left to right</strong> and the total ends up in <strong>lane 31</strong>.</p>
-<div class="formula-box">// right to left: result in lane 0
-for (int o = 16; o &gt; 0; o /= 2)
-    v += __shfl_down_sync(0xffffffff, v, o);
+<h2 id="reduction-direction">4 · Max reduction without shuffle: reversing the direction</h2>
+<p>The question asked for a <strong>max</strong> reduction done <strong>without</strong> shuffles, with shared memory, and reversed the direction used in class. In the class's convergent kernel values flow <strong>right to left</strong>: the active threads are the left half (<code>t &lt; s</code>), each reads its partner on the right, and the result ends up in <strong>s_m[0]</strong>. In the reversed version values flow <strong>left to right</strong>: the active threads are the right half (<code>t &gt;= B - s</code>), each reads its partner on the left, and the result ends up in <strong>s_m[B − 1]</strong>.</p>
+<div class="formula-box">// common: blocks of B threads, each block handles a chunk of 2B elements
+__shared__ float s_m[B];
+int t = threadIdx.x;
+int i = 2 * B * blockIdx.x + t;
+s_m[t] = fmaxf(in[i], in[i + B]);
 
-// left to right: result in lane 31
-for (int o = 16; o &gt; 0; o /= 2)
-    v += __shfl_up_sync(0xffffffff, v, o);</div>
+// class direction (right to left): result in s_m[0]
+for (int s = B / 2; s &gt;= 1; s /= 2) {
+    __syncthreads();
+    if (t &lt; s)
+        s_m[t] = fmaxf(s_m[t], s_m[t + s]);
+}
+
+// reversed direction (left to right): result in s_m[B - 1]
+for (int s = B / 2; s &gt;= 1; s /= 2) {
+    __syncthreads();
+    if (t &gt;= B - s)
+        s_m[t] = fmaxf(s_m[t], s_m[t - s]);
+}</div>
 <ul>
-  <li>Lanes out of range (i + o ≥ 32 for <code>down</code>, i − o &lt; 0 for <code>up</code>) get <strong>their own value</strong> back, so in that step they count their value twice. Their results are wrong, but they never reach the result lane (0 or 31), so the total is correct.</li>
-  <li>5 steps (o = 16, 8, 4, 2, 1); no shared memory or <code>__syncthreads()</code> needed, since values move register to register inside the warp.</li>
-  <li><strong>"Without sync"</strong>: before CUDA 9, <code>__shfl_down(v, o)</code> / <code>__shfl_up(v, o)</code> took no mask. From Volta (CC 7.0) the threads of a warp can progress independently, so the masked <code>_sync</code> versions are required; the old ones were removed.</li>
-  <li>If every lane should know the total, use <code>__shfl_xor_sync(0xffffffff, v, o)</code>: after the 5 steps every lane holds the total.</li>
+  <li>The only difference from a sum is the operator: <code>fmaxf</code> (<code>max</code> for ints) instead of <code>+</code>. Max is associative and commutative too; its identity is <strong>−∞</strong>: threads padding the end of the array must write <code>-FLT_MAX</code>, not 0 (0 gives a wrong result if all values are negative).</li>
+  <li>In the reversed version the active threads are still a <strong>contiguous</strong> range (B − s … B − 1), so every warp is either fully active or fully idle. Divergence happens only when s &lt; 32, in the last 5 steps and in the <strong>last warp</strong> (the first warp in the class version). Shared memory accesses are contiguous too, so there are no bank conflicts.</li>
+  <li>The <code>s_m[t - s]</code> read in each step is in the range that was active in the previous step (B − 2s … B − s − 1), so it is always an up-to-date partial result. That is why <code>__syncthreads()</code> at the top of the loop is required.</li>
+  <li>Combining the blocks' results: <code>atomicMax</code> exists only for integers (int, unsigned, 64-bit), not for float. For floats either each block writes its result to <code>out[blockIdx.x]</code> and a second kernel (or the CPU) takes their max, or, for non-negative floats, compare bit patterns: <code>atomicMax((int*)out, __float_as_int(v))</code>.</li>
+  <li>The same mirror works with shuffles: <code>v = fmaxf(v, __shfl_down_sync(m, v, o))</code> gathers the result in lane 0, <code>__shfl_up_sync</code> in lane 31 (o = 16 … 1).</li>
 </ul>
-<p><strong>Question.</strong> Let lane i of the warp hold the value i (0, 1, …, 31). After the steps o = 16, 8, 4, 2, 1 with <code>__shfl_up_sync</code>, what is in which lane? What is computed if it is done with o = 1, 2, 4, 8, 16 and the condition <code>if (lane &gt;= o)</code>?</p>
+<p><strong>Question.</strong> B = 4 threads, chunk [3, 1, 7, 0, 4, 1, 6, 3]. (a) What is s_m after the load? (b) Trace every step in both directions. (c) With B = 256, which threads are active in each step of the reversed version, and in how many steps is there divergence?</p>
 <div class="hint">
-<p>The total 0 + 1 + … + 31 = <strong>496</strong>, in <strong>lane 31</strong>. (At o = 16 lane 31 adds lane 15; at o = 8 it adds lane 23's (by then correct) value, …; only correct values ever reach lane 31.)</p>
-<p>With increasing o and the condition <code>if (lane &gt;= o) v += n;</code> (no double counting), every lane holds the sum up to itself: a <strong>prefix sum (inclusive scan)</strong>. Lane i holds 0 + 1 + … + i = i(i + 1)/2; lane 31 again 496.</p>
+<p>(a) s_m[t] = max(in[t], in[t + 4]) ⇒ [max(3,4), max(1,1), max(7,6), max(0,3)] = <strong>[4, 1, 7, 3]</strong>.</p>
+<table class="simple">
+<thead><tr><th>Step</th><th>Class direction (t &lt; s)</th><th>Reversed direction (t ≥ B − s)</th></tr></thead>
+<tbody>
+<tr><td>load</td><td>[4, 1, 7, 3]</td><td>[4, 1, 7, 3]</td></tr>
+<tr><td>s = 2</td><td>t = 0, 1: s_m[0] = max(4, 7) = 7, s_m[1] = max(1, 3) = 3 ⇒ [7, 3, 7, 3]</td><td>t = 2, 3: s_m[2] = max(7, 4) = 7, s_m[3] = max(3, 1) = 3 ⇒ [4, 1, 7, 3]</td></tr>
+<tr><td>s = 1</td><td>t = 0: s_m[0] = max(7, 3) = <strong>7</strong></td><td>t = 3: s_m[3] = max(3, 7) = <strong>7</strong></td></tr>
+<tr><td>result</td><td>s_m[0] = 7</td><td>s_m[3] = 7</td></tr>
+</tbody>
+</table>
+<p>(c) s = 128: threads 128–255 (warps 4–7); s = 64: 192–255 (warps 6–7); s = 32: 224–255 (warp 7); s = 16: 240–255; s = 8: 248–255; s = 4, 2, 1: the last 4, 2, 1 threads. In the first 3 steps the active warps are full; at s = 16, 8, 4, 2, 1 warp 7 is partly active ⇒ <strong>5 divergent warp-steps</strong>, the same as the class's convergent version. log2(256) = 8 steps in total.</p>
 </div>
-<p>Topic: <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
+<p>Topic: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
 
 <h2 id="atomic">5 · Making it atomic and improving it</h2>
 <p>If several threads do <code>+=</code> on the same address there is a <strong>race</strong>: reading, adding and writing are separate steps, two threads read the same old value and one of the additions is lost.</p>
@@ -197,7 +239,7 @@ if iteration counts differ: the warp loops as often as its busiest thread</div>
 <p>Topic: <a href="final-calc.html#divergence">calculation questions, divergence</a>.</p>
 
 <h2 id="why-shared">7 · Why is there shared memory if there is an L1 cache?</h2>
-<p>One of the sub-parts of question 3 or 4: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>
+<p>A sub-part of <strong>the same question</strong> as pinned memory (<a href="#pinned">2</a>), question 3 or 4: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>
 <table class="simple">
 <thead><tr><th>#</th><th>Reason</th><th>Explanation</th></tr></thead>
 <tbody>
