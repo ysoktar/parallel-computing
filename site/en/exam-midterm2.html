@@ -122,17 +122,18 @@ __global__ void MatMul(const float* M, const float* N, float* P, int K, int Pcol
 __global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
 {
     __shared__ float Mds[BY][TK];   // 32×8 = 256 elements: every thread loads one
-    __shared__ float Nds[TK][BX];   //  8×8 =  64 elements: only threads with ty < 8 load
-    int tx = threadIdx.x, ty = threadIdx.y;
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 elements: only threads with ty &lt; 8 load
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
     int row = blockIdx.y * BY + ty;
     int col = blockIdx.x * BX + tx;
     float sum = 0;
-    for (int m = 0; m < K / TK; ++m) {
+    for (int m = 0; m &lt; K / TK; ++m) {
         Mds[ty][tx] = M[row * K + (m * TK + tx)];
-        if (ty < TK)
+        if (ty &lt; TK)
             Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
         __syncthreads();                  // tiles completely filled (OUTSIDE the if!)
-        for (int k = 0; k < TK; ++k)
+        for (int k = 0; k &lt; TK; ++k)
             sum += Mds[ty][k] * Nds[k][tx];
         __syncthreads();                  // nobody overwrites for the next phase before all are done
     }
@@ -208,16 +209,18 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
     __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
-    int bx = blockIdx.x, by = blockIdx.y;
-    int tx = threadIdx.x, ty = threadIdx.y;
+    int bx = blockIdx.x;
+    int by = blockIdx.y;
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
     int Row = by * TILE_WIDTH + ty;
     int Col = bx * TILE_WIDTH + tx;
     float Pvalue = 0;
-    for (int m = 0; m < width / TILE_WIDTH; ++m) {
+    for (int m = 0; m &lt; width / TILE_WIDTH; ++m) {
         Mds[ty][tx] = Md[Row * width + (m * TILE_WIDTH + tx)];   // M: row Row, column tx of phase m
         Nds[ty][tx] = Nd[(m * TILE_WIDTH + ty) * width + Col];   // N: row ty of phase m, column Col
         __syncthreads();
-        for (int k = 0; k < TILE_WIDTH; ++k)
+        for (int k = 0; k &lt; TILE_WIDTH; ++k)
             Pvalue += Mds[ty][k] * Nds[k][tx];
         __syncthreads();
     }

@@ -163,16 +163,18 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
     __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
-    int bx = blockIdx.x, by = blockIdx.y;
-    int tx = threadIdx.x, ty = threadIdx.y;
+    int bx = blockIdx.x;
+    int by = blockIdx.y;
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
     int Row = by * TILE_WIDTH + ty;     // bu thread'in P satırı
     int Col = bx * TILE_WIDTH + tx;     // bu thread'in P sütunu
     float Pvalue = 0;
-    for (int m = 0; m < width / TILE_WIDTH; ++m) {           // faz döngüsü
+    for (int m = 0; m &lt; width / TILE_WIDTH; ++m) {           // faz döngüsü
         Mds[ty][tx] = Md[Row * width + (m * TILE_WIDTH + tx)];   // M[Row][m*T + tx]
         Nds[ty][tx] = Nd[(m * TILE_WIDTH + ty) * width + Col];   // N[m*T + ty][Col]
         __syncthreads();                                      // (1) karolar dolsun
-        for (int k = 0; k < TILE_WIDTH; ++k)
+        for (int k = 0; k &lt; TILE_WIDTH; ++k)
             Pvalue += Mds[ty][k] * Nds[k][tx];
         __syncthreads();                                      // (2) herkes kullanmayı bitirsin
     }

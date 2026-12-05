@@ -171,11 +171,21 @@ int main() {
   </tbody>
 </table>
 <pre class="code" data-run="semaphore.cpp" data-run-note="Sözde kod; çalışan hâli std::atomic ile yazılmış aynı semafor (en fazla 3 thread içeride)." data-title="Semafor (mantıksal) uygulaması">
-acquire() {                       release() {
-    while (1) {                       atomic { count++; return; }
-        atomic {                  }
-            if (count > 0) { count--; return; }
+acquire() {
+    while (1) {
+        atomic {
+            if (count &gt; 0) {
+                count--;
+                return;
+            }
         }
+    }
+}
+
+release() {
+    atomic {
+        count++;
+        return;
     }
 }
 </pre>

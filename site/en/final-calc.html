@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculation questions and formulas · Parallel Computing</title>
+<meta name="description" content="Every CUDA calculation question that can come up on the final, on one page: indexing, grid size, occupancy, coalescing, pitch, bank conflicts, tiling and CGMA, divergence, reduction, warp shuffle, stream timing. Each with a formula, a worked example and an exercise.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/theme-init.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="final-calc">
+<main><div class="content">
+
+<h1>Calculation questions and formulas</h1>
+<p class="lead">Every question type on the final that asks for a number: first the formula, then a step-by-step worked example, then an exercise with a hidden solution. The same question types with code are on <a href="final-types.html">final question types</a>; the short list is on the <a href="final-cheatsheet.html">final cheat sheet</a>.</p>
+
+<div class="callout gotcha" data-label="No calculator"><p>The numbers are picked to be worked by hand: powers of two such as 32, 256, 1024. <strong>⌈a/b⌉ = (a + b − 1) / b</strong> (round up), <strong>⌊a/b⌋</strong> is C's integer division. Before each answer write the unit: threads, warps, blocks, bytes or elements?</p></div>
+
+<h2 id="tablo">Which question, which formula?</h2>
+<table class="simple"><thead><tr><th>Question</th><th>Formula</th><th>Section</th></tr></thead><tbody>
+<tr><td>Which element does a thread handle?</td><td><code>i = blockIdx.x·blockDim.x + threadIdx.x</code></td><td><a href="#indeks">1</a></td></tr>
+<tr><td>Which thread handles element k?</td><td>block = ⌊k / B⌋, thread = k mod B</td><td><a href="#indeks">1</a></td></tr>
+<tr><td>How many blocks?</td><td>⌈data / block⌉ on every axis</td><td><a href="#grid">2</a></td></tr>
+<tr><td>How many warps, how many idle threads?</td><td>⌈threads / 32⌉; total threads − data</td><td><a href="#grid">2</a></td></tr>
+<tr><td>Blocks per SM, occupancy?</td><td>min(thread, warp, block, register, shared limit)</td><td><a href="#occupancy">3</a></td></tr>
+<tr><td>How many segments does a warp read?</td><td>count of distinct ⌊address / 32⌋</td><td><a href="#coalescing">4</a></td></tr>
+<tr><td>Pitch, element address?</td><td>pitch = ⌈row bytes / alignment⌉·alignment; address = base + r·pitch + c·size</td><td><a href="#pitch">5</a></td></tr>
+<tr><td>Bank, how many ways?</td><td>bank = index mod 32; degree = gcd(stride, 32)</td><td><a href="#bank">6</a></td></tr>
+<tr><td>Tiling traffic reduction, CGMA?</td><td>T times; CGMA = T; GFLOPS = (BW / 4)·CGMA</td><td><a href="#tiling">7</a></td></tr>
+<tr><td>How many warps diverge?</td><td>warp w = linear ids 32w … 32w+31; mixed condition → divergence</td><td><a href="#divergence">8</a></td></tr>
+<tr><td>Reduction steps?</td><td>log₂N steps, N−1 additions; simple kernel 6W−1 diverging warp-steps</td><td><a href="#reduction">9</a></td></tr>
+<tr><td>Value after a shuffle?</td><td>5 steps; with xor the value doubles at every step</td><td><a href="#shuffle">10</a></td></tr>
+<tr><td>Time with streams?</td><td>T ≈ h + c + d + (k − 1)·max(h, c, d)</td><td><a href="#stream">11</a></td></tr>
+<tr><td>Bytes, copy time, GFLOPS?</td><td>bytes = N·size; time = bytes / BW; matmul 2W³ FLOP</td><td><a href="#boyut">12</a></td></tr>
+</tbody></table>
+
+<h2 id="indeks">1 · Indexing: which thread, which element?</h2>
+<div class="formula-box">1D:  i   = blockIdx.x · blockDim.x + threadIdx.x
+2D:  col = blockIdx.x · blockDim.x + threadIdx.x      (x → column)
+     row = blockIdx.y · blockDim.y + threadIdx.y      (y → row)
+     linear index (row-major) = row · W + col
+3D:  linear index = (z · H + y) · W + x
+
+Inverse (1D, block size B):  block = ⌊k / B⌋    thread = k mod B
+Linear id inside a 2D block:  t = threadIdx.y · blockDim.x + threadIdx.x
+Warp and lane:  warp = ⌊t / 32⌋    lane = t mod 32</div>
+<p><strong>Worked example.</strong> Block (16, 16), <code>blockIdx = (2, 1)</code>, <code>threadIdx = (5, 3)</code>, matrix width W = 100. Which element does the thread handle, and which warp of its block is it in?</p>
+<div class="formula-box">col = 2·16 + 5 = 37        row = 1·16 + 3 = 19
+index = 19·100 + 37 = 1937
+t = 3·16 + 5 = 53  →  warp ⌊53/32⌋ = 1,  lane 53 − 32 = 21</div>
+<p><strong>Trap:</strong> x is the column, y the row. Writing <code>col·W + row</code> instead of <code>row·W + col</code> means the wrong element and uncoalesced access (<a href="#coalescing">4</a>). In a 2D block, warps fill <strong>row by row</strong>: in a (16, 16) block one warp = 2 rows.</p>
+<p><strong>Exercise.</strong> (a) 1D, block 256: which block and thread handle element 1000, which warp of the block, which lane? (b) Block (8, 4, 2) and <code>threadIdx = (3, 2, 1)</code>: linear id inside the block and warp?</p>
+<div class="hint"><p>(a) block ⌊1000/256⌋ = 3, thread 1000 − 768 = 232; warp ⌊232/32⌋ = 7, lane 232 − 224 = 8.<br>(b) In a 3D block t = (z·By + y)·Bx + x = (1·4 + 2)·8 + 3 = 51 ⇒ warp 1, lane 19. The block has 8·4·2 = 64 threads = 2 warps.</p></div>
+
+<h2 id="grid">2 · Grid size, warp count, idle threads</h2>
+<div class="formula-box">each axis on its own:  blocks = ⌈data / block⌉ = (data + block − 1) / block
+total threads    = (gx·bx) · (gy·by) · (gz·bz)
+idle threads     = total threads − data elements   (if (i &lt; N) stops them)
+warps / block    = ⌈threads per block / 32⌉         (a partial warp takes a full slot)
+total warps      = total blocks · warps/block
+grid-stride (fixed grid): at most ⌈N / (gx·bx)⌉ passes per thread</div>
+<p><strong>Worked example.</strong> A 1000 × 600 image (W × H), block (16, 16). Grid, total threads, idle threads, total warps?</p>
+<div class="formula-box">gx = ⌈1000/16⌉ = ⌈62.5⌉ = 63      gy = ⌈600/16⌉ = ⌈37.5⌉ = 38
+total threads = (63·16) · (38·16) = 1008 · 608 = 612,864
+idle = 612,864 − 600,000 = 12,864
+warps/block = 256/32 = 8;  total warps = 63·38·8 = 19,152</div>
+<p>Where the formula looks different, it is a special case of the same rule:</p>
+<table class="simple"><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody>
+<tr><td><code>width / TILE_WIDTH</code></td><td>The size is assumed to be a multiple of the tile, so the division is exact.</td></tr>
+<tr><td><code>&lt;&lt;&lt;1, N&gt;&gt;&gt;</code></td><td>The data fits in one block (N ≤ 1024).</td></tr>
+<tr><td><code>n / (2·BLOCK_DIM)</code></td><td>Reduction: every thread handles 2 elements, a block covers 2·BLOCK_DIM.</td></tr>
+<tr><td><code>n / (COARSE·2·BLOCK_DIM)</code></td><td>Coarsening: every thread handles 2·COARSE elements.</td></tr>
+<tr><td><code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code></td><td>Grid-stride: the grid does not depend on the data; threads loop with <code>i += blockDim.x·gridDim.x</code>.</td></tr>
+</tbody></table>
+<p><strong>Trap:</strong> at most 1024 threads per block (z axis at most 64). A 100-thread block is 4 warps = 128 slots, and 28 lanes are never used: make the block size a multiple of 32.</p>
+<p><strong>Exercise.</strong> N = 100,000, block 256. (a) How many blocks, how many idle threads? (b) How many warps of the last block diverge? (c) If the same work is done grid-stride with <code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code>, at most how many passes does a thread make, and how many threads make that last pass?</p>
+<div class="hint"><p>(a) ⌈100000/256⌉ = ⌈390.6⌉ = 391 blocks; 391·256 = 100,096 threads, 96 idle.<br>(b) The last block covers 99,840 … 100,095. The edge 100,000 = 99,840 + 160 and 160 = 5·32: warps 0–4 are fully inside, warps 5–7 fully outside ⇒ <strong>no warp diverges</strong> (the edge falls on a warp boundary).<br>(c) 64·256 = 16,384 threads; ⌈100000/16384⌉ = ⌈6.1⌉ = 7 passes. 6 passes cover 98,304 elements, 1,696 remain ⇒ 1,696 threads make the 7th pass.</p></div>
+
+<h2 id="occupancy">3 · Blocks per SM, occupancy, waves</h2>
+<div class="formula-box">n = blocks resident on an SM = min( ⌊threads_SM / threads_block⌋,
+                                    ⌊warps_SM / warps_block⌋,
+                                    blocks_SM,
+                                    ⌊registers_SM / (registers_thread · threads_block)⌋,
+                                    ⌊shared_SM / shared_block⌋ )
+occupancy = n · warps_block / warps_SM
+waves     = ⌈total blocks / (n · SM count)⌉</div>
+<p><strong>Worked example.</strong> 256-thread blocks, 40 registers per thread, 8 KB shared per block. SM: 2048 threads, 64 warps, 32 blocks, 65,536 registers, 64 KB shared. The GPU has 20 SMs; the grid is 300 blocks.</p>
+<div class="formula-box">threads:   2048 / 256        = 8
+warps:     64 / 8            = 8
+blocks:    32
+registers: 40·256 = 10,240  →  ⌊65,536 / 10,240⌋ = ⌊6.4⌋ = 6   ← smallest
+shared:    64 / 8            = 8
+n = 6     occupancy = 6·8 / 64 = 48/64 = 75%
+waves = ⌈300 / (6·20)⌉ = ⌈2.5⌉ = 3</div>
+<p>With 32 registers: 32·256 = 8,192 ⇒ 8 blocks; now every limit is 8 ⇒ occupancy 100%, waves ⌈300/160⌉ = 2.</p>
+<p><strong>Trap:</strong> "how many warps are in the grid" (the whole grid) and "how many warps at once on an SM" (with the limits) are different questions. If the question gives an allocation unit (e.g. registers in groups of 256), round to it first.</p>
+<p><strong>Exercise.</strong> Block (32, 8), 64 registers per thread, no shared memory. SM: 1536 threads, 48 warps, 16 blocks, 65,536 registers. n and occupancy? Which limit?</p>
+<div class="hint"><p>A block is 256 threads = 8 warps. threads: 1536/256 = 6; warps: 48/8 = 6; blocks: 16; registers: 64·256 = 16,384 ⇒ 65,536/16,384 = 4 ⇒ <strong>n = 4</strong> (registers). occupancy = 4·8/48 = 32/48 ≈ <strong>66.7%</strong>.</p></div>
+
+<h2 id="coalescing">4 · Coalescing: how many segments does a warp read?</h2>
+<div class="formula-box">segment = an aligned 32-byte piece;  thread t reads address a(t)
+segments = number of distinct ⌊a(t) / 32⌋ over the 32 threads
+bytes moved = 32 · segments
+efficiency  = bytes wanted / bytes moved     (floats: wanted = 32·4 = 128 B)
+
+float, a[s·i] (stride s, start 128 B aligned):
+  s = 1 → 4 segments (100%)    s = 2 → 8 (50%)    s = 4 → 16 (25%)    s ≥ 8 → 32 (12.5%)
+a[i + 1] → 5 segments (80%)     a[0] → 1 (broadcast)     double a[i] → 8 (100%, 256 B wanted)</div>
+<p><strong>Worked example (AoS).</strong> Every thread reads <code>p[i].x</code> from an array of <code>struct P { float x, y, z; }</code> (12 bytes). Segments, efficiency?</p>
+<div class="formula-box">a(t) = 12t,  t = 0 … 31  →  bytes 0 … 372
+⌊372 / 32⌋ = 11, and since the stride 12 &lt; 32 every segment gets at least one thread
+segments = 12,  384 B moved,  128 B wanted  →  efficiency 128/384 ≈ 33%
+SoA (separate x[], y[], z[] arrays): x[i] → 4 segments, 100%</div>
+<p><strong>Trap:</strong> In code, look at the index that comes from <code>threadIdx.x</code> (x, col): is it rightmost in the address with no factor? <code>A[row·W + col]</code> is coalesced, <code>A[col·W + row]</code> is 32 segments.</p>
+<p><strong>Exercise.</strong> (a) float <code>a[3·i]</code>: segments, efficiency? (b) The naive transpose write <code>out[x·H + y]</code> (H = 1024)? (c) <code>a[i + 8]</code>?</p>
+<div class="hint"><p>(a) addresses 0 … 372 (12 bytes apart) ⇒ the same as the AoS example: 12 segments, 33%.<br>(b) neighbouring threads are 4096 bytes apart ⇒ each its own segment ⇒ 32 segments, 12.5%.<br>(c) the start moves by 32 bytes but stays 32-aligned ⇒ 4 segments, 100% (counting 32 B segments; with 128 B lines, 2 lines).</p></div>
+
+<h2 id="pitch">5 · Pitch and 2D addresses</h2>
+<div class="formula-box">row bytes = width · sizeof(element)
+pitch     = ⌈row bytes / alignment⌉ · alignment        (the lecture uses 256 B examples)
+padding at the end of a row = pitch − row bytes
+address of element (r, c) = base + r · pitch + c · sizeof(element)    ← pitch is in BYTES
+total allocated = pitch · height</div>
+<p><strong>Worked example.</strong> A 100 × 50 float matrix (width 100), 256 B alignment.</p>
+<div class="formula-box">row bytes = 100·4 = 400   →  pitch = ⌈400/256⌉·256 = 512 B
+padding = 112 B/row;  total = 512·50 = 25,600 B (data 20,000 B)
+(3, 10) → byte 3·512 + 10·4 = 1576  (as a float index 1576/4 = 394, not 3·100+10 = 310!)</div>
+<p><strong>Trap:</strong> the pitch is in bytes; adding <code>r·pitch</code> to a <code>float*</code> goes 4 times too far. The right form is <code>(float*)((char*)base + r·pitch)</code>.</p>
+<p><strong>Exercise.</strong> Pitch for widths of 5, 50, 250, 500 and 700 bytes (256 B alignment)?</p>
+<div class="hint"><p>256, 256, 256, 512, 768.</p></div>
+
+<h2 id="bank">6 · Shared memory banks</h2>
+<div class="formula-box">bank = (byte address / 4) mod 32 = (float/int index) mod 32
+s[stride · threadIdx.x]  →  conflict degree = gcd(stride, 32)   (odd stride → none)
+threads reading the same word do not conflict (broadcast)
+tile[32][32]: bank of tile[r][c] = c   → reading a column is 32-way
+tile[32][33]: bank (r + c) mod 32      → reading a column is conflict-free
+shared per block = elements · size  (tiled matmul: 2 · T² · 4 bytes)</div>
+<p><strong>Worked example.</strong> 32 threads read <code>s[6·tid]</code>; how many ways? <code>s[5·tid]</code>?</p>
+<div class="formula-box">gcd(6, 32) = 2 → 2-way: thread 0 index 0 (bank 0), thread 16 index 96 (bank 0)
+gcd(5, 32) = 1 → no conflict</div>
+<p><strong>Trap:</strong> a conflict needs <em>different</em> words in the same bank; if all 32 threads read <code>s[0]</code>, there is no conflict.</p>
+<p><strong>Exercise.</strong> (a) <code>s[8·tid]</code>? (b) <code>s[tid / 2]</code>? (c) <code>__shared__ float t[16][16]</code>, a warp reads <code>t[tid % 16][tid / 16]</code>?</p>
+<div class="hint"><p>(a) gcd(8, 32) = 8 ⇒ 8-way (only 4 banks used, 8 words each).<br>(b) two threads read the same word (broadcast), 16 different words in 16 different banks ⇒ no conflict.<br>(c) index = 16·(tid mod 16) + tid/16; bank = (16·r + c) mod 32 ⇒ bank c for even r, 16 + c for odd r. Across 32 threads r = 0…15 and c = 0 or 1: banks {0, 16, 1, 17}, 8 different words each ⇒ 8-way. Fix: t[16][17].</p></div>
+
+<h2 id="tiling">7 · Tiling, global traffic and CGMA</h2>
+<div class="formula-box">CGMA = FP operations / global accesses
+naive matmul: each iteration 2 loads, 1 multiply + 1 add → CGMA = 1
+tiled (T×T):  each element is used T times      → CGMA = T, global traffic T times lower
+reachable GFLOPS ≤ (bandwidth / 4 B) · CGMA   (never above the peak)
+
+W×W matmul, global loads:  naive 2·W³     tiled 2·W³ / T
+phases = W / T;  each phase: 2 loads and 2 __syncthreads() per thread
+rectangular block BX×BY:  reduction = 2·BX·BY / (BX + BY)   (square T×T → T)</div>
+<p><strong>Worked example.</strong> G80: 86.4 GB/s, peak 367 GFLOPS. At most how many GFLOPS for naive and for T = 16 tiled matmul? Global loads for W = 1024?</p>
+<div class="formula-box">86.4 / 4 = 21.6 billion floats/s
+naive:  21.6 · 1  = 21.6 GFLOPS (≈ 6% of the peak)
+T = 16: 21.6 · 16 = 345.6 GFLOPS (close to the peak)
+naive loads = 2·1024³ = 2³¹ ≈ 2.15 billion;  tiled = 2³¹ / 16 = 2²⁷ ≈ 134 million
+phases = 1024/16 = 64;  shared/block = 2·16·16·4 = 2 KB</div>
+<p><strong>Exercise.</strong> (a) Reduction with a 32×8 block? (b) Shared per block and CGMA for T = 32? (c) Upper bound for a T = 32 tiled kernel at 200 GB/s?</p>
+<div class="hint"><p>(a) 2·32·8 / (32 + 8) = 512/40 = 12.8 times.<br>(b) 2·32·32·4 = 8 KB; CGMA = 32.<br>(c) 200/4 = 50 billion floats/s · 32 = 1600 GFLOPS (it cannot exceed the GPU's peak; if it would, the kernel is now compute-bound).</p></div>
+
+<h2 id="divergence">8 · Counting warp divergence</h2>
+<div class="formula-box">1) linear ids of warp w: 32w … 32w + 31   (2D block: id = y·Bx + x)
+2) evaluate the condition over that range
+3) both true and false in one warp → it diverges: the two paths run in turn, two passes
+efficiency = Σ active threads / (passes · 32)
+a condition aligned to warps (t &lt; 64, t / 32 == k, based on warpID) → no divergence</div>
+<p><strong>Worked example.</strong> 128-thread block, <code>if (threadIdx.x % 32 &lt; 8)</code>. How many warps diverge, efficiency? <code>if (threadIdx.x &lt; 40)</code>?</p>
+<div class="formula-box">% 32 &lt; 8: 8 true and 24 false in every warp → all 4 warps diverge; efficiency (8 + 24) / (2·32) = 50%
+&lt; 40: warp 0 (0–31) all true, warp 1 (32–63) 8 true 24 false, warps 2–3 all false → only 1 warp</div>
+<p><strong>Exercise.</strong> Block (16, 16), <code>if (threadIdx.x &lt; 8)</code>: how many warps diverge? <code>if (threadIdx.y &lt; 8)</code>?</p>
+<div class="hint"><p>One warp = 2 rows × 16 columns. x &lt; 8 is 8 threads per row ⇒ every warp has 16 true, 16 false ⇒ all 8 warps diverge. y &lt; 8: rows 0–7 = warps 0–3 fully true, warps 4–7 fully false ⇒ none.</p></div>
+
+<h2 id="reduction">9 · Reduction numbers</h2>
+<div class="formula-box">N elements, one block: N/2 threads, log₂N steps, N − 1 additions in total
+active threads at step s (s = 1, 2, …) = N / 2^s
+W = (N/2) / 32 warps:
+  simple kernel (threadIdx.x % stride == 0):   diverging warp-steps = 6W − 1
+  convergent (threadIdx.x &lt; stride):           1 warp in each of the last 5 steps = 5
+many blocks: blocks = N / (2·BLOCK_DIM), one atomicAdd per block
+coarsening (factor C): blocks = N / (C·2·BLOCK_DIM)</div>
+<p><strong>Worked example.</strong> N = 256. Steps, additions, divergence count of the two kernels?</p>
+<div class="formula-box">128 threads = 4 warps;  log₂256 = 8 steps;  255 additions
+simple: all 4 warps at strides 2–32 (5·4 = 20), 2 at stride 64, 1 at 128 → 23 = 6·4 − 1
+convergent: at strides 128, 64, 32 warps are fully on or fully off; at 16, 8, 4, 2, 1 only warp 0 → 5</div>
+<p><strong>Exercise.</strong> N = 2²⁰ elements, BLOCK_DIM = 512, segmented kernel. How many blocks, how many atomicAdds, how many steps inside a block? With coarsening factor 4, how many blocks?</p>
+<div class="hint"><p>2²⁰ / 1024 = 1024 blocks ⇒ 1024 atomicAdds; a block first takes its 1024 elements down to 512 (adding while loading), then strides 256 … 1: 9 steps (log₂1024 = 10 levels in total). C = 4: 2²⁰ / (4·1024) = 256 blocks.</p></div>
+
+<h2 id="shuffle">10 · Warp shuffle</h2>
+<div class="formula-box">__shfl_down_sync(m, v, d): lane i gets the value of lane i + d (its own v if out of range)
+__shfl_xor_sync(m, v, x):  lane i gets the value of lane i ^ x
+warp sum: offsets 16, 8, 4, 2, 1 → log₂32 = 5 steps
+  down → result only in lane 0;  xor → in every lane
+if every lane has v = 1, after k xor steps v = 2^k
+block sum: block/32 warp sums → sdata → warp 0 shuffles again</div>
+<p><strong>Worked example.</strong> v = lane (0 … 31). After <code>v += __shfl_down_sync(0xffffffff, v, 16)</code>, what are lanes 0, 15 and 20? Lane 0 after all five steps?</p>
+<div class="formula-box">lane 0: 0 + 16 = 16;  lane 15: 15 + 31 = 46;  lane 20: 20 + 20 = 40 (36 is out of range, its own value)
+after 5 steps lane 0 = 0 + 1 + … + 31 = 31·32 / 2 = 496</div>
+<p><strong>Exercise.</strong> Every lane has v = 1; lanes 0 and 31 after the <code>xor 16</code> and <code>xor 8</code> steps? How many partial sums go to sdata in a 256-thread block sum?</p>
+<div class="hint"><p>Every xor step doubles: 2, then 4 (the same in every lane). 256/32 = 8 partial sums; warp 0 adds them in 3 shuffle steps (8 → 1).</p></div>
+
+<h2 id="stream">11 · Streams: copy and compute time</h2>
+<div class="formula-box">no overlap:  T = H + K + D            (H2D copy, kernel, D2H copy)
+k chunks, three engines:  h = H/k, c = K/k, d = D/k
+  T ≈ h + c + d + (k − 1) · max(h, c, d)
+lower bound (k → ∞): max(H, K, D)
+one copy engine: H2D and D2H queue up → H + D is also a lower bound
+speedup = no-overlap time / overlapped time</div>
+<p><strong>Worked example.</strong> H = 6 ms, K = 9 ms, D = 3 ms, 3 streams.</p>
+<div class="formula-box">no overlap 6 + 9 + 3 = 18 ms
+h = 2, c = 3, d = 1  →  T ≈ 2 + 3 + 1 + 2·3 = 12 ms   (1.5×)
+bound max(6, 9, 3) = 9 ms: the kernel is the bottleneck</div>
+<p><strong>Exercise.</strong> H = 8, K = 4, D = 8 ms. (a) 4 chunks? (b) (a) with a kernel twice as fast? (c) The lower bound with a single copy engine?</p>
+<div class="hint"><p>(a) h = 2, c = 1, d = 2 ⇒ 2 + 1 + 2 + 3·2 = 11 ms (20 without overlap). (b) c = 0.5 ⇒ 2 + 0.5 + 2 + 3·2 = 10.5 ms: the copies are the bottleneck, so a faster kernel gains little. (c) H + D = 16 ms.</p></div>
+
+<h2 id="boyut">12 · Bytes, copy time, FLOP</h2>
+<div class="formula-box">bytes = element count · sizeof   (float, int 4; double 8; float4 16)
+copy time = bytes / bandwidth
+W×W matmul: 2·W³ FLOP (W³ multiplies + W³ adds);  GFLOPS = FLOP / time / 10⁹
+vector add: N adds, 3N·4 bytes of traffic → CGMA = 1/3
+constant memory 64 KB = 16,384 floats</div>
+<p><strong>Worked example.</strong> 2²⁴ floats over 16 GB/s PCIe: copy time? A W = 1024 matmul finishes in 10 ms: GFLOPS?</p>
+<div class="formula-box">2²⁴ · 4 = 2²⁶ B = 64 MB  →  64 MB / 16 GB/s ≈ 4 ms
+2·1024³ = 2³¹ ≈ 2.15·10⁹ FLOP  →  2.15·10⁹ / 0.01 s ≈ 215 GFLOPS</div>
+
+<h2 id="donem">13 · Whole term: speedup, Amdahl, Gustafson</h2>
+<p>The final is about CUDA, but a GPU speedup can be asked with the same formulas (<a href="l1-performance.html">1.2</a>).</p>
+<div class="formula-box">speedup = t_serial / t_parallel          efficiency = speedup / N
+Amdahl (fixed problem):     speedup = 1 / ((1 − α) + α / N)    limit 1 / (1 − α)
+Gustafson (growing problem): speedup = (1 − α) + α · N</div>
+<p><strong>Exercise.</strong> α = 0.8, N = 4: Amdahl speedup, efficiency, limit? Gustafson?</p>
+<div class="hint"><p>1 / (0.2 + 0.2) = 2.5; efficiency 2.5/4 = 62.5%; limit 1/0.2 = 5. Gustafson 0.2 + 0.8·4 = 3.4.</p></div>
+
+<h2>Test yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>A 1000 × 600 image, block <code>dim3(32, 8)</code>. What is the grid?</p>
+  <ol>
+    <li data-why="31 blocks cover 992 columns; it must be ⌈1000/32⌉ = 32.">(31, 75)</li>
+    <li data-why="Correct: ⌈1000/32⌉ = ⌈31.25⌉ = 32, and 600/8 = 75 divides exactly.">(32, 75)</li>
+    <li data-why="The axes are mixed up: x goes with the width (1000), y with the height (600).">(19, 125)</li>
+    <li data-why="+1 is not always added; 600/8 divides exactly.">(32, 76)</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>The 32 threads of a warp read <code>s[8 * threadIdx.x]</code> (floats). How many ways is the bank conflict?</p>
+  <ol>
+    <li data-why="The stride is even; threads land in the same banks.">None</li>
+    <li data-why="2-way is for stride 2 (or any stride whose gcd with 32 is 2).">2-way</li>
+    <li data-why="Correct: gcd(8, 32) = 8; only 4 banks are used, 8 different words each.">8-way</li>
+    <li data-why="32-way needs a stride that is a multiple of 32.">32-way</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>H = 4 ms, K = 8 ms, D = 4 ms; the data is split into 4 chunks on 4 streams (three engines). Total time?</p>
+  <ol>
+    <li data-why="Correct: h = 1, c = 2, d = 1 ⇒ 1 + 2 + 1 + 3·2 = 10 ms.">10 ms</li>
+    <li data-why="16 ms is the time without overlap.">16 ms</li>
+    <li data-why="8 ms is the lower bound (k → ∞); 4 chunks do not reach it.">8 ms</li>
+    <li data-why="The (k − 1) factor multiplies the longest stage (c = 2), not the sum.">13 ms</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

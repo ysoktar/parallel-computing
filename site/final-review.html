@@ -259,11 +259,13 @@
 <div class="hint"><pre class="code" data-run="scale.cu">
 __global__ void scale(float* a, float s, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n) a[i] *= s;              // fazla thread'ler bir şey yapmaz
+    if (i &lt; n) {  // fazla thread'ler bir şey yapmaz
+        a[i] *= s;
+    }
 }
 // host:
 float* d;
-cudaMalloc((void**)&d, n * sizeof(float));
+cudaMalloc((void**)&amp;d, n * sizeof(float));
 cudaMemcpy(d, h, n * sizeof(float), cudaMemcpyHostToDevice);
 dim3 block(256);             // blockDim = (256, 1, 1)
 dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1), n = 1000 için

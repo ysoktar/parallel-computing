@@ -14,7 +14,9 @@
 
 __global__ void k(float* a, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n) a[i] = 2.0f * i;
+    if (i < n) {
+        a[i] = 2.0f * i;
+    }
 }
 
 int main() {

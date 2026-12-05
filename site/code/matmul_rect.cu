@@ -38,7 +38,8 @@ __global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int
 {
     __shared__ float Mds[BY][TK];   // 32×8 = 256 elements: every thread loads one
     __shared__ float Nds[TK][BX];   //  8×8 =  64 elements: only threads with ty < 8 load
-    int tx = threadIdx.x, ty = threadIdx.y;
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
     int row = blockIdx.y * BY + ty;
     int col = blockIdx.x * BX + tx;
     float sum = 0;
@@ -55,10 +56,19 @@ __global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int
 }
 
 int main() {
-    const int R = 96, C = 24, K = 64;
-    static float hM[R * K], hN[K * C], hP[R * C], ref[R * C];
-    for (int i = 0; i < R * K; i++) hM[i] = rand() % 5;
-    for (int i = 0; i < K * C; i++) hN[i] = rand() % 5;
+    const int R = 96;
+    const int C = 24;
+    const int K = 64;
+    static float hM[R * K];
+    static float hN[K * C];
+    static float hP[R * C];
+    static float ref[R * C];
+    for (int i = 0; i < R * K; i++) {
+        hM[i] = rand() % 5;
+    }
+    for (int i = 0; i < K * C; i++) {
+        hN[i] = rand() % 5;
+    }
     for (int i = 0; i < R; i++)                         // reference result on the CPU
         for (int j = 0; j < C; j++) {
             float s = 0;
@@ -67,7 +77,9 @@ int main() {
             ref[i * C + j] = s;
         }
 
-    float *M, *N, *P;
+    float *M;
+    float *N;
+    float *P;
     CHECK(cudaMalloc((void**)&M, sizeof hM));
     CHECK(cudaMalloc((void**)&N, sizeof hN));
     CHECK(cudaMalloc((void**)&P, sizeof hP));
@@ -78,14 +90,19 @@ int main() {
 
     for (int v = 0; v < 2; v++) {                       // v = 0: MatMul, v = 1: MatMulTiled
         CHECK(cudaMemset(P, 0, sizeof hP));
-        if (v == 0) MatMul<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
-        else        MatMulTiled<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
+        if (v == 0) {
+            MatMul<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
+        } else {
+            MatMulTiled<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
+        }
         CHECK(cudaGetLastError());
         CHECK(cudaDeviceSynchronize());
         CHECK(cudaMemcpy(hP, P, sizeof hP, cudaMemcpyDeviceToHost));
         int bad = 0;
         for (int i = 0; i < R * C; i++)
-            if (hP[i] != ref[i]) bad++;
+            if (hP[i] != ref[i]) {
+                bad++;
+            }
         printf("%s: %s\n", v ? "MatMulTiled" : "MatMul     ", bad ? "MISMATCH" : "all 2304 elements match the CPU");
     }
     cudaFree(M);

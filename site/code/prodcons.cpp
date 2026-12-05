@@ -32,10 +32,13 @@ public:
 
 const int BUFFSIZE = 100;
 int buffer[BUFFSIZE];
-int in = 0, out = 0;                       // next slot to write / to read
+int in = 0;  // next slot to write / to read
+int out = 0;
 Semaphore slotsAvail(BUFFSIZE), resAvail(0);
 std::mutex l;
-const int PRODUCERS = 2, CONSUMERS = 3, PER_PRODUCER = 1000;
+const int PRODUCERS = 2;
+const int CONSUMERS = 3;
+const int PER_PRODUCER = 1000;
 
 void producer(int id) {
     for (int k = 0; k < PER_PRODUCER; k++) {
@@ -58,7 +61,9 @@ void consumer() {
     while (true) {
         {   // claim one item; stop when all items are claimed
             std::lock_guard<std::mutex> g(sumLock);
-            if (consumed == PRODUCERS * PER_PRODUCER) return;
+            if (consumed == PRODUCERS * PER_PRODUCER) {
+                return;
+            }
             consumed++;
         }
         resAvail.acquire();                // wait for a filled slot, then take the mutex

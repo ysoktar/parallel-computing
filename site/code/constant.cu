@@ -8,7 +8,9 @@ __global__ void scale(float* out, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     // constData[0]: the same address for the whole warp → one request.
     // constData[i % 256]: 32 different addresses → 32 separate requests (the bad pattern for constant memory).
-    if (i < n) out[i] = constData[0] * i + constData[i % 256];
+    if (i < n) {
+        out[i] = constData[0] * i + constData[i % 256];
+    }
 }
 
 int main() {

@@ -28,19 +28,23 @@ void CUDART_CB consumerCallback(void* userData) {
 
 __global__ void vectorAddKernel(const float* A, const float* B, float* C, int N) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < N) C[i] = A[i] + B[i];
+    if (i < N) {
+        C[i] = A[i] + B[i];
+    }
 }
 
 int main() {
     // (1) H2D → kernel → D2H → CPU callback, all in one stream
     const int N = 1 << 22;
     const size_t bytes = N * sizeof(float);
-    float *h_input, *h_output;
+    float *h_input;
+    float *h_output;
     cudaHostAlloc((void**)&h_input, bytes, cudaHostAllocDefault);    // pinned memory, same as cudaMallocHost
     cudaHostAlloc((void**)&h_output, bytes, cudaHostAllocDefault);
     for (int i = 0; i < N; i++)
         h_input[i] = (float)(i % 10);
-    float *d_input, *d_output;
+    float *d_input;
+    float *d_output;
     cudaMalloc((void**)&d_input, bytes);
     cudaMalloc((void**)&d_output, bytes);
     cudaStream_t stream;
@@ -62,7 +66,9 @@ int main() {
 
     // (2) unified memory: no explicit copies; the CPU writes, the GPU computes, the CPU reads
     const int M = 1 << 20;
-    float *A, *B, *C;
+    float *A;
+    float *B;
+    float *C;
     cudaMallocManaged((void**)&A, M * sizeof(float));
     cudaMallocManaged((void**)&B, M * sizeof(float));
     cudaMallocManaged((void**)&C, M * sizeof(float));

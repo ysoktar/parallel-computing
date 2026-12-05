@@ -23,20 +23,26 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 }
 
 int main() {
-    const int width = 16, size = width * width * sizeof(float);
-    float M[width * width], N[width * width], P[width * width];
+    const int width = 16;
+    const int size = width * width * sizeof(float);
+    float M[width * width];
+    float N[width * width];
+    float P[width * width];
     for (int i = 0; i < width * width; i++) {
         M[i] = rand() % 10;
         N[i] = rand() % 10;
     }
 
-    float *Md, *Nd, *Pd;
+    float *Md;
+    float *Nd;
+    float *Pd;
     CHECK(cudaMalloc((void**)&Md, size));
     CHECK(cudaMalloc((void**)&Nd, size));
     CHECK(cudaMalloc((void**)&Pd, size));
     CHECK(cudaMemcpy(Md, M, size, cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(Nd, N, size, cudaMemcpyHostToDevice));
-    dim3 blockDim(width, width); dim3 gridDim(1, 1);
+    dim3 blockDim(width, width);
+    dim3 gridDim(1, 1);
     MatMulKernel<<<gridDim, blockDim>>>(Md, Nd, Pd, width);
     CHECK(cudaGetLastError());
     CHECK(cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost));
@@ -47,7 +53,9 @@ int main() {
             float s = 0;
             for (int k = 0; k < width; k++)
                 s += M[i * width + k] * N[k * width + j];
-            if (s != P[i * width + j]) bad++;
+            if (s != P[i * width + j]) {
+                bad++;
+            }
         }
     printf("%dx%d with one %dx%d block: %s (P[0][0] = %g)\n",
            width, width, width, width, bad ? "MISMATCH" : "matches the CPU", P[0]);

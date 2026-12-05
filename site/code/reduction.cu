@@ -96,11 +96,21 @@ float run(int which, const float* h, int n, float* d_in, float* d_out) {
     dim3 oneBlock(1);                                       // gridDim  = (1, 1, 1): one block, 1024 elements
     dim3 segGrid(n / (2 * BLOCK_DIM));                      // one block per 1024-element segment
     dim3 coarseGrid(n / (COARSE_FACTOR * 2 * BLOCK_DIM));   // one block per 2048 elements
-    if (which == 0) SimpleSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
-    if (which == 1) ConvergentSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
-    if (which == 2) SharedMemorySumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
-    if (which == 3) SegmentedSumReductionKernel<<<segGrid, block>>>(d_in, d_out);
-    if (which == 4) CoarsenedSumReductionKernel<<<coarseGrid, block>>>(d_in, d_out);
+    if (which == 0) {
+        SimpleSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    }
+    if (which == 1) {
+        ConvergentSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    }
+    if (which == 2) {
+        SharedMemorySumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    }
+    if (which == 3) {
+        SegmentedSumReductionKernel<<<segGrid, block>>>(d_in, d_out);
+    }
+    if (which == 4) {
+        CoarsenedSumReductionKernel<<<coarseGrid, block>>>(d_in, d_out);
+    }
     float r;
     cudaMemcpy(&r, d_out, sizeof(float), cudaMemcpyDeviceToHost);
     return r;
@@ -111,13 +121,17 @@ int main() {
     float* h = new float[big];
     for (int i = 0; i < big; i++)
         h[i] = (i % 7) * 0.5f;                            // small values: float sums stay exact
-    double small = 0, all = 0;
+    double small = 0;
+    double all = 0;
     for (int i = 0; i < big; i++) {
-        if (i < 2 * BLOCK_DIM) small += h[i];
+        if (i < 2 * BLOCK_DIM) {
+            small += h[i];
+        }
         all += h[i];
     }
 
-    float *d_in, *d_out;
+    float *d_in;
+    float *d_out;
     cudaMalloc((void**)&d_in, big * sizeof(float));
     cudaMalloc((void**)&d_out, sizeof(float));
     const char* names[] = {"Simple (one block)", "Convergent (one block)", "Shared memory (one block)",

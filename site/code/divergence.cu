@@ -34,12 +34,17 @@ int main(int argc, char** argv) {
     cudaEventCreate(&t1);
     for (int v = 0; v < 2; v++) {
         auto launch = [&] {
-            if (v == 0) divergent<<<grid, block>>>(a);
-            else        uniform<<<grid, block>>>(a);
+            if (v == 0) {
+                divergent<<<grid, block>>>(a);
+            } else {
+                uniform<<<grid, block>>>(a);
+            }
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(t0);
-        for (int k = 0; k < 20; k++) launch();
+        for (int k = 0; k < 20; k++) {
+            launch();
+        }
         cudaEventRecord(t1);
         cudaEventSynchronize(t1);
         float ms;

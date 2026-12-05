@@ -55,8 +55,15 @@
   <li><code>char, short, int, long, long long, float, double, float2, float4</code> gibi yerleşik tipler bu şartı otomatik sağlar. Struct'lar için derleyiciye <code>__align__(8)</code> veya <code>__align__(16)</code> ile zorlatılır:</li>
 </ul>
 <pre class="code" data-run="align_struct.cu">
-struct __align__(8)  Vec2 { float x; float y; };            // 8 bayt, 8'e hizalı → tek 8 B load
-struct __align__(16) Vec3 { float x; float y; float z; };   // 12 bayt veri, 16'ya yuvarlanır → tek 16 B load
+struct __align__(8)  Vec2 {  // 8 bayt, 8'e hizalı → tek 8 B load
+    float x;
+    float y;
+};
+struct __align__(16) Vec3 {  // 12 bayt veri, 16'ya yuvarlanır → tek 16 B load
+    float x;
+    float y;
+    float z;
+};
 </pre>
 <ul>
   <li><code>cudaMalloc</code> ve diğer ayırma fonksiyonlarının döndürdüğü adresler <strong>en az 256 bayta hizalıdır</strong>.</li>
@@ -92,18 +99,22 @@ struct __align__(16) Vec3 { float x; float y; float z; };   // 12 bayt veri, 16'
 </ul>
 <pre class="code" data-run="pitch2d.cu" data-title="Pitch'li 2D erişim (slayt 40)">
 // Host
-int width = 64, height = 64;
-float* devPtr; size_t pitch;
-cudaMallocPitch(&devPtr, &pitch, width * sizeof(float), height);
+int width = 64;
+int height = 64;
+float* devPtr;
+size_t pitch;
+cudaMallocPitch(&amp;devPtr, &amp;pitch, width * sizeof(float), height);
 dim3 grid(100);   // gridDim  = (100, 1, 1)
 dim3 block(512);  // blockDim = (512, 1, 1)
 MyKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(devPtr, pitch, width, height);
 
 // Device: pitch BAYT cinsinden → önce char*'a çevirip satır başını bul
 __global__ void MyKernel(float* devPtr, size_t pitch, int width, int height) {
-    for (int r = 0; r < height; ++r) {
+    for (int r = 0; r &lt; height; ++r) {
         float* row = (float*)((char*)devPtr + r * pitch);
-        for (int c = 0; c < width; ++c) { float element = row[c]; }
+        for (int c = 0; c &lt; width; ++c) {
+            float element = row[c];
+        }
     }
 }
 

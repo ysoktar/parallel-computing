@@ -9,9 +9,12 @@
 
 template <int MODE>   // MODE 0: plain loop, 1: unrolled by hand, 2: #pragma unroll
 __global__ void MatMul(const float* Md, const float* Nd, float* Pd, int width) {
-    __shared__ float Mds[TILE_WIDTH][TILE_WIDTH], Nds[TILE_WIDTH][TILE_WIDTH];
-    int tx = threadIdx.x, ty = threadIdx.y;
-    int Row = blockIdx.y * TILE_WIDTH + ty, Col = blockIdx.x * TILE_WIDTH + tx;
+    __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
+    __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int Row = blockIdx.y * TILE_WIDTH + ty;
+    int Col = blockIdx.x * TILE_WIDTH + tx;
     float sum = 0;
     for (int m = 0; m < width / TILE_WIDTH; ++m) {
         Mds[ty][tx] = Md[Row * width + m * TILE_WIDTH + tx];
@@ -42,10 +45,14 @@ __global__ void MatMul(const float* Md, const float* Nd, float* Pd, int width) {
 // The slide's two pragma examples on a small array: multiply every element by s, then add 1.
 __global__ void scaleRows(float* a, int n, float s) {
     #pragma unroll 4               // unroll 4 times
-    for (int i = 0; i < n; ++i) a[i] *= s;
+    for (int i = 0; i < n; ++i) {
+        a[i] *= s;
+    }
 
     #pragma unroll 1               // do not unroll
-    for (int i = 0; i < n; ++i) a[i] += 1;
+    for (int i = 0; i < n; ++i) {
+        a[i] += 1;
+    }
 }
 
 // usage: prog [width]   (rounded down to a multiple of 16; default 1024)
@@ -59,7 +66,9 @@ int main(int argc, char** argv) {
         N[i] = (i % 4) * 0.25f;
     }
 
-    float *Md, *Nd, *Pd;
+    float *Md;
+    float *Nd;
+    float *Pd;
     cudaMalloc((void**)&Md, bytes);
     cudaMalloc((void**)&Nd, bytes);
     cudaMalloc((void**)&Pd, bytes);
@@ -73,13 +82,19 @@ int main(int argc, char** argv) {
     const char* names[] = {"plain loop", "unrolled 4x by hand", "#pragma unroll"};
     for (int v = 0; v < 3; v++) {
         auto launch = [&] {
-            if (v == 0)      MatMul<0><<<grid, block>>>(Md, Nd, Pd, W);
-            else if (v == 1) MatMul<1><<<grid, block>>>(Md, Nd, Pd, W);
-            else             MatMul<2><<<grid, block>>>(Md, Nd, Pd, W);
+            if (v == 0) {
+                MatMul<0><<<grid, block>>>(Md, Nd, Pd, W);
+            } else if (v == 1) {
+                MatMul<1><<<grid, block>>>(Md, Nd, Pd, W);
+            } else {
+                MatMul<2><<<grid, block>>>(Md, Nd, Pd, W);
+            }
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(a);
-        for (int k = 0; k < 10; k++) launch();
+        for (int k = 0; k < 10; k++) {
+            launch();
+        }
         cudaEventRecord(b);
         cudaEventSynchronize(b);
         float ms;
@@ -87,7 +102,9 @@ int main(int argc, char** argv) {
         ms /= 10;
 
         cudaMemcpy(P.data(), Pd, bytes, cudaMemcpyDeviceToHost);
-        if (v == 0) ref = P;                        // the plain loop's result is the reference
+        if (v == 0) {  // the plain loop's result is the reference
+            ref = P;
+        }
         printf("%-22s %7.3f ms   %s\n", names[v], ms, P == ref ? "same result" : "DIFFERENT result");
     }
 

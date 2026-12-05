@@ -11,7 +11,9 @@ __global__ void warpSumShuffle(int* out) {
     int v = lane;
     for (int offset = 16; offset > 0; offset /= 2)
         v += __shfl_down_sync(FULL, v, offset);   // lane i adds the value of lane i + offset
-    if (lane == 0) out[0] = v;
+    if (lane == 0) {
+        out[0] = v;
+    }
 }
 
 // the same sum through shared memory: needs a shared array and a barrier between the steps
@@ -21,10 +23,14 @@ __global__ void warpSumShared(int* out) {
     s[lane] = lane;
     __syncthreads();
     for (int offset = 16; offset > 0; offset /= 2) {
-        if (lane < offset) s[lane] += s[lane + offset];
+        if (lane < offset) {
+            s[lane] += s[lane + offset];
+        }
         __syncthreads();
     }
-    if (lane == 0) out[1] = s[0];
+    if (lane == 0) {
+        out[1] = s[0];
+    }
 }
 
 // every lane gets lane 5's value (broadcast), and every lane gets the full sum (butterfly with xor)
@@ -53,13 +59,17 @@ __global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
     }
     for (int offset = warpSize / 2; offset > 0; offset >>= 1)
         val += __shfl_down_sync(mask, val, offset);
-    if (lane == 0) sdata[warpID] = val;          // one value per warp
+    if (lane == 0) {  // one value per warp
+        sdata[warpID] = val;
+    }
     __syncthreads();                             // every warp has written its sum
     if (warpID == 0) {
         val = (tid < blockDim.x / warpSize) ? sdata[lane] : 0;
         for (int offset = warpSize / 2; offset > 0; offset >>= 1)
             val += __shfl_down_sync(mask, val, offset);
-        if (tid == 0) atomicAdd(out, val);
+        if (tid == 0) {
+            atomicAdd(out, val);
+        }
     }
 }
 
@@ -77,8 +87,12 @@ int main() {
     // block reduction of 1 M ones with 64 blocks of 256 threads: expect 1048576
     const int N = 1 << 20;
     float* hv = new float[N];
-    for (int i = 0; i < N; i++) hv[i] = 1.0f;
-    float *dv, *dout, sum;
+    for (int i = 0; i < N; i++) {
+        hv[i] = 1.0f;
+    }
+    float *dv;
+    float *dout;
+    float sum;
     cudaMalloc((void**)&dv, N * sizeof(float));
     cudaMalloc((void**)&dout, sizeof(float));
     cudaMemcpy(dv, hv, N * sizeof(float), cudaMemcpyHostToDevice);

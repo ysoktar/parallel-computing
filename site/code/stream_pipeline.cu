@@ -19,14 +19,17 @@ int main(int argc, char** argv) {
     const int nStreams = argc > 1 ? atoi(argv[1]) : 4;
     const int n = 1 << 24;                          // 16 M floats = 64 MB
     const int chunk = n / nStreams;                 // elements per stream (n is a multiple of nStreams here)
-    const size_t bytes = n * sizeof(float), chunkBytes = chunk * sizeof(float);
+    const size_t bytes = n * sizeof(float);
+    const size_t chunkBytes = chunk * sizeof(float);
 
-    float *h_in, *h_out;
+    float *h_in;
+    float *h_out;
     cudaMallocHost((void**)&h_in, bytes);           // pinned (page-locked) host memory
     cudaMallocHost((void**)&h_out, bytes);
     for (int i = 0; i < n; i++)
         h_in[i] = 1.0f;
-    float *d_in, *d_out;
+    float *d_in;
+    float *d_out;
     cudaMalloc((void**)&d_in, bytes);
     cudaMalloc((void**)&d_out, bytes);
 

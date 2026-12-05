@@ -112,14 +112,20 @@ __global__ void tour(const float* in, float* out, int n, int k)
     int i = blockIdx.x * blockDim.x + threadIdx.x;   // REGISTER: her thread'in kendi i'si
     float acc = 0.0f;                           // REGISTER
     float hist[64];                             // LOCAL olabilir: büyük, çalışma zamanında indeksleniyor
-    for (int j = 0; j < 64; j++) hist[j] = j;
+    for (int j = 0; j &lt; 64; j++) {
+        hist[j] = j;
+    }
 
-    tile[threadIdx.x] = (i < n) ? in[i] : 0.0f; // GLOBAL okuma (ardışık i → coalesced) → SHARED yazma
+    tile[threadIdx.x] = (i &lt; n) ? in[i] : 0.0f; // GLOBAL okuma (ardışık i → coalesced) → SHARED yazma
     __syncthreads();                            // shared'ı kullanmadan önce herkes yazmış olsun
     float left = tile[(threadIdx.x + 255) % 256];    // SHARED okuma: başka thread'in yazdığı değer
-    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k & 63];   // CONSTANT: herkes aynı adres → yayın
-    if (i < n) out[i] = acc;                    // GLOBAL yazma (coalesced)
-    if (i == 0) total = acc;                    // GLOBAL
+    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k &amp; 63];   // CONSTANT: herkes aynı adres → yayın
+    if (i &lt; n) {  // GLOBAL yazma (coalesced)
+        out[i] = acc;
+    }
+    if (i == 0) {  // GLOBAL
+        total = acc;
+    }
 }
 </pre>
 

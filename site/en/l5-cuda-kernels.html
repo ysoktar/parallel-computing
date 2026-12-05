@@ -91,11 +91,13 @@ void MatrixMultiplication(float* M, float* N, float* P, int width) {
 void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 {
     int size = width * width * sizeof(float);
-    float *Md, *Nd, *Pd;
+    float *Md;
+    float *Nd;
+    float *Pd;
     // 1. allocate device memory
-    cudaMalloc((void**)&Md, size);
-    cudaMalloc((void**)&Nd, size);
-    cudaMalloc((void**)&Pd, size);
+    cudaMalloc((void**)&amp;Md, size);
+    cudaMalloc((void**)&amp;Nd, size);
+    cudaMalloc((void**)&amp;Pd, size);
     // 2. copy the inputs to the device
     cudaMemcpy(Md, M, size, cudaMemcpyHostToDevice);
     cudaMemcpy(Nd, N, size, cudaMemcpyHostToDevice);
@@ -106,7 +108,9 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
     // 4. copy the result back to the host
     cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost);
     // 5. free device memory
-    cudaFree(Md); cudaFree(Nd); cudaFree(Pd);
+    cudaFree(Md);
+    cudaFree(Nd);
+    cudaFree(Pd);
 }
 </pre>
 <ul>
@@ -193,7 +197,8 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 <div class="two-col">
 <pre class="code" data-run="matmul_single.cu" data-title="The first, single-block version (slide 23)">
 // Host: the code that launches the kernel
-dim3 blockDim(width, width); dim3 gridDim(1, 1);  // one block of width × width threads
+dim3 blockDim(width, width);  // one block of width × width threads
+dim3 gridDim(1, 1);
 MatMulKernel&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;(Md, Nd, Pd, width);
 
 // Kernel (device):
@@ -202,7 +207,7 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
     int tx = threadIdx.x;
     int ty = threadIdx.y;
     float sum = 0;
-    for (int i = 0; i < width; i++)
+    for (int i = 0; i &lt; width; i++)
         sum += Md[ty * width + i] * Nd[i * width + tx];
     Pd[ty * width + tx] = sum;
 }

@@ -2622,7 +2622,9 @@ for (int m = 0; m &lt; width / T; ++m) {
 __global__ void earlyReturn(const float* in, float* out, int n) {
     __shared__ float s[256];
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i &gt;= n) return;
+    if (i &gt;= n) {
+        return;
+    }
     s[threadIdx.x] = in[i];
     __syncthreads();
     out[i] = s[255 - threadIdx.x];
@@ -2634,12 +2636,18 @@ __global__ void earlyReturn(const float* in, float* out, int n) {
 <h3>K3 · Histogram: iki bariyer var, yine de yanlış</h3>
 <pre class="code" data-run="final_tricky.cu" data-title="Shared memory histogramı">
 __shared__ unsigned int local[BINS];
-if (threadIdx.x &lt; BINS) local[threadIdx.x] = 0;
+if (threadIdx.x &lt; BINS) {
+    local[threadIdx.x] = 0;
+}
 __syncthreads();
 int i = blockIdx.x * blockDim.x + threadIdx.x;
-if (i &lt; n) local[data[i] % BINS]++;
+if (i &lt; n) {
+    local[data[i] % BINS]++;
+}
 __syncthreads();
-if (threadIdx.x &lt; BINS) hist[threadIdx.x] += local[threadIdx.x];
+if (threadIdx.x &lt; BINS) {
+    hist[threadIdx.x] += local[threadIdx.x];
+}
 </pre>
 <p>İki ayrı yarışı bulun. Bariyerler neden yetmez? Düzeltme ne, ve neden önce shared'da sayıp sonra global'e ekliyoruz?</p>
 <div class="hint"><p>(1) <code>local[bin]++</code>: aynı bloktaki birçok thread aynı kutuyu oku-ekle-yaz yapar ⇒ kayıp güncelleme. (2) <code>hist[...] += ...</code>: farklı bloklar aynı global kutuya yazar ⇒ yine kayıp. Bariyer sadece <em>ilerlemeyi</em> eşgüdümler, aynı anda yazmayı engellemez. Düzeltme: <code>atomicAdd(&amp;local[bin], 1u)</code> ve <code>atomicAdd(&amp;hist[b], local[b])</code> (programdaki <code>histFixed</code>). Shared atomikler ucuzdur ve global'e blok başına kutu başına <em>bir</em> atomik kalır: 2<sup>20</sup> yerine 4096 blok × 64.</p></div>
@@ -2648,7 +2656,9 @@ if (threadIdx.x &lt; BINS) hist[threadIdx.x] += local[threadIdx.x];
 <pre class="code" data-run="final_tricky.cu" data-title="W = 4096, blok (32, 8)">
 int row = blockIdx.x * blockDim.x + threadIdx.x;
 int col = blockIdx.y * blockDim.y + threadIdx.y;
-if (row &lt; H &amp;&amp; col &lt; W) A[row * W + col] *= 2;
+if (row &lt; H &amp;&amp; col &lt; W) {
+    A[row * W + col] *= 2;
+}
 </pre>
 <p>Grid doğru seçilirse sonuç doğrudur. Bir warp'ın erişimini anlatın: kaç segment, verim? Düzeltme?</p>
 <div class="hint"><p>Bir warp'ta <code>threadIdx.x</code> = 0..31 değişir, <code>threadIdx.y</code> sabit ⇒ <code>row</code> ardışık, <code>col</code> sabit. Adresler W = 4096 float = 16 KB aralıklı ⇒ her lane ayrı bir 32 B segment: okuma 32 segment, yazma 32 segment, 4 B'ı kullanılan 32 B'lık parçalar ⇒ <strong>%12,5</strong>. Düzeltme: x'ten sütun, y'den satır: <code>col = blockIdx.x*blockDim.x + threadIdx.x; row = blockIdx.y*blockDim.y + threadIdx.y;</code> (grid de buna göre).</p></div>

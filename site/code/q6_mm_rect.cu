@@ -6,7 +6,9 @@
 __global__ void mm(const float* A, const float* B, float* C, int M, int K, int N) {
     int r = blockIdx.y * blockDim.y + threadIdx.y;   // row of C
     int c = blockIdx.x * blockDim.x + threadIdx.x;   // column of C
-    if (r >= M || c >= N) return;
+    if (r >= M || c >= N) {
+        return;
+    }
     float s = 0;
     for (int k = 0; k < K; k++)
         s += A[r * K + k] * B[k * N + c];
@@ -14,12 +16,22 @@ __global__ void mm(const float* A, const float* B, float* C, int M, int K, int N
 }
 
 int main() {
-    const int M = 35, K = 19, N = 65;
-    static float A[M * K], B[K * N], C[M * N];
-    for (int i = 0; i < M * K; i++) A[i] = rand() % 5;
-    for (int i = 0; i < K * N; i++) B[i] = rand() % 5;
+    const int M = 35;
+    const int K = 19;
+    const int N = 65;
+    static float A[M * K];
+    static float B[K * N];
+    static float C[M * N];
+    for (int i = 0; i < M * K; i++) {
+        A[i] = rand() % 5;
+    }
+    for (int i = 0; i < K * N; i++) {
+        B[i] = rand() % 5;
+    }
 
-    float *dA, *dB, *dC;
+    float *dA;
+    float *dB;
+    float *dC;
     cudaMalloc((void**)&dA, sizeof A);
     cudaMalloc((void**)&dB, sizeof B);
     cudaMalloc((void**)&dC, sizeof C);
@@ -34,7 +46,9 @@ int main() {
             float s = 0;
             for (int k = 0; k < K; k++)
                 s += A[r * K + k] * B[k * N + c];
-            if (s != C[r * N + c]) bad++;
+            if (s != C[r * N + c]) {
+                bad++;
+            }
         }
     printf("C = %dx%d (%d outputs), grid 5x3 of 16x16 = 3840 threads, 1565 idle: %s\n",
            M, N, M * N, bad ? "MISMATCH" : "matches the CPU");

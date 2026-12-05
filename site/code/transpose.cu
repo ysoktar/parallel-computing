@@ -71,7 +71,8 @@ int main(int argc, char** argv) {
     for (int i = 0; i < n; i++)
         h[i] = (float)i;
 
-    float *idata, *odata;
+    float *idata;
+    float *odata;
     cudaMalloc((void**)&idata, bytes);
     cudaMalloc((void**)&odata, bytes);
     cudaMemcpy(idata, h.data(), bytes, cudaMemcpyHostToDevice);
@@ -84,14 +85,21 @@ int main(int argc, char** argv) {
     for (int v = 0; v < 4; v++) {
         cudaMemset(odata, 0, bytes);
         auto launch = [&] {
-            if (v == 0)      copy<<<grid, block>>>(odata, idata);
-            else if (v == 1) transposeNaive<<<grid, block>>>(odata, idata);
-            else if (v == 2) transposeCoalesced<<<grid, block>>>(odata, idata);
-            else             transposeNoBankConflicts<<<grid, block>>>(odata, idata);
+            if (v == 0) {
+                copy<<<grid, block>>>(odata, idata);
+            } else if (v == 1) {
+                transposeNaive<<<grid, block>>>(odata, idata);
+            } else if (v == 2) {
+                transposeCoalesced<<<grid, block>>>(odata, idata);
+            } else {
+                transposeNoBankConflicts<<<grid, block>>>(odata, idata);
+            }
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(a);
-        for (int k = 0; k < 20; k++) launch();
+        for (int k = 0; k < 20; k++) {
+            launch();
+        }
         cudaEventRecord(b);
         cudaEventSynchronize(b);
         float ms;
@@ -103,7 +111,9 @@ int main(int argc, char** argv) {
         for (int y = 0; y < N; y++)
             for (int x = 0; x < N; x++) {
                 float want = (v == 0) ? h[y * N + x] : h[x * N + y];   // copy keeps, the others transpose
-                if (r[y * N + x] != want) bad++;
+                if (r[y * N + x] != want) {
+                    bad++;
+                }
             }
         printf("%-26s %7.3f ms  %7.1f GB/s  %s\n", names[v], ms, 2.0 * bytes / (ms * 1e6), bad ? "WRONG" : "correct");
     }

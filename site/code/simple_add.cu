@@ -22,14 +22,19 @@ __global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
 }
 
 int main() {
-    const int N = 8, NN = N * N;
-    float hA[NN], hB[NN], hC[NN];
+    const int N = 8;
+    const int NN = N * N;
+    float hA[NN];
+    float hB[NN];
+    float hC[NN];
     for (int k = 0; k < NN; k++) {
         hA[k] = k;
         hB[k] = 1000;
     }
 
-    float *A, *B, *C;
+    float *A;
+    float *B;
+    float *C;
     CHECK(cudaMalloc((void**)&A, NN * sizeof(float)));
     CHECK(cudaMalloc((void**)&B, NN * sizeof(float)));
     CHECK(cudaMalloc((void**)&C, NN * sizeof(float)));

@@ -110,13 +110,21 @@
 <h2>The producer-consumer problem</h2>
 <p>Producers put items into a shared buffer (e.g. <code>BUFFSIZE = 100</code>), consumers take them. Two semaphores and a mutex: <code>slotsAvail</code> counts the free slots (initially BUFFSIZE), <code>resAvail</code> counts the filled slots (initially 0), and the mutex (<code>l</code>) protects the buffer indices.</p>
 <pre class="code" data-run="prodcons.cpp" data-run-note="Pseudocode; the runnable version has 2 producers, 3 consumers, BUFFSIZE = 100." data-title="Pseudocode with synchronisation">
-// producer                          // consumer
-slotsAvail.acquire();                resAvail.acquire();
-l.acquire();                         l.acquire();
-buffer[in] = item;                   item = buffer[out];
-in = (in + 1) % BUFFSIZE;            out = (out + 1) % BUFFSIZE;
-l.release();                         l.release();
-resAvail.release();                  slotsAvail.release();
+// producer
+slotsAvail.acquire();
+l.acquire();
+buffer[in] = item;
+in = (in + 1) % BUFFSIZE;
+l.release();
+resAvail.release();
+
+// consumer
+resAvail.acquire();
+l.acquire();
+item = buffer[out];
+out = (out + 1) % BUFFSIZE;
+l.release();
+slotsAvail.release();
 </pre>
 <p>Without synchronisation: writing into a full buffer (old data lost), reading from an empty one, two threads using the same <code>in</code>/<code>out</code> index (the next slot to write/read). Termination: with a shared data item (e.g. the total number to produce) or by sending consumers a special "done" message (poison pill).</p>
 

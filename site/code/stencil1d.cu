@@ -7,10 +7,14 @@
 
 __global__ void stencilNaive(const float* in, float* out, int n) {
     int g = blockIdx.x * blockDim.x + threadIdx.x;
-    if (g >= n) return;                              // no barrier in this kernel, so an early return is fine
+    if (g >= n) {  // no barrier in this kernel, so an early return is fine
+        return;
+    }
     float sum = 0;
     for (int k = -R; k <= R; k++)
-        if (g + k >= 0 && g + k < n) sum += in[g + k];   // 2R+1 global reads per output
+        if (g + k >= 0 && g + k < n) {  // 2R+1 global reads per output
+            sum += in[g + k];
+        }
     out[g] = sum;
 }
 
@@ -34,10 +38,14 @@ __global__ void stencilShared(const float* in, float* out, int n) {
 
 int main() {
     const int n = 1000;
-    float h[n], a[n], b[n];
+    float h[n];
+    float a[n];
+    float b[n];
     for (int i = 0; i < n; i++)
         h[i] = 1.0f;
-    float *in, *out1, *out2;
+    float *in;
+    float *out1;
+    float *out2;
     cudaMalloc((void**)&in, sizeof h);
     cudaMalloc((void**)&out1, sizeof h);
     cudaMalloc((void**)&out2, sizeof h);
@@ -50,7 +58,9 @@ int main() {
     cudaMemcpy(b, out2, sizeof b, cudaMemcpyDeviceToHost);
     int bad = 0;
     for (int i = 0; i < n; i++)
-        if (a[i] != b[i]) bad++;
+        if (a[i] != b[i]) {
+            bad++;
+        }
     printf("out[0] = %g, out[500] = %g, out[999] = %g (expected 4, 7, 4); naive vs shared: %s\n",
            b[0], b[500], b[999], bad ? "DIFFERENT" : "same");
     printf("(%s)\n", cudaGetErrorString(cudaGetLastError()));

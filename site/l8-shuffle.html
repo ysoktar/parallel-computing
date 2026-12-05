@@ -48,7 +48,9 @@ int lane = threadIdx.x % 32;
 int v = lane;
 for (int offset = 16; offset &gt; 0; offset /= 2)
     v += __shfl_down_sync(FULL, v, offset);   // lane i, lane i + offset'in değerini ekler
-if (lane == 0) out[0] = v;
+if (lane == 0) {
+    out[0] = v;
+}
 </pre>
 <ul>
 <li>Slayttaki örnek (8 lane, hepsi 1): offset 4 ⇒ lane 0–3'te 2; offset 2 ⇒ lane 0–1'de 4; offset 1 ⇒ lane 0'da 8. 32 lane için offset 16, 8, 4, 2, 1 ⇒ <strong>log<sub>2</sub>32 = 5 adım</strong>.</li>
@@ -191,13 +193,17 @@ __global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
     }
     for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
         val += __shfl_down_sync(mask, val, offset);
-    if (lane == 0) sdata[warpID] = val;          // her warp'tan bir değer
+    if (lane == 0) {  // her warp'tan bir değer
+        sdata[warpID] = val;
+    }
     __syncthreads();                             // bütün warp'lar yazdı
     if (warpID == 0) {
         val = (tid &lt; blockDim.x / warpSize) ? sdata[lane] : 0;
         for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
             val += __shfl_down_sync(mask, val, offset);
-        if (tid == 0) atomicAdd(out, val);
+        if (tid == 0) {
+            atomicAdd(out, val);
+        }
     }
 }
 </pre>

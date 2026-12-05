@@ -38,7 +38,7 @@
 <pre class="code" data-run="pitch3d.cu" data-title="3D pitch'li erişim (slayt 41)">
 cudaExtent extent = make_cudaExtent(width * sizeof(float), height, depth);
 cudaPitchedPtr devPitchedPtr;
-cudaMalloc3D(&devPitchedPtr, extent);
+cudaMalloc3D(&amp;devPitchedPtr, extent);
 dim3 grid(100);   // gridDim  = (100, 1, 1)
 dim3 block(512);  // blockDim = (512, 1, 1)
 MyKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(devPitchedPtr, width, height, depth);
@@ -47,11 +47,13 @@ __global__ void MyKernel(cudaPitchedPtr devPitchedPtr, int width, int height, in
     char* devPtr = (char*)devPitchedPtr.ptr;
     size_t pitch = devPitchedPtr.pitch;
     size_t slicePitch = pitch * height;
-    for (int z = 0; z < depth; ++z) {
+    for (int z = 0; z &lt; depth; ++z) {
         char* slice = devPtr + z * slicePitch;
-        for (int y = 0; y < height; ++y) {
+        for (int y = 0; y &lt; height; ++y) {
             float* row = (float*)(slice + y * pitch);
-            for (int x = 0; x < width; ++x) { float element = row[x]; }
+            for (int x = 0; x &lt; width; ++x) {
+                float element = row[x];
+            }
         }
     }
 }
