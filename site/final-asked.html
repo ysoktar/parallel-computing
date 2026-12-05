@@ -119,7 +119,7 @@ shared/blok = 0 ise shared sınırı yoktur, o terim atlanır</div>
 2 aşama:  T ≈ max( k · (h + d),  h + k · c + d )        (tek kopya motoru ya da kernel darboğaz)
 stream'siz: T = k · (h + c + d)
 (h, c, d = bir parçanın H2D, kernel, D2H süresi)</div>
-<p><strong>Soru.</strong> 4 parça var. Durum A: her parçada H2D 5 ms, kernel 10 ms, D2H 5 ms. Durum B: üçü de 5 ms. Her durumda stream'siz, 2 aşamalı ve 3 aşamalı pipeline'ın <strong>zaman çizelgesini çizin</strong> ve süresini bulun. Hangi durumda 3 aşama (ikinci kopya motoru) gerçekten fark yaratır?</p>
+<p><strong>Soru.</strong> 4 parça var. Soruda <strong>örnek olarak</strong> durum A (her parçada H2D 5 ms, kernel 10 ms, D2H 5 ms) 2 aşamalı pipeline olarak <strong>çizilmiş verildi</strong>; aşağıdaki A çizimleri bu örneği ve diğer seçenekleri gösteriyor. Sonra durum B soruldu: H2D, kernel ve D2H'nin üçü de 5 ms. B için stream'siz, 2 aşamalı ve 3 aşamalı pipeline'ın <strong>zaman çizelgesini çizin</strong> ve süresini bulun. Hangi durumda 2 aşama, hangisinde 3 aşama mantıklı?</p>
 <div class="hint">
 <p><strong>Çizim nasıl yapılır?</strong> Her motor için bir satır açın (3 aşamada H2D, kernel, D2H; 2 aşamada tek "kopya" satırı ve kernel), yatay eksen zaman. Her parçanın kutusunu, kendi önceki aşaması bittikten <em>ve</em> o motor boşaldıktan sonra başlatın. Aşağıda 1 karakter = 1 ms, Hi/Ki/Di = i. parçanın H2D, kernel, D2H işi.</p>
 <p><strong>A (5, 10, 5):</strong> stream'siz 4 · 20 = <strong>80 ms</strong>. Her parça bir öncekinin D2H'si bitince başlar; her an üç motordan sadece biri çalışır.</p>
@@ -132,7 +132,7 @@ D2H                   [D0·]               [D1·]               [D2·]          
 H2D    [H0·][H1·][H2·][H3·]
 kernel      [K0······][K1······][K2······][K3······]
 D2H                   [D0·]     [D1·]     [D2·]     [D3·]</div>
-<p>2 aşama (tek kopya motoru): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. İki kopya toplam 10 ms, yani kernel kadar: kopya motoru kernel'e yetişir. <strong>2 aşama yeterli</strong>, ikinci kopya motoru bir şey kazandırmaz.</p>
+<p><strong>Soruda verilen örnek çizim buydu.</strong> 2 aşama (tek kopya motoru): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. İki kopya toplam 10 ms, yani kernel kadar: kopya motoru kernel'e yetişir. <strong>2 aşama yeterli</strong>, ikinci kopya motoru bir şey kazandırmaz.</p>
 <div class="formula-box">ms     0         10        20        30        40        50
 kopya  [H0·][H1·][H2·][D0·][H3·][D1·]     [D2·]     [D3·]
 kernel      [K0······][K1······][K2······][K3······]</div>
