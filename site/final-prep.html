@@ -1660,13 +1660,13 @@ __global__ void kernel(...) {
 
 <h3>Bank conflict'ler</h3>
 <div class="mbox">
-<div class="mrow"><span class="mx">bank = <span class="mfl"><span class="mf"><span>bayt adresi</span><span>4</span></span></span> mod 32</span><span class="eqs">ardışık 4 baytlık kelimeler ardışık bank'larda</span></div>
+<div class="mrow"><span class="mx">bank = <span class="mfl"><span class="mf"><span>bayt adresi</span><span>4</span></span></span> mod 32</span><span class="eqs">ardışık 4 baytlık elemanlar ardışık bank'larda</span></div>
 <div class="mrow"><code>s[k * threadIdx.x]</code>:<span class="mx">derece = EBOB( <span class="v">k</span> , 32)</span><span class="ex">k = 1, 3 → 1 ; k = 2 → 2 ; k = 32 → 32</span></div>
 <div class="mrow"><code>tile[r][c]</code>:<span class="mx">[32][32] → bank = <span class="v">c</span></span><span class="eqs">sütun okuma: hepsi aynı bank</span><span class="mx">&#160;&#160;[32][33] → bank = (<span class="v">r</span> + <span class="v">c</span>) mod 32</span><span class="eqs">hepsi farklı</span></div>
 </div>
 <ul>
-<li>Shared memory aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür: ardışık 4 baytlık kelimeler ardışık bank'lara düşer, bank = (bayt adresi / 4) % 32.</li>
-<li>Bir warp'ın istekleri 32 farklı bank'a düşerse tek turda biter. Aynı bank'a <em>farklı</em> kelimeler düşerse <strong>bank conflict</strong>: istek sıralanır (n-yollu ⇒ n kat yavaş). Aynı kelimeyi okuyanlar sorun değil (yayın).</li>
+<li>Shared memory aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür: ardışık 4 baytlık elemanlar ardışık bank'lara düşer, bank = (bayt adresi / 4) % 32.</li>
+<li>Bir warp'ın istekleri 32 farklı bank'a düşerse tek turda biter. Aynı bank'a <em>farklı</em> adresler düşerse <strong>bank conflict</strong>: istek sıralanır (n-yollu ⇒ n kat yavaş). Aynı adresi okuyanlar sorun değil (yayın).</li>
 <li><code>s[k * threadIdx.x]</code> için derece = EBOB(k, 32): k = 1, 3 ⇒ yok; 2 ⇒ 2-yollu; 32 ⇒ 32-yollu.</li>
 <li><code>tile[32][32]</code>'de <code>tile[r][c]</code>'nin bankı c ⇒ bir sütunu okumak 32-yollu conflict (transpose'un yazma aşaması). Çözüm: <code>tile[32][33]</code> (padding) ⇒ bank (r + c) % 32 ⇒ conflict yok.</li>
 <li>Coalescing <em>global</em> bellekle, bank conflict <em>shared</em> bellekle ilgilidir; karıştırmayın.</li>
@@ -2113,7 +2113,7 @@ __global__ void kernel(...) {
 <text class="oc-s" x="724.0" y="341" text-anchor="middle" style="font-size:8.5px">31</text>
 <text class="oc-ok" x="400" y="386">her bank'a 1 istek ⇒ 1 tur</text>
 </svg></div>
-<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 kelime olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu kelimesiyle satır 33 kelime olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
+<figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 eleman olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu elemanıyla satır 33 eleman olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
 </figure>
 
 <h2>9 · Döngüler ve derleme</h2>
@@ -2681,7 +2681,7 @@ float b = tile[t][t];
 float c = tile[t / 2][t % 2];
 </pre>
 <p>Üç okumanın her biri kaç-yollu bank conflict yapar? <code>tile[32][33]</code> olsaydı?</p>
-<div class="hint"><p><code>tile[r][c]</code>'nin bankı (32r + c) % 32 = c. (a) c = 0 hep ⇒ 32 farklı kelime aynı bankta ⇒ <strong>32-yollu</strong>. (b) bank = t ⇒ hepsi farklı ⇒ <strong>conflict yok</strong> (köşegen). (c) bank = t % 2 ⇒ sadece 2 bank, her birinde 16 farklı kelime ⇒ <strong>16-yollu</strong>. [32][33] ile bank = (33r + c) % 32 = (r + c) % 32: (a) r = t ⇒ hepsi farklı, conflict yok; (b) 2t % 32 ⇒ t ve t+16 aynı bank ⇒ <strong>2-yollu</strong> (padding köşegeni bozdu!); (c) (t/2 + t%2) % 32 ⇒ değerler 0,1,1,2,2,3,… ⇒ 1,2 gibi bankların her biri iki farklı kelime alır ⇒ 2-yollu.</p></div>
+<div class="hint"><p><code>tile[r][c]</code>'nin bankı (32r + c) % 32 = c. (a) c = 0 hep ⇒ 32 farklı adres aynı bankta ⇒ <strong>32-yollu</strong>. (b) bank = t ⇒ hepsi farklı ⇒ <strong>conflict yok</strong> (köşegen). (c) bank = t % 2 ⇒ sadece 2 bank, her birinde 16 farklı adres ⇒ <strong>16-yollu</strong>. [32][33] ile bank = (33r + c) % 32 = (r + c) % 32: (a) r = t ⇒ hepsi farklı, conflict yok; (b) 2t % 32 ⇒ t ve t+16 aynı bank ⇒ <strong>2-yollu</strong> (padding köşegeni bozdu!); (c) (t/2 + t%2) % 32 ⇒ değerler 0,1,1,2,2,3,… ⇒ 1,2 gibi bankların her biri iki farklı adres alır ⇒ 2-yollu.</p></div>
 
 <h2>Kazık sorular 3 · Tasarım ve "neden"</h2>
 
@@ -2710,8 +2710,8 @@ float c = tile[t / 2][t % 2];
 <div class="quiz" data-answer="2">
   <p><code>s[threadIdx.x % 16]</code> (float, 32 bank) okunuyor. Conflict derecesi?</p>
   <ol>
-    <li data-why="Aynı bankta ama &lt;em&gt;aynı kelime&lt;/em&gt;: yayın, conflict değil.">2-yollu: iki thread aynı bankta.</li>
-    <li data-why="Doğru: 16 farklı kelime 16 farklı bankta; aynı kelimeyi okuyan çiftler yayınla karşılanır.">Conflict yok.</li>
+    <li data-why="Aynı bankta ama &lt;em&gt;aynı adres&lt;/em&gt;: yayın, conflict değil.">2-yollu: iki thread aynı bankta.</li>
+    <li data-why="Doğru: 16 farklı adres 16 farklı bankta; aynı adresi okuyan çiftler yayınla karşılanır.">Conflict yok.</li>
     <li data-why="16 farklı bank kullanılıyor, her birinde tek kelime.">16-yollu.</li>
     <li data-why="Hepsi aynı bankta değil.">32-yollu.</li>
   </ol>

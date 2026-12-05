@@ -486,7 +486,7 @@ reverse: s[t] = d[base+t]; sync; d[base+t] = s[B-1-t];   (sync yoksa race)
 
 <h3>7. Coalescing</h3>
 <div class="formula-box">transaction 32/64/128 B, boyutuna hizalı ; 33 B okuma = 2 × 32 B
-cudaMalloc ≥ 256 B hizalı ; kelime 1/2/4/8/16 B doğal hizalı ; struct __align__(8/16)
+cudaMalloc ≥ 256 B hizalı ; eleman 1/2/4/8/16 B doğal hizalı ; struct __align__(8/16)
 32 thread rastgele 4 B: 32×32 = 1024 B ; ardışık hizalı: 128 B → 8 kat
 float, 32 thread:  a[i] 4 seg (%100) | a[i+1] 5 seg (%80) | a[2i] 8 (%50)
                    a[3i] 12 | a[i*W] 32 (%12,5) | a[0] 1 seg | double a[i] 8 seg (%100)

@@ -143,16 +143,16 @@ dolgu = 112 B/satır;  toplam = 512·50 = 25.600 B (veri 20.000 B)
 <h2 id="bank">6 · Shared memory bank'ları</h2>
 <div class="formula-box">bank = (bayt adresi / 4) mod 32 = (float/int indeksi) mod 32
 s[stride · threadIdx.x]  →  conflict derecesi = EBOB(stride, 32)   (tek stride → yok)
-aynı kelimeyi okuyanlar çakışmaz (yayın)
+aynı adresi okuyanlar çakışmaz (yayın)
 tile[32][32]: tile[r][c] bankı = c   → sütun okuma 32 yollu
 tile[32][33]: bankı (r + c) mod 32   → sütun okuma çakışmasız
 blok başına shared = eleman sayısı · boy  (tiled matmul: 2 · T² · 4 bayt)</div>
 <p><strong>Çözümlü örnek.</strong> 32 thread <code>s[6·tid]</code> okuyor; kaç yollu? <code>s[5·tid]</code>?</p>
 <div class="formula-box">EBOB(6, 32) = 2 → 2 yollu: thread 0 indeks 0 (bank 0), thread 16 indeks 96 (bank 0)
 EBOB(5, 32) = 1 → conflict yok</div>
-<p><strong>Tuzak:</strong> conflict aynı bank'a <em>farklı</em> kelime düşünce olur; 32 thread'in hepsi <code>s[0]</code> okursa conflict yoktur.</p>
+<p><strong>Tuzak:</strong> conflict aynı bank'a <em>farklı</em> adres düşünce olur; 32 thread'in hepsi <code>s[0]</code> okursa conflict yoktur.</p>
 <p><strong>Alıştırma.</strong> (a) <code>s[8·tid]</code>? (b) <code>s[tid / 2]</code>? (c) <code>__shared__ float t[16][16]</code>, warp <code>t[tid % 16][tid / 16]</code> okuyor?</p>
-<div class="hint"><p>(a) EBOB(8, 32) = 8 ⇒ 8 yollu (sadece 4 bank kullanılır, her birine 8 kelime).<br>(b) iki thread aynı kelimeyi okur (yayın), 16 farklı kelime 16 farklı bank'ta ⇒ conflict yok.<br>(c) indeks = 16·(tid mod 16) + tid/16; bank = (16·r + c) mod 32 ⇒ r çiftse bank c, tekse 16 + c. 32 thread'de r = 0…15, c = 0 ya da 1: bank'lar {0, 16, 1, 17}, her birine 8 farklı kelime ⇒ 8 yollu. Çözüm: t[16][17].</p></div>
+<div class="hint"><p>(a) EBOB(8, 32) = 8 ⇒ 8 yollu (sadece 4 bank kullanılır, her birine 8 farklı adres).<br>(b) iki thread aynı adresi okur (yayın), 16 farklı adres 16 farklı bank'ta ⇒ conflict yok.<br>(c) indeks = 16·(tid mod 16) + tid/16; bank = (16·r + c) mod 32 ⇒ r çiftse bank c, tekse 16 + c. 32 thread'de r = 0…15, c = 0 ya da 1: bank'lar {0, 16, 1, 17}, her birine 8 farklı adres ⇒ 8 yollu. Çözüm: t[16][17].</p></div>
 
 <h2 id="tiling">7 · Tiling, global trafik ve CGMA</h2>
 <div class="formula-box">CGMA = FP işlem / global erişim
@@ -290,7 +290,7 @@ Gustafson (büyüyen problem): speedup = (1 − α) + α · N</div>
   <ol>
     <li data-why="Stride çift; thread'ler aynı bank'lara düşer.">Yok</li>
     <li data-why="2 yollu stride 2 (ya da EBOB'u 2 olan) içindir.">2 yollu</li>
-    <li data-why="Doğru: EBOB(8, 32) = 8; sadece 4 bank kullanılır, her birine 8 farklı kelime.">8 yollu</li>
+    <li data-why="Doğru: EBOB(8, 32) = 8; sadece 4 bank kullanılır, her birine 8 farklı adres.">8 yollu</li>
     <li data-why="32 yollu için stride 32'nin katı olmalı.">32 yollu</li>
   </ol>
 </div>

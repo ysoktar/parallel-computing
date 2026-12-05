@@ -261,7 +261,7 @@ out[threadIdx.x] = s[threadIdx.x % 16];
 <h2>Soru tipi 4: Coalescing</h2>
 <ul>
   <li>Global bellek <strong>32, 64 veya 128 baytlık</strong> transaction'larla okunur; sadece <strong>boyutuna hizalı</strong> segmentler okunabilir. "11 bayt okumak" yoktur, 32 bayt okursunuz; 33 bayt = iki 32 B erişim.</li>
-  <li>Bir warp bir global bellek komutu çalıştırınca 32 thread'in erişimleri bir veya daha fazla transaction'da <strong>birleştirilir</strong> (coalesce). Kaç transaction gerekeceğini (1) thread başına kelime boyu ve (2) adreslerin thread'lere dağılımı belirler.</li>
+  <li>Bir warp bir global bellek komutu çalıştırınca 32 thread'in erişimleri bir veya daha fazla transaction'da <strong>birleştirilir</strong> (coalesce). Kaç transaction gerekeceğini (1) thread başına eleman boyu ve (2) adreslerin thread'lere dağılımı belirler.</li>
   <li><strong>Slayt 47 hesabı:</strong> 32 thread rastgele adreslerden 4 B okursa 32 × 32 B = 1024 B taşınır; ardışık ve 128 B hizalı okursa 32 × 4 = 128 B, tek transaction. 1024/128 = <strong>8 kat</strong> fazla veri → bant genişliği /8.</li>
   <li>Kelime boyu 1, 2, 4, 8 veya 16 B ve <strong>doğal hizalı</strong> (adres boyutun katı) olmalı; değilse birden fazla komuta bölünür. Struct'lar için <code>__align__(8)</code>, <code>__align__(16)</code>.</li>
   <li><strong>2D kural:</strong> thread <code>(tx, ty)</code> <code>BaseAddress + width·ty + tx</code>'e erişiyorsa tam coalescing için <strong>hem blok genişliği hem dizi genişliği 32'nin katı</strong> olmalı → <code>cudaMallocPitch</code> ile satırları doldurun (padding).</li>

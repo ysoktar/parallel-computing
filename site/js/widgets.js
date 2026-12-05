@@ -139,7 +139,7 @@ function coalesce(root) {
     ["col", tl("a[i*1024] (sütun / naive transpose yazma)", "a[i*1024] (column / naive transpose write)")], ["same", tl("a[0] (hepsi aynı adres)", "a[0] (all the same address)")],
     ["random", tl("rastgele", "random")], ["double", "double a[i]"]], root.dataset.preset || "seq", (v) => { Object.assign(st, PRESETS[v]); sync(); draw(); });
   const patSel = sel(tl("Desen", "Pattern"), [["stride", "a[offset + i*stride]"], ["same", "a[offset]"], ["random", tl("rastgele", "random")]], st.pat, (v) => { st.pat = v; draw(); });
-  const sizeSel = sel(tl("Kelime boyu (bayt)", "Word size (bytes)"), [[1, "1 (char)"], [2, "2 (short)"], [4, "4 (float/int)"], [8, "8 (double/float2)"], [16, "16 (float4)"]], st.size, (v) => { st.size = +v; draw(); });
+  const sizeSel = sel(tl("Eleman boyu (bayt)", "Word size (bytes)"), [[1, "1 (char)"], [2, "2 (short)"], [4, "4 (float/int)"], [8, "8 (double/float2)"], [16, "16 (float4)"]], st.size, (v) => { st.size = +v; draw(); });
   const strideIn = num("stride", st.stride, 0, 4096, (v) => { st.stride = v; draw(); });
   const offIn = num("offset", st.offset, 0, 4096, (v) => { st.offset = v; draw(); });
   ctl.append(presetSel.el, patSel.el, sizeSel.el, strideIn.el, offIn.el);
@@ -340,7 +340,7 @@ function banks(root) {
   const box = h("div", { class: "wgt" },
     h("div", { class: "wgt-title" }, tl("Shared memory bank'ları", "Shared memory banks")),
     h("div", { class: "wgt-sub", html: tl(
-      "Thread <code>i</code>, 4 baytlık <code>s[offset + i·stride]</code> kelimesine erişir. Kelime <code>w</code>, <code>w % 32</code> numaralı bank'tadır. Aynı bank'a düşen <strong>farklı</strong> kelimeler sırayla servis edilir (n-yollu conflict = n tur); aynı kelimeyi okuyan thread'ler yayınla tek turda alır.",
+      "Thread <code>i</code>, 4 baytlık <code>s[offset + i·stride]</code> elemanına erişir. İndeksi <code>w</code> olan eleman <code>w % 32</code> numaralı bank'tadır. Aynı bank'a düşen <strong>farklı</strong> adresler sırayla servis edilir (n-yollu conflict = n tur); aynı adresi okuyan thread'ler yayınla tek turda alır.",
       "Thread <code>i</code> accesses the 4-byte word <code>s[offset + i·stride]</code>. Word <code>w</code> is in bank <code>w % 32</code>. <strong>Different</strong> words in the same bank are served one after another (n-way conflict = n rounds); threads reading the same word get it in one round by broadcast.") }));
   const ctl = h("div", { class: "wgt-controls" });
   const pre = sel(tl("Hazır örnek", "Preset"), Object.entries(BANK_PRESETS).map(([k, v]) => [k, v.label]), root.dataset.preset || "s2",
@@ -373,7 +373,7 @@ function banks(root) {
     svg.append(s("text", { x: 2, y: 12, "font-size": 9, fill: "var(--text-2)" }, "bank"));
     fig.replaceChildren(svg);
     out.replaceChildren(kv([
-      [tl("Kelime indeksleri", "Word indices"), `${words.slice(0, 6).join(", ")}, …, ${words[31]}`],
+      [tl("Eleman indeksleri", "Word indices"), `${words.slice(0, 6).join(", ")}, …, ${words[31]}`],
       [tl("Bank'lar", "Banks"), `${words.slice(0, 6).map((w) => w % 32).join(", ")}, …, ${words[31] % 32}`],
       [tl("Sonuç", "Result"), degree <= 1
         ? `<span class="good">${tl("conflict yok: tek tur", "no conflict: one round")}</span>`

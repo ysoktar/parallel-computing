@@ -36,8 +36,8 @@
   <li>En yüksek performans için global bellek erişimleri <strong>coalesced</strong> (birleştirilmiş) olmalı.</li>
   <li>Global bellek <strong>32, 64 veya 128 baytlık</strong> transaction'larla erişilir. Her erişim bu parçalara oturtulur: "11 bayt okumak" diye bir şey yoktur, 32 bayt okursunuz.</li>
   <li>Bir bellek bölgesi, ilk adresi N'nin katıysa <strong>N bayta hizalıdır</strong>. Sadece <strong>kendi boyutuna hizalı</strong> 32/64/128 B segmentler okunup yazılabilir. 33 bayt okursanız iki tane 32 B erişim olur.</li>
-  <li>Bir warp global belleğe erişen bir komutu çalıştırdığında, thread'lerin erişimlerini bir veya daha fazla transaction'a <strong>birleştirir</strong>. Kaç tane olacağını belirleyen iki şey: <strong>(1)</strong> her thread'in eriştiği kelimenin boyu, <strong>(2)</strong> adreslerin thread'lere dağılımı.</li>
-  <li>Ne kadar çok transaction gerekirse, thread'lerin istemediği o kadar çok kelime de taşınır ve komut verimi o oranda düşer. Genel kural: <strong>adresler ne kadar dağınıksa throughput o kadar düşük.</strong></li>
+  <li>Bir warp global belleğe erişen bir komutu çalıştırdığında, thread'lerin erişimlerini bir veya daha fazla transaction'a <strong>birleştirir</strong>. Kaç tane olacağını belirleyen iki şey: <strong>(1)</strong> her thread'in eriştiği elemanın boyu, <strong>(2)</strong> adreslerin thread'lere dağılımı.</li>
+  <li>Ne kadar çok transaction gerekirse, thread'lerin istemediği o kadar çok eleman da taşınır ve komut verimi o oranda düşer. Genel kural: <strong>adresler ne kadar dağınıksa throughput o kadar düşük.</strong></li>
 </ul>
 <div class="callout example">
   <p><strong>Slayt 47: neden "throughput / 8"?</strong></p>
@@ -67,7 +67,7 @@ struct __align__(16) Vec3 {  // 12 bayt veri, 16'ya yuvarlanır → tek 16 B loa
 </pre>
 <ul>
   <li><code>cudaMalloc</code> ve diğer ayırma fonksiyonlarının döndürdüğü adresler <strong>en az 256 bayta hizalıdır</strong>.</li>
-  <li><strong>Çoklu dizi tuzağı (slayt 52–53):</strong> birkaç <code>cudaMalloc</code> yerine tek büyük blok ayırıp içini dizilere bölerseniz, her dizinin başlangıcı bloğun başından kaydırılmış olur. Bir <code>float</code> dizisinin ardından gelen <code>float2</code> dizisi 4 B'ye hizalıdır ama 8 B'ye hizalı olması <strong>garanti değildir</strong>. 8/16 baytlık kelimeleri hizasız okumak <strong>yanlış sonuç</strong> verir (birkaç kelime kayma).</li>
+  <li><strong>Çoklu dizi tuzağı (slayt 52–53):</strong> birkaç <code>cudaMalloc</code> yerine tek büyük blok ayırıp içini dizilere bölerseniz, her dizinin başlangıcı bloğun başından kaydırılmış olur. Bir <code>float</code> dizisinin ardından gelen <code>float2</code> dizisi 4 B'ye hizalıdır ama 8 B'ye hizalı olması <strong>garanti değildir</strong>. 8/16 baytlık elemanları hizasız okumak <strong>yanlış sonuç</strong> verir (birkaç kelime kayma).</li>
 </ul>
 
 <h2>Erişim desenlerini deneyin</h2>
@@ -82,7 +82,7 @@ struct __align__(16) Vec3 {  // 12 bayt veri, 16'ya yuvarlanır → tek 16 B loa
     <tr><td><code>a[i * 1024]</code> (sütun)</td><td>32</td><td>1024 / 128 B (%12,5)</td><td>Her thread ayrı segment: naive transpose'un yazma deseni.</td></tr>
     <tr><td><code>a[0]</code> (hepsi aynı)</td><td>1</td><td>32 / 4 B</td><td>Tek transaction; aslında constant belleğin ideal deseni (yayın).</td></tr>
     <tr><td>rastgele</td><td>≈ 32</td><td>≈ 1024 / 128 B</td><td>Slayt 47'deki kötü durum.</td></tr>
-    <tr><td><code>double a[i]</code></td><td>8 (2 satır)</td><td>256 / 256 B (%100)</td><td>Kelime büyüyünce warp 256 B ister; yine tam verim.</td></tr>
+    <tr><td><code>double a[i]</code></td><td>8 (2 satır)</td><td>256 / 256 B (%100)</td><td>Eleman büyüyünce warp 256 B ister; yine tam verim.</td></tr>
   </tbody>
 </table>
 <div class="callout key">

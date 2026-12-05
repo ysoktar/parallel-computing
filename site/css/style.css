@@ -1071,6 +1071,8 @@ pre.learning-code code { display:block; min-width:max-content; padding:0; }
 .learning-lane.is-same-segment { border-width:2px; }
 .learning-lane.is-active { background:var(--seg); color:#fff; }
 .learning-lane.is-active .learning-lane-e { color:#fff; }
+.learning-explain { max-width:640px; font-size:.88rem; line-height:1.55; }
+.learning-explain p { margin:0 0 .5rem; }
 .learning-cap { margin:.6rem 0 .3rem; font-size:.82rem; color:var(--text-2); }
 .learning-mem { display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:640px; }
 .learning-mem-gap { color:var(--text-2); font-weight:700; padding:0 2px; }

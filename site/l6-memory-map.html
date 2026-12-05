@@ -83,7 +83,7 @@
   <thead><tr><th>Bellek</th><th>Nerede</th><th>Kim görür / ömür</th><th>Kim yazar</th><th>Nasıl oluşur</th><th>Hızlı olmak için warp'ın 32 adresi</th></tr></thead>
   <tbody>
     <tr><td><strong>Register</strong></td><td>yonga (SM)</td><td>tek thread / thread</td><td>thread</td><td>otomatik skaler değişken: <code>int i;</code></td><td>kural yok; sadece thread başına sınırı aşma (yoksa spill)</td></tr>
-    <tr><td><strong>Shared</strong></td><td>yonga (SM)</td><td>blok / blok</td><td>bloktaki thread'ler</td><td><code>__shared__ float t[..];</code></td><td><strong>farklı bank'lar</strong> (bank = indeks % 32), ya da hepsi aynı kelime</td></tr>
+    <tr><td><strong>Shared</strong></td><td>yonga (SM)</td><td>blok / blok</td><td>bloktaki thread'ler</td><td><code>__shared__ float t[..];</code></td><td><strong>farklı bank'lar</strong> (bank = indeks % 32), ya da hepsi aynı adres</td></tr>
     <tr><td><strong>Global</strong></td><td>DRAM (L2 üzerinden)</td><td>tüm grid + host / uygulama</td><td>herkes, host</td><td><code>cudaMalloc</code>, <code>__device__</code></td><td><strong>ardışık ve hizalı</strong> (coalescing)</td></tr>
     <tr><td><strong>Local</strong></td><td>DRAM (L2 üzerinden)</td><td>tek thread / thread</td><td>thread</td><td>derleyici: büyük/değişken indeksli dizi, spill</td><td>herkes aynı göreli indeks (otomatik ardışık dizilir)</td></tr>
     <tr><td><strong>Constant</strong></td><td>DRAM + constant cache</td><td>tüm grid / uygulama</td><td>sadece host (<code>cudaMemcpyToSymbol</code>)</td><td><code>__constant__</code> (fonksiyon dışında)</td><td><strong>hepsi aynı adres</strong> (yayın)</td></tr>
