@@ -37,7 +37,74 @@
 <p><strong>1.</strong> Bir programın %95'i paralelleştirilebiliyor. 19 çekirdekte speedup ve verim nedir? Sonsuz çekirdekte en fazla ne olur?</p>
 <div class="hint"><p>1/(0,05 + 0,95/19) = 1/(0,05 + 0,05) = <strong>10</strong>; verim 10/19 ≈ <strong>%53</strong>. Sınır: 1/0,05 = <strong>20</strong>.</p></div>
 <p><strong>2.</strong> Aynı program için Gustafson'a göre 19 çekirdekte speedup ve verim nedir? Neden Amdahl'dan farklı?</p>
-<div class="hint"><p>0,05 + 19·0,95 = 0,05 + 18,05 = <strong>18,1</strong>; verim 0,05/19 + 0,95 ≈ <strong>%95,3</strong>. Gustafson problem boyutunun çekirdek sayısıyla büyüdüğünü (sabit süre) varsayar, Amdahl problemi sabit tutar.</p></div>
+<div class="hint"><p>0,05 + 19·0,95 = 0,05 + 18,05 = <strong>18,1</strong>; verim 0,05/19 + 0,95 ≈ <strong>%95,3</strong>. Gustafson problem boyutunun çekirdek sayısıyla büyüdüğünü (sabit süre) varsayar, Amdahl problemi sabit tutar.</p>
+<figure class="memmap" role="img" aria-label="Amdahl ve Gustafson karşılaştırma şeması">
+<p class="fig-label"><span>Şema</span> Aynı program, iki yasa: α = 0,95, N = 19</p>
+<p class="fig-how">Çubuk uzunluğu süre. Kırmızı seri kısım, yeşil paralel kısım; Gustafson'da her yeşil dilim bir çekirdeğin işi.</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 252" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="28">Amdahl: problem sabit (1 birim = 5 px)</text>
+<text class="oc-s" x="10" y="64" style="fill:var(--text)">1 çekirdek</text>
+<rect class="oc-blk" x="150.0" y="46.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="162.5" y="64" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="175.0" y="46.0" width="474.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="412.5" y="64" text-anchor="middle" style="fill:var(--text)">95</text>
+<text class="oc-t" x="658" y="64">100</text>
+<text class="oc-s" x="10" y="100" style="fill:var(--text)">19 çekirdek</text>
+<rect class="oc-blk" x="150.0" y="82.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
+<rect class="oc-blk" x="175.0" y="82.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="208" y="100">5 + 95/19 = 10  ⇒  speedup 100/10 = 10</text>
+<text class="oc-t" x="10" y="150">Gustafson: süre sabit, iş N ile büyür (1 birim = 0,30 px)</text>
+<text class="oc-s" x="10" y="186" style="fill:var(--text)">19 çekirdek</text>
+<rect class="oc-blk" x="150.0" y="168.0" width="1.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
+<rect class="oc-blk" x="151.5" y="168.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="188.0" y="186">100 (5 seri + 95, her çekirdekte)</text>
+<text class="oc-s" x="10" y="222" style="fill:var(--text)">aynı iş 1 çekirdekte</text>
+<rect class="oc-blk" x="150.0" y="204.0" width="1.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
+<rect class="oc-blk" x="151.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="180.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="208.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="237.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="265.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="294.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="322.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="351.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="379.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="408.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="436.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="465.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="493.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="522.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="550.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="579.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="607.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="664.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="701.0" y="222">1810</text>
+<text class="oc-t" x="150" y="252">5 + 19 · 95 = 1810  ⇒  speedup 1810/100 = 18,1   (= 0,05 + 19 · 0,95)</text>
+</svg></div>
+<figcaption>Amdahl'da problem küçülmez, sadece paralel kısım 19'a bölünür: seri 5 birim ağırlaşır. Gustafson'da 19 çekirdek aynı sürede 19 kat paralel iş yapar; bu işi tek çekirdek 18,1 kat uzun sürede bitirir.</figcaption>
+</figure>
+</div>
 <p><strong>3.</strong> Saat frekansını artırmaya devam etmek neden mümkün olmadı? İki neden yazın.</p>
 <div class="hint"><p>(1) Güç frekansla çok hızlı (yaklaşık f³) artar: ısı atılamaz. (2) Yüksek frekanslı saat sinyalini üretmek ve yonga boyunca dağıtmak zorlaşır (dalga şekli bozulur). Voltajı düşürmek bir süre yardımcı oldu ama yetmedi.</p></div>
 <p><strong>4.</strong> Bir sunucu çiftliğinde 10.000 düğüm birlikte çalışacak. Paylaşımlı mı dağıtık bellek mi? Neden?</p>

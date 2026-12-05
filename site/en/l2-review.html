@@ -33,9 +33,285 @@
 </ul>
 <h3>Open-ended questions for the final</h3>
 <p><strong>1.</strong> Design a histogram computation (Exercise 1) with the PCAM steps. In which step does a race appear, and how do you solve it?</p>
-<div class="hint"><ul><li><strong>P:</strong> each pixel a task (data decomposition).</li><li><strong>C:</strong> each task updates one of 256 bins; everyone writes to the same small array → heavy communication and a <strong>race</strong>.</li><li><strong>A:</strong> group pixels into chunks per thread; each thread first keeps <strong>its own local histogram</strong>, summed at the end.</li><li><strong>M:</strong> equal-size chunks.</li></ul><p>If the shared histogram is written directly, an atomic or a mutex is needed (L3); on a GPU, a per-block shared-memory histogram + <code>atomicAdd</code>.</p></div>
+<div class="hint"><ul><li><strong>P:</strong> each pixel a task (data decomposition).</li><li><strong>C:</strong> each task updates one of 256 bins; everyone writes to the same small array → heavy communication and a <strong>race</strong>.</li><li><strong>A:</strong> group pixels into chunks per thread; each thread first keeps <strong>its own local histogram</strong>, summed at the end.</li><li><strong>M:</strong> equal-size chunks.</li></ul><p>If the shared histogram is written directly, an atomic or a mutex is needed (L3); on a GPU, a per-block shared-memory histogram + <code>atomicAdd</code>.</p>
+<figure class="memmap" role="img" aria-label="Local histogram diagram">
+<p class="fig-label"><span>Diagram</span> Histogram: a race-free design (agglomeration)</p>
+<p class="fig-how">Top to bottom: the pixels are split among 4 threads, each counts its own histogram, then they are all added up.</p>
+<div class="oc-scroll"><svg viewBox="0 12 760 334" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrhg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="26">Pixels (colour = which bin it falls into, 4 bins)</text>
+<rect class="oc-blk" x="40.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 45%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="59" y="54" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="82.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="101" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="124.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="143" y="54" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="166.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="185" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="208.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s8) 45%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="227" y="54" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="250.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="269" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="292.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 45%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="311" y="54" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="334.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="353" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="376.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="395" y="54" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="418.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="437" y="54" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="460.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="479" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="502.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s8) 45%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="521" y="54" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="544.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="563" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="586.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 45%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="605" y="54" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="628.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="647" y="54" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="670.0" y="36.0" width="38.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="689" y="54" text-anchor="middle" style="fill:var(--text)">2</text>
+<path d="M40 68 v6 h164 v-6" style="fill:none;stroke:var(--text-2)"/>
+<text class="oc-t" x="122" y="90" text-anchor="middle">thread 0</text>
+<rect class="oc-box" x="62.0" y="98.0" width="120.0" height="80.0" rx="4"/>
+<rect class="oc-blk" x="72.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="82" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="98.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="108" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="124.0" y="134.0" width="20.0" height="36.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="134" y="130" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="150.0" y="170.0" width="20.0" height="1.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 50%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="160" y="166" text-anchor="middle" style="fill:var(--text)">0</text>
+<text class="oc-s" x="122" y="194" text-anchor="middle">local histogram</text>
+<line class="oc-ln" x1="122.0" y1="200.0" x2="380.0" y2="228.0" marker-end="url(#oc-arrhg)"/>
+<path d="M208 68 v6 h164 v-6" style="fill:none;stroke:var(--text-2)"/>
+<text class="oc-t" x="290" y="90" text-anchor="middle">thread 1</text>
+<rect class="oc-box" x="230.0" y="98.0" width="120.0" height="80.0" rx="4"/>
+<rect class="oc-blk" x="240.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="250" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="266.0" y="170.0" width="20.0" height="1.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="276" y="166" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="292.0" y="134.0" width="20.0" height="36.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="302" y="130" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="318.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 50%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="328" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<text class="oc-s" x="290" y="194" text-anchor="middle">local histogram</text>
+<line class="oc-ln" x1="290.0" y1="200.0" x2="380.0" y2="228.0" marker-end="url(#oc-arrhg)"/>
+<path d="M376 68 v6 h164 v-6" style="fill:none;stroke:var(--text-2)"/>
+<text class="oc-t" x="458" y="90" text-anchor="middle">thread 2</text>
+<rect class="oc-box" x="398.0" y="98.0" width="120.0" height="80.0" rx="4"/>
+<rect class="oc-blk" x="408.0" y="170.0" width="20.0" height="1.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="418" y="166" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="434.0" y="134.0" width="20.0" height="36.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="444" y="130" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="460.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="470" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="486.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 50%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="496" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<text class="oc-s" x="458" y="194" text-anchor="middle">local histogram</text>
+<line class="oc-ln" x1="458.0" y1="200.0" x2="380.0" y2="228.0" marker-end="url(#oc-arrhg)"/>
+<path d="M544 68 v6 h164 v-6" style="fill:none;stroke:var(--text-2)"/>
+<text class="oc-t" x="626" y="90" text-anchor="middle">thread 3</text>
+<rect class="oc-box" x="566.0" y="98.0" width="120.0" height="80.0" rx="4"/>
+<rect class="oc-blk" x="576.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="586" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="602.0" y="152.0" width="20.0" height="18.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="612" y="148" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="628.0" y="134.0" width="20.0" height="36.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="638" y="130" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="654.0" y="170.0" width="20.0" height="1.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 50%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="664" y="166" text-anchor="middle" style="fill:var(--text)">0</text>
+<text class="oc-s" x="626" y="194" text-anchor="middle">local histogram</text>
+<line class="oc-ln" x1="626.0" y1="200.0" x2="380.0" y2="228.0" marker-end="url(#oc-arrhg)"/>
+<rect class="oc-box" x="290.0" y="232.0" width="180.0" height="104.0" rx="4" style="fill:color-mix(in srgb,var(--s1) 6%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="310.0" y="294.0" width="28.0" height="30.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="324" y="290" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="348.0" y="284.0" width="28.0" height="40.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="362" y="280" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="386.0" y="254.0" width="28.0" height="70.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="400" y="250" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="424.0" y="304.0" width="28.0" height="20.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 50%,var(--surface));stroke:var(--s8)"/>
+<text class="oc-s" x="438" y="300" text-anchor="middle" style="fill:var(--text)">2</text>
+<text class="oc-t" x="480" y="280">sum at the end: once, a short lock/atomic</text>
+<text class="oc-s" x="480" y="298">shared histogram</text>
+</svg></div>
+<figcaption>If everyone wrote straight into the shared 4 bins, every pixel would be a race (or an atomic). With local histograms nothing is shared while counting; the shared array is touched only at the end, once per thread.</figcaption>
+</figure>
+</div>
 <p><strong>2.</strong> A 4-stage pipeline has stage times 4, 4, 8, 4 ms. How long do 100 items take? How do you remove the bottleneck?</p>
-<div class="hint"><p>The first output at 20 ms (fill), then one every 8 ms: about 20 + 99·8 = <strong>812 ms</strong>. The bottleneck is the 8 ms stage: split it in two (4+4) or run two copies of that stage in parallel; then there is an output every 4 ms (≈ 20 + 99·4 = 416 ms).</p></div>
+<div class="hint"><p>The first output at 20 ms (fill), then one every 8 ms: about 20 + 99·8 = <strong>812 ms</strong>. The bottleneck is the 8 ms stage: split it in two (4+4) or run two copies of that stage in parallel; then there is an output every 4 ms (≈ 20 + 99·4 = 416 ms).</p>
+<figure class="memmap" role="img" aria-label="Pipeline bottleneck diagram">
+<p class="fig-label"><span>Diagram</span> Pipeline timeline: the bottleneck and its fix</p>
+<p class="fig-how">Rows are stages, time runs left to right; the number in a box is the item. The red frame is the 8 ms bottleneck stage.</p>
+<div class="oc-scroll"><svg viewBox="0 8 760 334" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="28">4, 4, 8, 4 ms (first 5 items)</text>
+<rect class="oc-blk" x="130.0" y="38.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="148.0" y="52" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="166.0" y="62.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="184.0" y="76" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="202.0" y="86.0" width="70.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1);stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="238.0" y="100" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="274.0" y="110.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="292.0" y="124" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="166.0" y="38.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="184.0" y="52" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="202.0" y="62.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="220.0" y="76" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="274.0" y="86.0" width="70.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3);stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="310.0" y="100" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="346.0" y="110.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="364.0" y="124" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="202.0" y="38.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="220.0" y="52" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="238.0" y="62.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="256.0" y="76" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="346.0" y="86.0" width="70.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7);stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="382.0" y="100" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="418.0" y="110.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="436.0" y="124" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="238.0" y="38.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="256.0" y="52" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="274.0" y="62.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="292.0" y="76" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="418.0" y="86.0" width="70.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2);stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="454.0" y="100" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="490.0" y="110.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="508.0" y="124" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="274.0" y="38.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="292.0" y="52" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="310.0" y="62.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="328.0" y="76" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="490.0" y="86.0" width="70.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4);stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="526.0" y="100" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="562.0" y="110.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="580.0" y="124" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<text class="oc-s" x="10" y="52" style="fill:var(--text)">stage 1 (4 ms)</text>
+<text class="oc-s" x="10" y="76" style="fill:var(--text)">stage 2 (4 ms)</text>
+<text class="oc-s" x="10" y="100" style="fill:var(--s8)">stage 3 (8 ms)</text>
+<text class="oc-s" x="10" y="124" style="fill:var(--text)">stage 4 (4 ms)</text>
+<line x1="598.0" y1="32.0" x2="598.0" y2="134.0" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="604" y="48">52 ms</text>
+<text class="oc-s" x="604" y="66" style="fill:var(--text)">20 + 4 · 8 = 52</text>
+<text class="oc-t" x="10" y="168">the 8 ms stage split into 4 + 4</text>
+<rect class="oc-blk" x="130.0" y="178.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="148.0" y="192" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="166.0" y="202.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="184.0" y="216" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="202.0" y="226.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="220.0" y="240" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="238.0" y="250.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="256.0" y="264" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="274.0" y="274.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="292.0" y="288" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">1</text>
+<rect class="oc-blk" x="166.0" y="178.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="184.0" y="192" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="202.0" y="202.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="220.0" y="216" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="238.0" y="226.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="256.0" y="240" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="274.0" y="250.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="292.0" y="264" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="310.0" y="274.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="328.0" y="288" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">2</text>
+<rect class="oc-blk" x="202.0" y="178.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="220.0" y="192" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="238.0" y="202.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="256.0" y="216" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="274.0" y="226.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="292.0" y="240" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="310.0" y="250.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="328.0" y="264" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="346.0" y="274.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="364.0" y="288" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">3</text>
+<rect class="oc-blk" x="238.0" y="178.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="256.0" y="192" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="274.0" y="202.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="292.0" y="216" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="310.0" y="226.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="328.0" y="240" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="346.0" y="250.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="364.0" y="264" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="382.0" y="274.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="400.0" y="288" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">4</text>
+<rect class="oc-blk" x="274.0" y="178.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="292.0" y="192" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="310.0" y="202.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="328.0" y="216" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="346.0" y="226.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="364.0" y="240" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="382.0" y="250.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="400.0" y="264" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<rect class="oc-blk" x="418.0" y="274.0" width="34.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="436.0" y="288" text-anchor="middle" style="font-size:10.5px;fill:var(--text)">5</text>
+<text class="oc-s" x="10" y="192" style="fill:var(--text)">stage 1 (4 ms)</text>
+<text class="oc-s" x="10" y="216" style="fill:var(--text)">stage 2 (4 ms)</text>
+<text class="oc-s" x="10" y="240" style="fill:var(--text)">stage 3 (4 ms)</text>
+<text class="oc-s" x="10" y="264" style="fill:var(--text)">stage 4 (4 ms)</text>
+<text class="oc-s" x="10" y="288" style="fill:var(--text)">stage 5 (4 ms)</text>
+<line x1="454.0" y1="172.0" x2="454.0" y2="298.0" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="460" y="188">36 ms</text>
+<text class="oc-s" x="460" y="206" style="fill:var(--text)">20 + 4 · 4 = 36</text>
+<line x1="130.0" y1="298.0" x2="130.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="130" y="316" text-anchor="middle">0</text>
+<line x1="166.0" y1="298.0" x2="166.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="166" y="316" text-anchor="middle">4</text>
+<line x1="202.0" y1="298.0" x2="202.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="202" y="316" text-anchor="middle">8</text>
+<line x1="238.0" y1="298.0" x2="238.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="238" y="316" text-anchor="middle">12</text>
+<line x1="274.0" y1="298.0" x2="274.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="274" y="316" text-anchor="middle">16</text>
+<line x1="310.0" y1="298.0" x2="310.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="310" y="316" text-anchor="middle">20</text>
+<line x1="346.0" y1="298.0" x2="346.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="346" y="316" text-anchor="middle">24</text>
+<line x1="382.0" y1="298.0" x2="382.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="382" y="316" text-anchor="middle">28</text>
+<line x1="418.0" y1="298.0" x2="418.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="418" y="316" text-anchor="middle">32</text>
+<line x1="454.0" y1="298.0" x2="454.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="454" y="316" text-anchor="middle">36</text>
+<line x1="490.0" y1="298.0" x2="490.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="490" y="316" text-anchor="middle">40</text>
+<line x1="526.0" y1="298.0" x2="526.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="526" y="316" text-anchor="middle">44</text>
+<line x1="562.0" y1="298.0" x2="562.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="562" y="316" text-anchor="middle">48</text>
+<line x1="598.0" y1="298.0" x2="598.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="598" y="316" text-anchor="middle">52</text>
+<line x1="634.0" y1="298.0" x2="634.0" y2="303.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="634" y="316" text-anchor="middle">56</text>
+<text class="oc-s" x="634" y="332" text-anchor="end">ms</text>
+<text class="oc-t" x="10" y="332">100 items: 20 + 99 · 8 = 812 ms  →  20 + 99 · 4 = 416 ms</text>
+</svg></div>
+<figcaption>At the top stages 1 and 2 keep waiting for the bottleneck (the gaps); after the 20 ms fill an item comes out every 8 ms. Below, the longest stage is 4 ms, so an item comes out every 4 ms: the first output is still at 20 ms, but the throughput doubles.</figcaption>
+</figure>
+</div>
 <p><strong>3.</strong> Explain the difference between SPMD and master-worker with one example each.</p>
 <div class="hint"><p>SPMD: everyone runs the same program and processes different data according to their unique ID (a CUDA kernel, MPI). Master-worker: the roles differ: the master hands out work and collects results, the workers do the work; since idle workers get new work, load balancing happens by itself (e.g. distributing frames in a render farm).</p></div>
 

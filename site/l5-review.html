@@ -48,7 +48,54 @@ cudaMemcpy(d, h, n * sizeof(float), cudaMemcpyHostToDevice);
 scale<<<(n + 255) / 256, 256>>>(d, 2.0f, n);
 cudaMemcpy(h, d, n * sizeof(float), cudaMemcpyDeviceToHost);
 cudaFree(d);
-</pre></div>
+</pre>
+<figure class="memmap" role="img" aria-label="Grid yuvarlama şeması">
+<p class="fig-label"><span>Şema</span> Grid'i yukarı yuvarlamak ve sınır kontrolü</p>
+<p class="fig-how">Üstte dizi, altta blokların kapsadığı indeksler. Kırmızı kısım dizinin dışına taşan thread'ler.</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 186" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrgr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="26">Örnek: n = 1000, blok = 256 ⇒ (1000 + 255) / 256 = 4 blok = 1024 thread</text>
+<text class="oc-s" x="40" y="52" style="fill:var(--text)">dizi a[0..999]</text>
+<rect class="oc-mem" x="40.0" y="58.0" width="664.1" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s4) 20%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<rect class="oc-blk" x="41.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="125.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 0</text>
+<text class="oc-s" x="125.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 0…255</text>
+<rect class="oc-blk" x="211.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="295.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 1</text>
+<text class="oc-s" x="295.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 256…511</text>
+<rect class="oc-blk" x="381.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="465.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 2</text>
+<text class="oc-s" x="465.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 512…767</text>
+<rect class="oc-blk" x="551.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="635.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 3</text>
+<text class="oc-s" x="635.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 768…1023</text>
+<rect class="oc-hot" x="704.1" y="98.0" width="13.9" height="38.0" rx="3" style="stroke:var(--s8);fill:color-mix(in srgb,var(--s8) 18%,var(--surface))"/>
+<line x1="704.1" y1="52.0" x2="704.1" y2="150.0" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="704.0625" y="166" text-anchor="middle">n = 1000</text>
+<text class="oc-s" x="718" y="186" text-anchor="end" style="fill:var(--text)">i = 1000…1023: 24 thread, if (i < n) ile hiçbir şey yapmaz</text>
+</svg></div>
+<figcaption>n / 256 aşağı yuvarlanırsa (3 blok) son 232 eleman işlenmez; bu yüzden (n + 255) / 256 ile yukarı yuvarlanır. Fazladan gelen thread'ler dizi dışına yazmasın diye kernel <code>if (i &lt; n)</code> ile korunur.</figcaption>
+</figure>
+</div>
 <p><strong>2.</strong> TILE_WIDTH = T olan tiled matmul'ün CGMA oranı nedir? Gösterin.</p>
 <div class="hint"><p>Her fazda bir thread <strong>2 global okuma</strong> yapar (Mds ve Nds'ye birer eleman) ve iç döngüde T çarpma + T toplama = <strong>2T FP işlem</strong>. CGMA = 2T / 2 = <strong>T</strong>. T = 16 ile 16 kat iyileşme: G80'de 21,6 GFLOPS sınırı ~345 GFLOPS'a çıkar (tepe 367'ye yakın).</p></div>
 <p><strong>3.</strong> 16×16 tile matmul'de shared bellek kullanımını ve G80'de SM başına kaç blok sığacağını hesaplayın. Sınırlayan nedir?</p>
