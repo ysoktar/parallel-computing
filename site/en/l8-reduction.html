@@ -369,6 +369,12 @@ __global__ void SegmentedSumReductionKernel(float* input, float* output) {
 <li>Alternative: write the block results to an array and sum them with a second kernel (the kernel boundary = a barrier across blocks).</li>
 </ul>
 
+<div class="callout key" data-label="Atomic operations on the GPU"><p>A thread does a read–modify–write without anyone else getting in between; atomics on the same address queue up (slow under heavy contention).</p>
+<ul>
+  <li><strong>In global memory</strong> they are done in the L2 cache: hundreds of cycles, and a bottleneck when the whole grid hits one address. <strong>In shared memory</strong> they stay inside the SM and are much faster (in hardware since Maxwell): that is why combining within the block in shared memory first and doing one global atomic per block is good.</li>
+  <li><strong>Data types:</strong> <code>atomicAdd</code> works for int, unsigned, unsigned long long and float everywhere; for double from CC 6.0 (Pascal). Others: <code>atomicSub, atomicExch, atomicMin, atomicMax, atomicInc, atomicAnd/Or/Xor</code>. An unsupported type or operation is written as an <code>atomicCAS</code> loop.</li>
+  <li>Atomics do not fix the order: the last digits of a floating-point sum can change from run to run.</li>
+</ul></div>
 <h2>Thread coarsening</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: CoarsenedSumReductionKernel">
 // Host: the code that launches the kernel
@@ -411,6 +417,20 @@ __global__ void CoarsenedSumReductionKernel(float* input, float* output) {
 <div class="hint"><p>Simple: thread t reads <code>input[2t]</code> and <code>input[2t+1]</code>; in one read instruction the warp's addresses are 2 elements apart ⇒ spread over 64 floats (256 B) instead of 32 ⇒ <strong>2 requests, half wasted</strong>. As the stride grows the used fraction falls to 1/4, 1/8… Convergent: <code>input[t]</code> and <code>input[t + stride]</code> are both consecutive within the warp ⇒ <strong>1 request per read</strong>, all used.</p></div>
 <p><strong>3.</strong> We sum N = 10<sup>7</sup> elements with the SegmentedSum kernel and 256-thread blocks. How many blocks, and what must change if N is not a multiple of 512? Why is the output zeroed first?</p>
 <div class="hint"><p>2·256 = 512 elements per block ⇒ ⌈10<sup>7</sup>/512⌉ = <strong>19,532 blocks</strong> (10<sup>7</sup>/512 = 19,531.25). The last block is partial: the loads need bounds checks (<code>i &lt; N ? input[i] : 0</code>, likewise for <code>i + BLOCK_DIM</code>), the barriers still for everyone. <code>atomicAdd</code> adds to the existing value; if the output is not 0 the old value ends up in the result.</p></div>
+<p><strong>4. Reduction tree.</strong> 8 values: <code>[3, 1, 7, 0, 4, 1, 6, 3]</code>, one block, 4 threads. (a) Draw the sum tree; how many steps, how many operations, average parallelism? (b) In the simple kernel (<code>i = 2t</code>, stride 1, 2, 4), which threads are active at each step, which indices are added, what does the array become? (c) In the convergent kernel (<code>i = t</code>, stride 4, 2, 1)? (d) With maximum instead of sum, the tree and the identity?</p>
+<div class="hint"><p>(a) 3 steps (log₂8), 4 + 2 + 1 = 7 operations (N − 1), average parallelism 7/3 ≈ 2.3. Tree: (3+1)=4, (7+0)=7, (4+1)=5, (6+3)=9 → (4+7)=11, (5+9)=14 → 25.</p>
+<table class="simple"><thead><tr><th>Step</th><th>Simple: active → operation</th><th>Array</th><th>Convergent: active → operation</th><th>Array</th></tr></thead><tbody>
+<tr><td>1</td><td>t 0–3: in[2t] += in[2t+1]</td><td>[4, 1, 7, 0, 5, 1, 9, 3]</td><td>t 0–3: in[t] += in[t+4]</td><td>[7, 2, 13, 3, 4, 1, 6, 3]</td></tr>
+<tr><td>2</td><td>t 0, 2: in[0] += in[2], in[4] += in[6]</td><td>[11, 1, 7, 0, 14, 1, 9, 3]</td><td>t 0, 1: in[t] += in[t+2]</td><td>[20, 5, 13, 3, …]</td></tr>
+<tr><td>3</td><td>t 0: in[0] += in[4]</td><td>[25, …]</td><td>t 0: in[0] += in[1]</td><td>[25, …]</td></tr>
+</tbody></table>
+<p>Both end with in[0] = 25 (check: 3+1+7+0+4+1+6+3). In the simple kernel the active threads are scattered (0, 2 / 0), in the convergent one contiguous (0–1 / 0). (d) max: (3, 7, 4, 6) → (7, 6) → 7; identity −∞ (1 for product, 0 for sum).</p></div>
+<p><strong>5. Where the result is written.</strong> What happens if in SegmentedSum every block writes its result with <code>output[0] += input_s[0]</code>? Give two correct fixes.</p>
+<div class="hint"><p>Blocks run at the same time; <code>+=</code> is three steps (read, add, write), so two blocks can read the same old value and one overwrites the other's addition: a <strong>data race</strong>, the result is short and changes from run to run. Fix 1: <code>atomicAdd(output, input_s[0])</code> (output set to 0 first). Fix 2: every block writes its own slot, <code>output[blockIdx.x] = input_s[0]</code> (no race), and the partial sums are added by a second kernel or by the host.</p></div>
+<p><strong>6. Comparing thread coarsening.</strong> N = 4096, BLOCK_DIM = 512. For the segmented kernel and a kernel with coarsening factor 2: number of blocks, elements each thread adds serially, tree steps per block, number of atomicAdds?</p>
+<div class="hint"><p>Segmented: 2·512 = 1024 elements per block ⇒ 4096/1024 = <strong>4 blocks</strong>; every thread handles 2 elements (1 addition while loading), then strides 256 … 1 = 9 tree steps; 4 atomicAdds. Coarsened: 2·2·512 = 2048 per block ⇒ 4096/2048 = <strong>2 blocks</strong>; every thread adds 4 elements serially (3 additions, no barrier: "one more for loop"), then again 9 tree steps; 2 atomicAdds. The tree steps (with barriers and idle warps near the end) are halved in total. The cost: fewer blocks means less parallelism to fill the GPU.</p></div>
+<p><strong>7. Atomics.</strong> A histogram kernel does a global <code>atomicAdd(&amp;hist[bin], 1)</code> for every element. Why can this be slow, and how do you speed it up? Is atomicAdd on double available on every GPU?</p>
+<div class="hint"><p>Atomics on the same bin queue up in L2 (contention), and global atomics are slow. Speed-up: a shared histogram per block, atomicAdd in shared memory, <code>__syncthreads()</code>, then one global atomicAdd per bin (privatization). atomicAdd on double needs CC 6.0+ (Pascal); on older GPUs it is written as an <code>atomicCAS</code> loop.</p></div>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">

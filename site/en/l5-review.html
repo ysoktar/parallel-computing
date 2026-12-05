@@ -102,8 +102,8 @@ cudaFree(d);
 </div>
 <p><strong>2.</strong> What is the CGMA ratio of tiled matmul with TILE_WIDTH = T? Show it.</p>
 <div class="hint"><p>In each phase a thread does <strong>2 global reads</strong> (one element each into Mds and Nds) and, in the inner loop, T multiplications + T additions = <strong>2T FP operations</strong>. CGMA = 2T / 2 = <strong>T</strong>. With T = 16, a 16 times improvement: on the G80 the 21.6 GFLOPS bound rises to ~345 GFLOPS (close to the 367 peak).</p></div>
-<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit?</p>
-<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
+<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit? <em>(G80: at most 768 threads, 8 blocks and 16 KB of shared memory per SM. On the exam these limits are given in the question; you do not memorize them.)</em></p>
+<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 (768 = the G80's threads per SM, given in the question) = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">

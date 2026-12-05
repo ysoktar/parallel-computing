@@ -2598,7 +2598,7 @@ cudaDeviceSynchronize();         // ya da her stream için cudaStreamSynchronize
 <div class="hint"><p>(a) 4000 B → 256'nın sonraki katı <strong>4096 B</strong>. (b) 3·4096 + 999·4 = 12288 + 3996 = <strong>16284 B</strong>. (c) <code>float*</code> aritmetiği eleman sayar: 3·4096 + 999 = 13287 <em>eleman</em> = 53148 B, yani satır 12'nin ortası (yanlış ve ayrılan alan küçükse sınır dışı). Doğrusu <code>((float*)((char*)p + 3*pitch))[999]</code>.</p></div>
 
 <h3>H7 · Hesap mı bellek mi? Tiling yeter mi?</h3>
-<p>G80: tepe 367 GFLOPS, 86,4 GB/s. (a) Matmul'ün hesapla sınırlı olması için CGMA en az kaç olmalı? (b) T = 16 tiling yeterli mi, ulaşılan tavan? (c) T = 32 neden G80'de mümkün değil?</p>
+<p>G80: tepe 367 GFLOPS, 86,4 GB/s. (a) Matmul'ün hesapla sınırlı olması için CGMA en az kaç olmalı? (b) T = 16 tiling yeterli mi, ulaşılan tavan? (c) T = 32 neden G80'de mümkün değil? <em>(G80: blok başına en fazla 512 thread; sınavda soruda verilir.)</em></p>
 <div class="hint"><p>(a) 86,4/4 = 21,6 G float/s ⇒ 21,6·CGMA ≥ 367 ⇒ CGMA ≥ <strong>17</strong>. (b) T = 16 ⇒ CGMA 16 ⇒ 21,6·16 = <strong>345,6 GFLOPS</strong>: hâlâ az farkla bellekle sınırlı ama tepeye çok yakın. (c) 32×32 = 1024 thread, G80'in blok başına 512 sınırını aşar (shared açısından 2·32²·4 = 8 KB sığardı). Bir thread'e birden çok eleman verilerek (ör. 32×16 blok) aşılabilir.</p></div>
 
 <h2>Kazık sorular 2 · Kodu oku, hatayı bul</h2>

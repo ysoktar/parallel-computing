@@ -2598,7 +2598,7 @@ cudaDeviceSynchronize();         // or cudaStreamSynchronize(s[i]) for every str
 <div class="hint"><p>(a) 4000 B → the next multiple of 256, <strong>4096 B</strong>. (b) 3·4096 + 999·4 = 12288 + 3996 = <strong>16284 B</strong>. (c) <code>float*</code> arithmetic counts elements: 3·4096 + 999 = 13287 <em>elements</em> = 53148 B, the middle of row 12 (wrong, and out of bounds if the allocation is small). Correct: <code>((float*)((char*)p + 3*pitch))[999]</code>.</p></div>
 
 <h3>H7 · Compute or memory bound? Is tiling enough?</h3>
-<p>G80: 367 GFLOPS peak, 86.4 GB/s. (a) What CGMA makes matmul compute bound? (b) Is T = 16 tiling enough, and what is the ceiling? (c) Why is T = 32 not possible on the G80?</p>
+<p>G80: 367 GFLOPS peak, 86.4 GB/s. (a) What CGMA makes matmul compute bound? (b) Is T = 16 tiling enough, and what is the ceiling? (c) Why is T = 32 not possible on the G80? <em>(G80: at most 512 threads per block; given in the question on the exam.)</em></p>
 <div class="hint"><p>(a) 86.4/4 = 21.6 G floats/s ⇒ 21.6·CGMA ≥ 367 ⇒ CGMA ≥ <strong>17</strong>. (b) T = 16 ⇒ CGMA 16 ⇒ 21.6·16 = <strong>345.6 GFLOPS</strong>: still just memory bound but very close to the peak. (c) 32×32 = 1024 threads exceeds the G80's 512 threads per block (shared would fit: 2·32²·4 = 8 KB). Giving each thread several elements (e.g. 32×16 blocks) gets around it.</p></div>
 
 <h2>Trick questions 2 · Read the code, find the bug</h2>

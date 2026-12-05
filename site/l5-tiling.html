@@ -37,6 +37,8 @@
   CGMA = 1  →  en fazla 21,6 GFLOPS
   Tepe 367 GFLOPS  →  21,6 / 367 ≈ %6
 Daha yüksek performans için CGMA artırılmalı.</div>
+<p>Aynı oran bayt cinsinden <strong>aritmetik yoğunluk</strong> (FLOP/bayt = CGMA / 4) olarak da verilir; ulaşılabilir hız = min(tepe, yoğunluk × bant genişliği) (roofline). CGMA'yı seçip naive ve tiled matmul'ün nereye düştüğüne bakın; diğer oranlar: <a href="final-calc.html#tiling">hesaplama soruları</a>.</p>
+<div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
 
 <h2>CUDA bellek türleri</h2>
 <p>Bütün bellek türlerinin tek bir şemada, tek bir tabloda ve tek bir örnek kernel üzerinde birlikte anlatımı: <a href="l6-memory-map.html">6.2 (GPU belleği: tek resim ve sınırlar)</a>. Burada sadece temel tabloyu veriyoruz.</p>

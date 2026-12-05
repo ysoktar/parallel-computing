@@ -37,6 +37,8 @@
   CGMA = 1  →  at most 21.6 GFLOPS
   Peak 367 GFLOPS  →  21.6 / 367 ≈ 6%
 CGMA must be raised for higher performance.</div>
+<p>The same ratio in bytes is the <strong>arithmetic intensity</strong> (FLOP/byte = CGMA / 4); attainable speed = min(peak, intensity × bandwidth) (the roofline). Pick a CGMA and see where naive and tiled matmul land; the other ratios: <a href="final-calc.html#tiling">calculation questions</a>.</p>
+<div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
 
 <h2>CUDA memory types</h2>
 <p>All memory types together in one diagram, one table and one example kernel: <a href="l6-memory-map.html">6.2 (GPU memory: one picture and its limits)</a>. Here we give only the basic table.</p>

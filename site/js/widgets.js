@@ -384,5 +384,135 @@ function banks(root) {
   draw();
 }
 
-const WIDGETS = { mapping, coalesce, tiling, drill, banks };
+// ------------------------------------------------------------------------------------------------ timegraph
+// The coalescing test code (offsetCopy / strideCopy) as a model: bytes moved per warp → relative time, per x value.
+function timegraph(root) {
+  const st = { mode: root.dataset.mode || "offset", elem: 4, seg: 32, pick: 1 };
+  const box = h("div", { class: "wgt" },
+    h("div", { class: "wgt-title" }, tl("Test kodunun zaman grafiği", "The test code's timing graph")),
+    h("div", { class: "wgt-sub", html: tl(
+      "Warp'ın 32 thread'i <code>offsetCopy</code>'de <code>a[i + offset]</code>, <code>strideCopy</code>'de <code>a[i · stride]</code> okur. Süre, warp başına <strong>taşınan</strong> baytla orantılı kabul edilir (önbelleksiz model). Bir noktaya tıklayın: hesabı tabloda.",
+      "The warp's 32 threads read <code>a[i + offset]</code> in <code>offsetCopy</code> and <code>a[i · stride]</code> in <code>strideCopy</code>. The time is taken as proportional to the bytes <strong>moved</strong> per warp (a model without caches). Click a point: its calculation is in the table.") }));
+  const ctl = h("div", { class: "wgt-controls" });
+  const mode = sel(tl("Test", "Test"), [["offset", "offsetCopy"], ["stride", "strideCopy"]], st.mode, (v) => { st.mode = v; st.pick = 1; draw(); });
+  const elem = sel(tl("Eleman", "Element"), [[4, "float (4 B)"], [8, "double (8 B)"]], st.elem, (v) => { st.elem = Number(v); draw(); });
+  const seg = sel(tl("Segment", "Segment"), [[32, "32 B"], [64, "64 B"], [128, tl("128 B (L1 satırı)", "128 B (L1 line)")]], st.seg, (v) => { st.seg = Number(v); draw(); });
+  ctl.append(mode.el, elem.el, seg.el);
+  const fig = h("div", { class: "wgt-grid-wrap" });
+  const out = h("div", { class: "wgt-out" });
+  box.append(ctl, fig, out);
+  root.replaceWith(box);
+  const calc = (x) => {
+    const addr = Array.from({ length: 32 }, (_, i) => (st.mode === "offset" ? i + x : i * x) * st.elem);
+    const segs = new Set(addr.map((a) => Math.floor(a / st.seg))).size;
+    return { addr, segs, moved: segs * st.seg, want: 32 * st.elem };
+  };
+  function draw() {
+    const xs = st.mode === "offset" ? Array.from({ length: 33 }, (_, i) => i) : Array.from({ length: 32 }, (_, i) => i + 1);
+    const base = calc(st.mode === "offset" ? 0 : 1).moved;
+    const vals = xs.map((x) => calc(x).moved / base);
+    const top = Math.max(2, Math.ceil(Math.max(...vals)));
+    const W = 640, H = 250, x0 = 48, y0 = 210, pw = 570, ph = 180;
+    const X = (i) => x0 + (i / (xs.length - 1)) * pw, Y = (v) => y0 - (v / top) * ph;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "max-width:680px", role: "img", "aria-label": tl("Göreli süre grafiği", "Relative time graph") });
+    for (let v = 0; v <= top; v += top > 8 ? 2 : 1) {
+      svg.append(s("line", { x1: x0, x2: x0 + pw, y1: Y(v), y2: Y(v), stroke: "var(--border)", "stroke-dasharray": "3 3" }));
+      svg.append(s("text", { x: x0 - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--text-2)" }, `${v}×`));
+    }
+    svg.append(s("line", { x1: x0, x2: x0 + pw, y1: y0, y2: y0, stroke: "var(--border-strong)" }));
+    xs.forEach((x, i) => { if (st.mode === "offset" ? x % 4 === 0 : [1, 2, 4, 8, 16, 32].includes(x)) svg.append(s("text", { x: X(i), y: y0 + 16, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, x)); });
+    svg.append(s("text", { x: x0 + pw / 2, y: y0 + 34, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" },
+      st.mode === "offset" ? tl("offset (eleman)", "offset (elements)") : tl("stride (eleman)", "stride (elements)")));
+    svg.append(s("text", { x: 4, y: 14, "font-size": 11, fill: "var(--text-2)" }, tl("göreli süre", "relative time")));
+    svg.append(s("polyline", { points: vals.map((v, i) => `${X(i)},${Y(v)}`).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2 }));
+    xs.forEach((x, i) => {
+      const c = s("circle", { cx: X(i), cy: Y(vals[i]), r: x === st.pick ? 6 : 3.5, fill: x === st.pick ? "var(--accent)" : "var(--s1)", style: "cursor:pointer" });
+      c.addEventListener("click", () => { st.pick = x; draw(); });
+      c.append(s("title", {}, `${st.mode} ${x}: ${vals[i].toFixed(2)}×`));
+      svg.append(c);
+    });
+    fig.replaceChildren(svg);
+    const r = calc(st.pick);
+    const period = st.seg / st.elem;
+    out.replaceChildren(kv([
+      [st.mode, `${st.pick}`],
+      [tl("Adresler (bayt)", "Addresses (bytes)"), `${r.addr[0]}, ${r.addr[1]}, …, ${r.addr[31]}`],
+      [tl("Dokunulan segment", "Segments touched"), `${r.segs} × ${st.seg} B = ${r.moved} B`],
+      [tl("İstenen / taşınan", "Wanted / moved"), `${r.want} / ${r.moved} B = ${tl("%" + Math.round((100 * r.want) / r.moved), Math.round((100 * r.want) / r.moved) + "%")}`],
+      [tl("Göreli süre", "Relative time"), tl(`${(r.moved / base).toFixed(2).replace(".", ",")}×`, `${(r.moved / base).toFixed(2)}×`)],
+      [tl("Okuma kuralı", "Reading rule"), st.mode === "offset"
+        ? tl(`hızlı noktalar her ${period} elemanda bir: ${period} × ${st.elem} B = ${st.seg} B segment`, `fast points every ${period} elements: ${period} × ${st.elem} B = ${st.seg} B segment`)
+        : tl(`stride ≥ ${Math.max(1, period)} olunca her thread ayrı segment: taban %${Math.round((100 * st.elem) / st.seg)}`, `from stride ${Math.max(1, period)} every thread has its own segment: floor ${Math.round((100 * st.elem) / st.seg)}%`)],
+    ]));
+  }
+  draw();
+}
+
+// ------------------------------------------------------------------------------------------------ roofline
+// Attainable GFLOPS = min(peak, arithmetic intensity × bandwidth); CGMA counts floats, FLOP/B counts bytes.
+const ROOF_PRESETS = {
+  g80naive: { label: "G80 · naive matmul", peak: 367, bw: 86.4, cgma: 1 },
+  g80tile: { label: "G80 · tiled T = 16", peak: 367, bw: 86.4, cgma: 16 },
+  g80tile32: { label: "G80 · T = 32 (CGMA 32)", peak: 367, bw: 86.4, cgma: 32 },
+  vecadd: { label: tl("Vektör toplama (CGMA 1/3)", "Vector add (CGMA 1/3)"), peak: 367, bw: 86.4, cgma: 1 / 3 },
+};
+function roofline(root) {
+  const st = { ...ROOF_PRESETS[root.dataset.preset || "g80naive"] };
+  const box = h("div", { class: "wgt" },
+    h("div", { class: "wgt-title" }, tl("Roofline: bellek mi, hesap mı sınırlıyor?", "Roofline: memory bound or compute bound?")),
+    h("div", { class: "wgt-sub", html: tl(
+      "Ulaşılabilir hız = min(tepe, aritmetik yoğunluk × bant genişliği). Float için FLOP/bayt = CGMA / 4. Eğik kısım bellek sınırı, yatay kısım hesap sınırı; kırılma noktası = tepe / bant genişliği.",
+      "Attainable speed = min(peak, arithmetic intensity × bandwidth). For floats FLOP/byte = CGMA / 4. The slope is the memory limit, the flat part the compute limit; the ridge point = peak / bandwidth.") }));
+  const ctl = h("div", { class: "wgt-controls" });
+  const pre = sel(tl("Hazır örnek", "Preset"), Object.entries(ROOF_PRESETS).map(([k, v]) => [k, v.label]), root.dataset.preset || "g80naive",
+    (v) => { Object.assign(st, ROOF_PRESETS[v]); peakIn.inp.value = st.peak; bwIn.inp.value = st.bw; cgmaIn.se.value = String(st.cgma); draw(); });
+  const peakIn = num(tl("Tepe (GFLOPS)", "Peak (GFLOPS)"), st.peak, 1, 100000, (v) => { st.peak = v; draw(); });
+  const bwIn = num(tl("Bant gen. (GB/s)", "Bandwidth (GB/s)"), st.bw, 1, 10000, () => {});
+  bwIn.inp.step = "any";
+  bwIn.inp.addEventListener("input", () => { const v = Number(bwIn.inp.value); if (v > 0) { st.bw = v; draw(); } });
+  const cgmaIn = sel("CGMA", [[1 / 3, "1/3"], [1, "1"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"]].map(([v, l]) => [String(v), l]), String(st.cgma), (v) => { st.cgma = Number(v); draw(); });
+  ctl.append(pre.el, peakIn.el, bwIn.el, cgmaIn.el);
+  const fig = h("div", { class: "wgt-grid-wrap" });
+  const out = h("div", { class: "wgt-out" });
+  box.append(ctl, fig, out);
+  root.replaceWith(box);
+  function draw() {
+    const ai = st.cgma / 4, ridge = st.peak / st.bw, att = Math.min(st.peak, ai * st.bw);
+    const W = 640, H = 260, x0 = 60, y0 = 215, pw = 550, ph = 185;
+    const lx0 = Math.log2(1 / 32), lx1 = Math.log2(64), ly1 = Math.log2(st.peak * 2), ly0 = ly1 - 10;
+    const X = (v) => x0 + ((Math.log2(v) - lx0) / (lx1 - lx0)) * pw;
+    const Y = (v) => y0 - ((Math.log2(Math.max(v, 2 ** ly0)) - ly0) / (ly1 - ly0)) * ph;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "max-width:680px", role: "img", "aria-label": "roofline" });
+    for (const v of [1 / 32, 1 / 8, 1 / 2, 2, 8, 32]) {
+      svg.append(s("line", { x1: X(v), x2: X(v), y1: y0, y2: y0 - ph, stroke: "var(--border)", "stroke-dasharray": "3 3" }));
+      svg.append(s("text", { x: X(v), y: y0 + 16, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, v < 1 ? `1/${1 / v}` : v));
+    }
+    svg.append(s("text", { x: x0 + pw / 2, y: y0 + 34, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, tl("aritmetik yoğunluk (FLOP/bayt, log)", "arithmetic intensity (FLOP/byte, log)")));
+    svg.append(s("text", { x: 4, y: 14, "font-size": 11, fill: "var(--text-2)" }, "GFLOPS (log)"));
+    svg.append(s("line", { x1: x0, x2: x0 + pw, y1: y0, y2: y0, stroke: "var(--border-strong)" }));
+    const xr = Math.min(64, ridge);
+    svg.append(s("polyline", { points: `${X(1 / 32)},${Y(st.bw / 32)} ${X(xr)},${Y(xr * st.bw)} ${X(64)},${Y(Math.min(st.peak, 64 * st.bw))}`, fill: "none", stroke: "var(--s1)", "stroke-width": 2.5 }));
+    svg.append(s("text", { x: X(64) - 4, y: Y(st.peak) - 6, "text-anchor": "end", "font-size": 11, fill: "var(--text-2)" }, tl(`tepe ${st.peak} GFLOPS`, `peak ${st.peak} GFLOPS`)));
+    if (ridge < 64) {
+      svg.append(s("line", { x1: X(ridge), x2: X(ridge), y1: y0, y2: Y(st.peak), stroke: "var(--accent)", "stroke-dasharray": "4 3" }));
+      svg.append(s("text", { x: X(ridge) + 4, y: y0 - 6, "font-size": 11, fill: "var(--accent)" }, tl(`kırılma ${ridge.toFixed(2).replace(".", ",")}`, `ridge ${ridge.toFixed(2)}`)));
+    }
+    svg.append(s("circle", { cx: X(ai), cy: Y(att), r: 6, fill: att < st.peak ? "var(--critical)" : "var(--good-text)" }));
+    fig.replaceChildren(svg);
+    const f = (v) => { const t = (v >= 10 ? v.toFixed(1) : v.toFixed(3)).replace(/\.?0+$/, ""); return tl(t.replace(".", ","), t); };
+    const pct = (v) => tl(`%${v}`, `${v}%`);
+    out.replaceChildren(kv([
+      [tl("Aritmetik yoğunluk", "Arithmetic intensity"), `CGMA / 4 = ${f(st.cgma)} / 4 = ${f(ai)} FLOP/B`],
+      [tl("Bellek tavanı", "Memory ceiling"), `${f(ai)} × ${f(st.bw)} = ${f(ai * st.bw)} GFLOPS`],
+      [tl("Ulaşılabilir", "Attainable"), `min(${st.peak}, ${f(ai * st.bw)}) = ${f(att)} GFLOPS (${tl("tepenin", "of the peak")} ${pct(Math.round((100 * att) / st.peak))})`],
+      [tl("Kırılma noktası", "Ridge point"), `${st.peak} / ${f(st.bw)} = ${f(ridge)} FLOP/B = CGMA ${f(4 * ridge)}`],
+      [tl("Sonuç", "Result"), att < st.peak
+        ? `<span class="bad">${tl("bellekle sınırlı: CGMA'yı artırın (tiling, yeniden kullanım)", "memory bound: raise the CGMA (tiling, reuse)")}</span>`
+        : `<span class="good">${tl("hesapla sınırlı: bellek artık darboğaz değil", "compute bound: memory is no longer the bottleneck")}</span>`],
+    ]));
+  }
+  draw();
+}
+
+const WIDGETS = { mapping, coalesce, tiling, drill, banks, timegraph, roofline };
 for (const el of $$(".wgt-mount[data-widget]")) WIDGETS[el.dataset.widget]?.(el);
