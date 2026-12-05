@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hesaplama soruları ve formüller · Paralel Hesaplama</title>
+<meta name="description" content="Finalde çıkabilecek bütün CUDA hesaplama soruları tek sayfada: indeks, grid boyutu, occupancy, coalescing, pitch, bank conflict, tiling ve CGMA, divergence, reduction, warp shuffle, stream süresi. Her biri formül, çözümlü örnek ve alıştırmayla.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="final-calc">
+<main><div class="content">
+
+<h1>Hesaplama soruları ve formüller</h1>
+<p class="lead">Finalde sayı isteyen her soru tipi burada: önce formül, sonra adım adım çözülmüş örnek, sonra çözümü gizli alıştırma. Soru tiplerinin kodlu hâli <a href="final-types.html">final soru tipleri</a> sayfasında, kısa liste <a href="final-cheatsheet.html">final kopya kâğıdı</a>nda.</p>
+
+<div class="callout gotcha" data-label="Hesap makinesi yok"><p>Sayılar elle hesaplanacak şekilde seçilir: 32, 256, 1024 gibi ikinin kuvvetleri. <strong>⌈a/b⌉ = (a + b − 1) / b</strong> (yukarı yuvarlama), <strong>⌊a/b⌋</strong> C'nin tamsayı bölmesi. Her sorudan önce birimi yazın: thread mi, warp mı, blok mu, bayt mı, eleman mı?</p></div>
+
+<h2 id="tablo">Hangi soru, hangi formül?</h2>
+<table class="simple"><thead><tr><th>Soru</th><th>Formül</th><th>Bölüm</th></tr></thead><tbody>
+<tr><td>Thread hangi elemanı işler?</td><td><code>i = blockIdx.x·blockDim.x + threadIdx.x</code></td><td><a href="#indeks">1</a></td></tr>
+<tr><td>Eleman k hangi thread'de?</td><td>blok = ⌊k / B⌋, thread = k mod B</td><td><a href="#indeks">1</a></td></tr>
+<tr><td>Kaç blok?</td><td>her eksende ⌈veri / blok⌉</td><td><a href="#grid">2</a></td></tr>
+<tr><td>Kaç warp, boşta kaç thread?</td><td>⌈thread / 32⌉; toplam thread − veri</td><td><a href="#grid">2</a></td></tr>
+<tr><td>SM'ye kaç blok, occupancy?</td><td>min(thread, warp, blok, register, shared sınırı)</td><td><a href="#occupancy">3</a></td></tr>
+<tr><td>Warp kaç segment okur?</td><td>dokunulan farklı ⌊adres / 32⌋ sayısı</td><td><a href="#coalescing">4</a></td></tr>
+<tr><td>Pitch, eleman adresi?</td><td>pitch = ⌈satır baytı / hizalama⌉·hizalama; adres = taban + r·pitch + c·boy</td><td><a href="#pitch">5</a></td></tr>
+<tr><td>Bank, kaç yollu conflict?</td><td>bank = indeks mod 32; derece = EBOB(stride, 32)</td><td><a href="#bank">6</a></td></tr>
+<tr><td>Tiling trafik azalması, CGMA?</td><td>T kat; CGMA = T; GFLOPS = (BW / 4)·CGMA</td><td><a href="#tiling">7</a></td></tr>
+<tr><td>Kaç warp diverge eder?</td><td>warp w = lineer id 32w … 32w+31; koşul karışıksa diverge</td><td><a href="#divergence">8</a></td></tr>
+<tr><td>Reduction adımları?</td><td>log₂N adım, N−1 toplama; basit kernelde 6W−1 diverge eden warp-adımı</td><td><a href="#reduction">9</a></td></tr>
+<tr><td>Shuffle sonrası değer?</td><td>5 adım; xor ile her adımda değer ikiye katlanır</td><td><a href="#shuffle">10</a></td></tr>
+<tr><td>Stream'li süre?</td><td>T ≈ h + c + d + (k − 1)·max(h, c, d)</td><td><a href="#stream">11</a></td></tr>
+<tr><td>Bayt, kopya süresi, GFLOPS?</td><td>bayt = N·boy; süre = bayt / BW; matmul 2W³ FLOP</td><td><a href="#boyut">12</a></td></tr>
+</tbody></table>
+
+<h2 id="indeks">1 · İndeks: hangi thread hangi eleman?</h2>
+<div class="formula-box">1D:  i   = blockIdx.x · blockDim.x + threadIdx.x
+2D:  col = blockIdx.x · blockDim.x + threadIdx.x      (x → sütun)
+     row = blockIdx.y · blockDim.y + threadIdx.y      (y → satır)
+     lineer indeks (satır düzeni) = row · W + col
+3D:  lineer indeks = (z · H + y) · W + x
+
+Tersi (1D, blok boyu B):  blok = ⌊k / B⌋    thread = k mod B
+Blok içindeki lineer id (2D blok):  t = threadIdx.y · blockDim.x + threadIdx.x
+Warp ve lane:  warp = ⌊t / 32⌋    lane = t mod 32</div>
+<p><strong>Çözümlü örnek.</strong> Blok (16, 16), <code>blockIdx = (2, 1)</code>, <code>threadIdx = (5, 3)</code>, matris genişliği W = 100. Thread hangi elemanı işler, bloğun kaçıncı warp'ında?</p>
+<div class="formula-box">col = 2·16 + 5 = 37        row = 1·16 + 3 = 19
+indeks = 19·100 + 37 = 1937
+t = 3·16 + 5 = 53  →  warp ⌊53/32⌋ = 1,  lane 53 − 32 = 21</div>
+<p><strong>Tuzak:</strong> x sütundur, y satır. <code>row·W + col</code> yerine <code>col·W + row</code> yazmak hem yanlış eleman hem coalesced olmayan erişim demek (<a href="#coalescing">4</a>). 2D blokta warp'lar <strong>satır satır</strong> dolar: blok (16, 16)'da bir warp = 2 satır.</p>
+<p><strong>Alıştırma.</strong> (a) 1D, blok 256: eleman 1000'i hangi blok ve thread işler, bloğun kaçıncı warp'ı, lane kaç? (b) Blok (8, 4, 2) ve <code>threadIdx = (3, 2, 1)</code>: blok içi lineer id ve warp?</p>
+<div class="hint"><p>(a) blok ⌊1000/256⌋ = 3, thread 1000 − 768 = 232; warp ⌊232/32⌋ = 7, lane 232 − 224 = 8.<br>(b) 3D blokta t = (z·By + y)·Bx + x = (1·4 + 2)·8 + 3 = 51 ⇒ warp 1, lane 19. Blok 8·4·2 = 64 thread = 2 warp.</p></div>
+
+<h2 id="grid">2 · Grid boyutu, warp sayısı, boşta kalan thread</h2>
+<div class="formula-box">her eksen ayrı:  blok sayısı = ⌈veri / blok⌉ = (veri + blok − 1) / blok
+toplam thread    = (gx·bx) · (gy·by) · (gz·bz)
+boşta kalan      = toplam thread − veri eleman sayısı   (if (i &lt; N) bunları durdurur)
+warp / blok      = ⌈blok thread'i / 32⌉                (kısmi warp tam warp yer kaplar)
+toplam warp      = toplam blok · warp/blok
+grid-stride (sabit grid): thread başına en fazla ⌈N / (gx·bx)⌉ tur</div>
+<p><strong>Çözümlü örnek.</strong> 1000 × 600 görüntü (W × H), blok (16, 16). Grid, toplam thread, boşta thread, toplam warp?</p>
+<div class="formula-box">gx = ⌈1000/16⌉ = ⌈62,5⌉ = 63      gy = ⌈600/16⌉ = ⌈37,5⌉ = 38
+toplam thread = (63·16) · (38·16) = 1008 · 608 = 612.864
+boşta = 612.864 − 600.000 = 12.864
+warp/blok = 256/32 = 8;  toplam warp = 63·38·8 = 19.152</div>
+<p>Formülün farklı göründüğü durumlar aynı kuralın özel hâlleri:</p>
+<table class="simple"><thead><tr><th>Kod</th><th>Neden böyle</th></tr></thead><tbody>
+<tr><td><code>width / TILE_WIDTH</code></td><td>Boyut tile'ın tam katı varsayılıyor, bölme tam çıkar.</td></tr>
+<tr><td><code>&lt;&lt;&lt;1, N&gt;&gt;&gt;</code></td><td>Veri tek bloğa sığıyor (N ≤ 1024).</td></tr>
+<tr><td><code>n / (2·BLOCK_DIM)</code></td><td>Reduction: her thread 2 eleman, bir blok 2·BLOCK_DIM eleman kapsar.</td></tr>
+<tr><td><code>n / (COARSE·2·BLOCK_DIM)</code></td><td>Coarsening: her thread 2·COARSE eleman.</td></tr>
+<tr><td><code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code></td><td>Grid-stride: grid veriden bağımsız; thread'ler <code>i += blockDim.x·gridDim.x</code> ile döner.</td></tr>
+</tbody></table>
+<p><strong>Tuzak:</strong> blok başına en fazla 1024 thread (z ekseni en fazla 64). Blok 100 thread ise 4 warp = 128 yer, 28 lane hiç kullanılmaz: blok boyu 32'nin katı olmalı.</p>
+<p><strong>Alıştırma.</strong> N = 100.000, blok 256. (a) Kaç blok, kaç thread boşta? (b) Son blokta kaç warp diverge eder? (c) Aynı iş <code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code> grid-stride ile yapılırsa bir thread en fazla kaç tur döner, kaç thread o son turu yapar?</p>
+<div class="hint"><p>(a) ⌈100000/256⌉ = ⌈390,6⌉ = 391 blok; 391·256 = 100.096 thread, 96 boşta.<br>(b) Son blok 99.840 … 100.095. Sınır 100.000 = 99.840 + 160 ve 160 = 5·32: warp 0–4 tamamen içeride, warp 5–7 tamamen dışarıda ⇒ <strong>hiçbir warp diverge etmez</strong> (sınır warp sınırına denk geldi).<br>(c) 64·256 = 16.384 thread; ⌈100000/16384⌉ = ⌈6,1⌉ = 7 tur. 6 tur 98.304 eleman eder, kalan 1.696 eleman ⇒ 1.696 thread 7. turu yapar.</p></div>
+
+<h2 id="occupancy">3 · SM'ye kaç blok sığar, occupancy, dalga</h2>
+<div class="formula-box">n = SM'ye aynı anda yerleşen blok = min( ⌊thread_SM / thread_blok⌋,
+                                       ⌊warp_SM / warp_blok⌋,
+                                       blok_SM,
+                                       ⌊register_SM / (register_thread · thread_blok)⌋,
+                                       ⌊shared_SM / shared_blok⌋ )
+occupancy = n · warp_blok / warp_SM
+dalga     = ⌈toplam blok / (n · SM sayısı)⌉</div>
+<p><strong>Çözümlü örnek.</strong> Blok 256 thread, thread başına 40 register, blok başına 8 KB shared. SM: 2048 thread, 64 warp, 32 blok, 65.536 register, 64 KB shared. GPU'da 20 SM, grid 300 blok.</p>
+<div class="formula-box">thread:   2048 / 256        = 8
+warp:     64 / 8            = 8
+blok:     32
+register: 40·256 = 10.240  →  ⌊65.536 / 10.240⌋ = ⌊6,4⌋ = 6   ← en küçük
+shared:   64 / 8            = 8
+n = 6     occupancy = 6·8 / 64 = 48/64 = %75
+dalga = ⌈300 / (6·20)⌉ = ⌈2,5⌉ = 3</div>
+<p>Register 32'ye inerse: 32·256 = 8.192 ⇒ 8 blok; şimdi bütün sınırlar 8 ⇒ occupancy %100, dalga ⌈300/160⌉ = 2.</p>
+<p><strong>Tuzak:</strong> "grid'de kaç warp var" (bütün grid) ile "SM'de aynı anda kaç warp" (sınırlarla) ayrı sorulardır. Soruda ayırma birimi verilirse (ör. register'lar 256'lık gruplarla) önce o birime yuvarlayın.</p>
+<p><strong>Alıştırma.</strong> Blok (32, 8), thread başına 64 register, shared yok. SM: 1536 thread, 48 warp, 16 blok, 65.536 register. n ve occupancy? Hangi sınır?</p>
+<div class="hint"><p>Blok 256 thread = 8 warp. thread: 1536/256 = 6; warp: 48/8 = 6; blok: 16; register: 64·256 = 16.384 ⇒ 65.536/16.384 = 4 ⇒ <strong>n = 4</strong> (register). occupancy = 4·8/48 = 32/48 ≈ <strong>%66,7</strong>.</p></div>
+
+<h2 id="coalescing">4 · Coalescing: bir warp kaç segment okur?</h2>
+<div class="formula-box">segment = 32 baytlık hizalı parça;  thread t'nin adresi a(t)
+segment sayısı = 32 thread'in dokunduğu farklı ⌊a(t) / 32⌋ değeri
+taşınan bayt   = 32 · segment sayısı
+verim          = istenen bayt / taşınan bayt     (float'ta istenen = 32·4 = 128 B)
+
+float, a[s·i] (stride s, 128 B hizalı başlangıç):
+  s = 1 → 4 segment (%100)    s = 2 → 8 (%50)    s = 4 → 16 (%25)    s ≥ 8 → 32 (%12,5)
+a[i + 1] → 5 segment (%80)     a[0] → 1 (yayın)     double a[i] → 8 (%100, istenen 256 B)</div>
+<p><strong>Çözümlü örnek (AoS).</strong> <code>struct P { float x, y, z; }</code> (12 bayt) dizisinden her thread <code>p[i].x</code> okuyor. Kaç segment, verim?</p>
+<div class="formula-box">a(t) = 12t,  t = 0 … 31  →  0 … 372 bayt
+⌊372 / 32⌋ = 11  ve stride 12 &lt; 32 olduğu için her segmente en az bir thread düşer
+segment = 12,  taşınan 384 B,  istenen 128 B  →  verim 128/384 ≈ %33
+SoA (ayrı x[], y[], z[] dizileri): x[i] → 4 segment, %100</div>
+<p><strong>Tuzak:</strong> Kodda bakılacak yer: <code>threadIdx.x</code>'ten gelen indeks (x, col) adres ifadesinde çarpansız en sağda mı? <code>A[row·W + col]</code> coalesced, <code>A[col·W + row]</code> 32 segment.</p>
+<p><strong>Alıştırma.</strong> (a) <code>a[3·i]</code> float: kaç segment, verim? (b) Naive transpose <code>out[x·H + y]</code> yazması (H = 1024)? (c) <code>a[i + 8]</code>?</p>
+<div class="hint"><p>(a) adresler 0 … 372 (12'şer bayt) ⇒ AoS örneğiyle aynı: 12 segment, %33.<br>(b) ardışık thread'ler 4096 bayt aralıklı ⇒ her biri ayrı segment ⇒ 32 segment, %12,5.<br>(c) başlangıç 32 bayt kaydı ama hâlâ 32'ye hizalı ⇒ 4 segment, %100 (32 B segmentlerle bakınca; 128 B satırla bakınca 2 satır).</p></div>
+
+<h2 id="pitch">5 · Pitch ve 2D adres</h2>
+<div class="formula-box">satır baytı = genişlik · sizeof(eleman)
+pitch       = ⌈satır baytı / hizalama⌉ · hizalama        (derste 256 B örnekleri)
+satır sonu dolgusu = pitch − satır baytı
+eleman (r, c) adresi = taban + r · pitch + c · sizeof(eleman)    ← pitch BAYT cinsinden
+toplam ayrılan = pitch · yükseklik</div>
+<p><strong>Çözümlü örnek.</strong> 100 × 50 float matris (genişlik 100), hizalama 256 B.</p>
+<div class="formula-box">satır baytı = 100·4 = 400   →  pitch = ⌈400/256⌉·256 = 512 B
+dolgu = 112 B/satır;  toplam = 512·50 = 25.600 B (veri 20.000 B)
+(3, 10) → 3·512 + 10·4 = 1576. bayt  (float indeksi olarak 1576/4 = 394, 3·100+10 = 310 değil!)</div>
+<p><strong>Tuzak:</strong> pitch bayttır; <code>float*</code> üzerinde <code>r·pitch</code> eklemek 4 kat ileri gider. Doğrusu <code>(float*)((char*)taban + r·pitch)</code>.</p>
+<p><strong>Alıştırma.</strong> Genişlik 5, 50, 250, 500, 700 bayt için pitch (256 B hizalama)?</p>
+<div class="hint"><p>256, 256, 256, 512, 768.</p></div>
+
+<h2 id="bank">6 · Shared memory bank'ları</h2>
+<div class="formula-box">bank = (bayt adresi / 4) mod 32 = (float/int indeksi) mod 32
+s[stride · threadIdx.x]  →  conflict derecesi = EBOB(stride, 32)   (tek stride → yok)
+aynı kelimeyi okuyanlar çakışmaz (yayın)
+tile[32][32]: tile[r][c] bankı = c   → sütun okuma 32 yollu
+tile[32][33]: bankı (r + c) mod 32   → sütun okuma çakışmasız
+blok başına shared = eleman sayısı · boy  (tiled matmul: 2 · T² · 4 bayt)</div>
+<p><strong>Çözümlü örnek.</strong> 32 thread <code>s[6·tid]</code> okuyor; kaç yollu? <code>s[5·tid]</code>?</p>
+<div class="formula-box">EBOB(6, 32) = 2 → 2 yollu: thread 0 indeks 0 (bank 0), thread 16 indeks 96 (bank 0)
+EBOB(5, 32) = 1 → conflict yok</div>
+<p><strong>Tuzak:</strong> conflict aynı bank'a <em>farklı</em> kelime düşünce olur; 32 thread'in hepsi <code>s[0]</code> okursa conflict yoktur.</p>
+<p><strong>Alıştırma.</strong> (a) <code>s[8·tid]</code>? (b) <code>s[tid / 2]</code>? (c) <code>__shared__ float t[16][16]</code>, warp <code>t[tid % 16][tid / 16]</code> okuyor?</p>
+<div class="hint"><p>(a) EBOB(8, 32) = 8 ⇒ 8 yollu (sadece 4 bank kullanılır, her birine 8 kelime).<br>(b) iki thread aynı kelimeyi okur (yayın), 16 farklı kelime 16 farklı bank'ta ⇒ conflict yok.<br>(c) indeks = 16·(tid mod 16) + tid/16; bank = (16·r + c) mod 32 ⇒ r çiftse bank c, tekse 16 + c. 32 thread'de r = 0…15, c = 0 ya da 1: bank'lar {0, 16, 1, 17}, her birine 8 farklı kelime ⇒ 8 yollu. Çözüm: t[16][17].</p></div>
+
+<h2 id="tiling">7 · Tiling, global trafik ve CGMA</h2>
+<div class="formula-box">CGMA = FP işlem / global erişim
+naive matmul: her tur 2 okuma, 1 çarpma + 1 toplama → CGMA = 1
+tiled (T×T):  her eleman T kez kullanılır       → CGMA = T, global trafik T kat az
+ulaşılabilir GFLOPS ≤ (bant genişliği / 4 B) · CGMA   (tepe değeri geçemez)
+
+W×W matmul, global okuma:  naive 2·W³     tiled 2·W³ / T
+faz sayısı = W / T;  her fazda thread başına 2 yükleme ve 2 __syncthreads()
+dikdörtgen blok BX×BY:  azalma = 2·BX·BY / (BX + BY)   (kare T×T → T)</div>
+<p><strong>Çözümlü örnek.</strong> G80: 86,4 GB/s, tepe 367 GFLOPS. Naive ve T = 16 tiled matmul en fazla kaç GFLOPS? W = 1024 için global okuma sayıları?</p>
+<div class="formula-box">86,4 / 4 = 21,6 milyar float/s
+naive:  21,6 · 1  = 21,6 GFLOPS (tepenin ≈ %6'sı)
+T = 16: 21,6 · 16 = 345,6 GFLOPS (tepeye yakın)
+naive okuma = 2·1024³ = 2³¹ ≈ 2,15 milyar;  tiled = 2³¹ / 16 = 2²⁷ ≈ 134 milyon
+faz = 1024/16 = 64;  shared/blok = 2·16·16·4 = 2 KB</div>
+<p><strong>Alıştırma.</strong> (a) Blok 32×8 ile azalma? (b) T = 32 için shared/blok ve CGMA? (c) 200 GB/s bant genişliğinde T = 32 tiled kernel için üst sınır?</p>
+<div class="hint"><p>(a) 2·32·8 / (32 + 8) = 512/40 = 12,8 kat.<br>(b) 2·32·32·4 = 8 KB; CGMA = 32.<br>(c) 200/4 = 50 milyar float/s · 32 = 1600 GFLOPS (GPU'nun tepe değerini geçemez; geçiyorsa artık hesap sınırlı).</p></div>
+
+<h2 id="divergence">8 · Warp divergence sayımı</h2>
+<div class="formula-box">1) warp w'nin lineer id'leri: 32w … 32w + 31   (2D blokta id = y·Bx + x)
+2) koşulu bu aralıkta değerlendir
+3) warp'ta hem doğru hem yanlış varsa diverge eder: iki dal sırayla, iki geçiş
+verim = Σ aktif thread / (geçiş sayısı · 32)
+koşul warp sınırına denk gelirse (t &lt; 64, t / 32 == k, warpID'ye bağlı) divergence yok</div>
+<p><strong>Çözümlü örnek.</strong> Blok 128 thread, <code>if (threadIdx.x % 32 &lt; 8)</code>. Kaç warp diverge eder, verim? <code>if (threadIdx.x &lt; 40)</code>?</p>
+<div class="formula-box">% 32 &lt; 8: her warp'ta 8 doğru, 24 yanlış → 4 warp'ın hepsi diverge; verim (8 + 24) / (2·32) = %50
+&lt; 40: warp 0 (0–31) hepsi doğru, warp 1 (32–63) 8 doğru 24 yanlış, warp 2–3 hepsi yanlış → sadece 1 warp</div>
+<p><strong>Alıştırma.</strong> Blok (16, 16), <code>if (threadIdx.x &lt; 8)</code>: kaç warp diverge eder? <code>if (threadIdx.y &lt; 8)</code>?</p>
+<div class="hint"><p>Bir warp = 2 satır × 16 sütun. x &lt; 8 her satırda 8 thread ⇒ her warp 16 doğru 16 yanlış ⇒ 8 warp'ın hepsi diverge eder. y &lt; 8: satır 0–7 = warp 0–3 tamamen doğru, warp 4–7 tamamen yanlış ⇒ hiçbiri.</p></div>
+
+<h2 id="reduction">9 · Reduction sayıları</h2>
+<div class="formula-box">N eleman, tek blok: N/2 thread, log₂N adım, toplam N − 1 toplama
+adım s'de (s = 1, 2, …) aktif thread = N / 2^s
+W = (N/2) / 32 warp:
+  basit kernel (threadIdx.x % stride == 0):   diverge eden warp-adımı = 6W − 1
+  convergent (threadIdx.x &lt; stride):           son 5 adımda 1'er warp = 5
+çok blok: blok sayısı = N / (2·BLOCK_DIM), her blok bir atomicAdd
+coarsening (faktör C): blok sayısı = N / (C·2·BLOCK_DIM)</div>
+<p><strong>Çözümlü örnek.</strong> N = 256. Adım, toplama, iki kernelin divergence sayısı?</p>
+<div class="formula-box">128 thread = 4 warp;  log₂256 = 8 adım;  255 toplama
+basit: stride 2–32'de 4 warp'ın hepsi (5·4 = 20), stride 64'te 2, 128'de 1 → 23 = 6·4 − 1
+convergent: stride 128, 64, 32'de warp'lar tamamen dolu ya da boş; 16, 8, 4, 2, 1'de sadece warp 0 → 5</div>
+<p><strong>Alıştırma.</strong> N = 2²⁰ eleman, BLOCK_DIM = 512, segmentli kernel. Kaç blok, kaç atomicAdd, blok içinde kaç adım? Coarsening faktörü 4 olsaydı blok sayısı?</p>
+<div class="hint"><p>2²⁰ / 1024 = 1024 blok ⇒ 1024 atomicAdd; blok 1024 elemanı önce 512'ye indirir (yükleme sırasında toplama), sonra stride 256 … 1: 9 adım (toplam log₂1024 = 10 seviye). C = 4: 2²⁰ / (4·1024) = 256 blok.</p></div>
+
+<h2 id="shuffle">10 · Warp shuffle</h2>
+<div class="formula-box">__shfl_down_sync(m, v, d): lane i, lane i + d'nin değerini alır (aralık dışıysa kendi v'si)
+__shfl_xor_sync(m, v, x):  lane i, lane i ^ x'in değerini alır
+warp toplamı: offset 16, 8, 4, 2, 1 → log₂32 = 5 adım
+  down → sonuç sadece lane 0'da;  xor → her lane'de
+herkes v = 1 ise xor ile k adım sonra v = 2^k
+blok toplamı: blok/32 warp toplamı → sdata → warp 0 tekrar shuffle</div>
+<p><strong>Çözümlü örnek.</strong> v = lane (0 … 31), <code>v += __shfl_down_sync(0xffffffff, v, 16)</code> sonrası lane 0, 15, 20? Beş adım sonra lane 0?</p>
+<div class="formula-box">lane 0: 0 + 16 = 16;  lane 15: 15 + 31 = 46;  lane 20: 20 + 20 = 40 (36 aralık dışı, kendi değeri)
+5 adım sonra lane 0 = 0 + 1 + … + 31 = 31·32 / 2 = 496</div>
+<p><strong>Alıştırma.</strong> Herkes v = 1; <code>xor 16</code> ve <code>xor 8</code> adımlarından sonra lane 0 ve lane 31? 256 thread'lik blok toplamında kaç kısmi toplam sdata'ya yazılır?</p>
+<div class="hint"><p>Her xor adımı ikiye katlar: 2, sonra 4 (her lane'de aynı). 256/32 = 8 kısmi toplam; warp 0 bunları 3 shuffle adımıyla (8 → 1) toplar.</p></div>
+
+<h2 id="stream">11 · Stream'ler: kopya ve hesap süresi</h2>
+<div class="formula-box">örtüşmesiz:  T = H + K + D            (H2D kopya, kernel, D2H kopya)
+k parça, üç motor:  h = H/k, c = K/k, d = D/k
+  T ≈ h + c + d + (k − 1) · max(h, c, d)
+alt sınır (k → ∞): max(H, K, D)
+tek kopya motoru: H2D ve D2H sıraya girer → alt sınır ayrıca H + D
+hızlanma = örtüşmesiz / örtüşmeli</div>
+<p><strong>Çözümlü örnek.</strong> H = 6 ms, K = 9 ms, D = 3 ms, 3 stream.</p>
+<div class="formula-box">örtüşmesiz 6 + 9 + 3 = 18 ms
+h = 2, c = 3, d = 1  →  T ≈ 2 + 3 + 1 + 2·3 = 12 ms   (1,5 kat)
+sınır max(6, 9, 3) = 9 ms: darboğaz kernel</div>
+<p><strong>Alıştırma.</strong> H = 8, K = 4, D = 8 ms. (a) 4 parça? (b) Kernel 2 kat hızlanırsa (a)? (c) Tek kopya motoru olsa alt sınır?</p>
+<div class="hint"><p>(a) h = 2, c = 1, d = 2 ⇒ 2 + 1 + 2 + 3·2 = 11 ms (örtüşmesiz 20). (b) c = 0,5 ⇒ 2 + 0,5 + 2 + 3·2 = 10,5 ms: darboğaz kopya olduğu için kernel hızlanması az kazandırır. (c) H + D = 16 ms.</p></div>
+
+<h2 id="boyut">12 · Bayt, kopya süresi, FLOP</h2>
+<div class="formula-box">bayt = eleman sayısı · sizeof   (float, int 4; double 8; float4 16)
+kopya süresi = bayt / bant genişliği
+matmul W×W: 2·W³ FLOP (W³ çarpma + W³ toplama);  GFLOPS = FLOP / süre / 10⁹
+vektör toplama: N toplama, 3N·4 bayt trafik → CGMA = 1/3
+constant memory 64 KB = 16.384 float</div>
+<p><strong>Çözümlü örnek.</strong> 2²⁴ float, PCIe 16 GB/s: kopya süresi? W = 1024 matmul 10 ms'de bitiyor: GFLOPS?</p>
+<div class="formula-box">2²⁴ · 4 = 2²⁶ B = 64 MB  →  64 MB / 16 GB/s ≈ 4 ms
+2·1024³ = 2³¹ ≈ 2,15·10⁹ FLOP  →  2,15·10⁹ / 0,01 s ≈ 215 GFLOPS</div>
+
+<h2 id="donem">13 · Dönem geneli: speedup, Amdahl, Gustafson</h2>
+<p>Final CUDA ağırlıklı ama GPU hızlanması da aynı formüllerle sorulabilir (<a href="l1-performance.html">1.2</a>).</p>
+<div class="formula-box">speedup = t_seri / t_paralel          verim = speedup / N
+Amdahl (sabit problem):     speedup = 1 / ((1 − α) + α / N)    sınır 1 / (1 − α)
+Gustafson (büyüyen problem): speedup = (1 − α) + α · N</div>
+<p><strong>Alıştırma.</strong> α = 0,8, N = 4: Amdahl speedup, verim, sınır? Gustafson?</p>
+<div class="hint"><p>1 / (0,2 + 0,2) = 2,5; verim 2,5/4 = %62,5; sınır 1/0,2 = 5. Gustafson 0,2 + 0,8·4 = 3,4.</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>1000 × 600 görüntü, blok <code>dim3(32, 8)</code>. Grid nedir?</p>
+  <ol>
+    <li data-why="31 blok 992 sütun kapsar; ⌈1000/32⌉ = 32 olmalı.">(31, 75)</li>
+    <li data-why="Doğru: ⌈1000/32⌉ = ⌈31,25⌉ = 32, 600/8 = 75 tam bölünür.">(32, 75)</li>
+    <li data-why="Eksenler karışmış: x genişliğe (1000), y yüksekliğe (600) gider.">(19, 125)</li>
+    <li data-why="+1 her zaman eklenmez; 600/8 tam bölünür.">(32, 76)</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Warp'ın 32 thread'i <code>s[8 * threadIdx.x]</code> (float) okuyor. Kaç yollu bank conflict?</p>
+  <ol>
+    <li data-why="Stride çift; thread'ler aynı bank'lara düşer.">Yok</li>
+    <li data-why="2 yollu stride 2 (ya da EBOB'u 2 olan) içindir.">2 yollu</li>
+    <li data-why="Doğru: EBOB(8, 32) = 8; sadece 4 bank kullanılır, her birine 8 farklı kelime.">8 yollu</li>
+    <li data-why="32 yollu için stride 32'nin katı olmalı.">32 yollu</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>H = 4 ms, K = 8 ms, D = 4 ms; veri 4 parçaya bölünüp 4 stream'de işleniyor (üç motor). Toplam süre?</p>
+  <ol>
+    <li data-why="Doğru: h = 1, c = 2, d = 1 ⇒ 1 + 2 + 1 + 3·2 = 10 ms.">10 ms</li>
+    <li data-why="16 ms örtüşmesiz süre.">16 ms</li>
+    <li data-why="8 ms alt sınırdır (k → ∞), 4 parçayla ulaşılmaz.">8 ms</li>
+    <li data-why="(k − 1) çarpanı en uzun aşamayla (c = 2) çarpılır, toplamla değil.">13 ms</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

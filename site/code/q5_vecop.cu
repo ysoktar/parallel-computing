@@ -5,7 +5,9 @@
 
 __global__ void f(const float* A, const float* B, float* C, int N) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < N) C[i] = 2 * A[i] + B[i];
+    if (i < N) {
+        C[i] = 2 * A[i] + B[i];
+    }
 }
 
 // usage: prog [N]   (default 1000)
@@ -20,7 +22,9 @@ int main(int argc, char** argv) {
         B[i] = 1;
     }
 
-    float *dA, *dB, *dC;
+    float *dA;
+    float *dB;
+    float *dC;
     cudaMalloc((void**)&dA, bytes);
     cudaMalloc((void**)&dB, bytes);
     cudaMalloc((void**)&dC, bytes);
@@ -34,7 +38,9 @@ int main(int argc, char** argv) {
 
     int bad = 0;
     for (int i = 0; i < N; i++)
-        if (C[i] != 2.0f * i + 1) bad++;
+        if (C[i] != 2.0f * i + 1) {
+            bad++;
+        }
     printf("N=%d, %d blocks: C[%d]=%g, %s\n", N, (N + 255) / 256, N - 1, C[N - 1], bad ? "MISMATCH" : "correct");
     delete[] A;
     delete[] B;

@@ -32,9 +32,13 @@
 <h3>Divide-and-conquer</h3>
 <pre class="code" data-run="mergesort_dnc.cpp" data-run-note="Pseudocode; the runnable version: a merge sort whose two halves are sorted as separate tasks (std::async).">
 DnC(A) {
-    if (A is a base case) return solution(A);
+    if (A is a base case) {
+        return solution(A);
+    }
     split A into N subproblems B[N];
-    for (int i = 0; i < N; i++) sol[i] = DnC(B[i]);
+    for (int i = 0; i &lt; N; i++) {
+        sol[i] = DnC(B[i]);
+    }
     return mergeSolution(sol);
 }
 </pre>

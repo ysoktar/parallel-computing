@@ -55,8 +55,15 @@
   <li>Built-in types such as <code>char, short, int, long, long long, float, double, float2, float4</code> satisfy this automatically. For structs the compiler is told with <code>__align__(8)</code> or <code>__align__(16)</code>:</li>
 </ul>
 <pre class="code" data-run="align_struct.cu">
-struct __align__(8)  Vec2 { float x; float y; };            // 8 bytes, 8-aligned → one 8 B load
-struct __align__(16) Vec3 { float x; float y; float z; };   // 12 bytes of data, rounded up to 16 → one 16 B load
+struct __align__(8)  Vec2 {  // 8 bytes, 8-aligned → one 8 B load
+    float x;
+    float y;
+};
+struct __align__(16) Vec3 {  // 12 bytes of data, rounded up to 16 → one 16 B load
+    float x;
+    float y;
+    float z;
+};
 </pre>
 <ul>
   <li>Addresses returned by <code>cudaMalloc</code> and the other allocation functions are <strong>aligned to at least 256 bytes</strong>.</li>
@@ -92,18 +99,22 @@ struct __align__(16) Vec3 { float x; float y; float z; };   // 12 bytes of data,
 </ul>
 <pre class="code" data-run="pitch2d.cu" data-title="Pitched 2D access (slide 40)">
 // Host
-int width = 64, height = 64;
-float* devPtr; size_t pitch;
-cudaMallocPitch(&devPtr, &pitch, width * sizeof(float), height);
+int width = 64;
+int height = 64;
+float* devPtr;
+size_t pitch;
+cudaMallocPitch(&amp;devPtr, &amp;pitch, width * sizeof(float), height);
 dim3 grid(100);   // gridDim  = (100, 1, 1)
 dim3 block(512);  // blockDim = (512, 1, 1)
 MyKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(devPtr, pitch, width, height);
 
 // Device: pitch is in BYTES → cast to char* first to find the start of the row
 __global__ void MyKernel(float* devPtr, size_t pitch, int width, int height) {
-    for (int r = 0; r < height; ++r) {
+    for (int r = 0; r &lt; height; ++r) {
         float* row = (float*)((char*)devPtr + r * pitch);
-        for (int c = 0; c < width; ++c) { float element = row[c]; }
+        for (int c = 0; c &lt; width; ++c) {
+            float element = row[c];
+        }
     }
 }
 

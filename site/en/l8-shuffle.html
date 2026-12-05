@@ -48,7 +48,9 @@ int lane = threadIdx.x % 32;
 int v = lane;
 for (int offset = 16; offset &gt; 0; offset /= 2)
     v += __shfl_down_sync(FULL, v, offset);   // lane i adds the value of lane i + offset
-if (lane == 0) out[0] = v;
+if (lane == 0) {
+    out[0] = v;
+}
 </pre>
 <ul>
 <li>The slide's example (8 lanes, all 1): offset 4 ⇒ 2 in lanes 0–3; offset 2 ⇒ 4 in lanes 0–1; offset 1 ⇒ 8 in lane 0. For 32 lanes offsets 16, 8, 4, 2, 1 ⇒ <strong>log<sub>2</sub>32 = 5 steps</strong>.</li>
@@ -191,13 +193,17 @@ __global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
     }
     for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
         val += __shfl_down_sync(mask, val, offset);
-    if (lane == 0) sdata[warpID] = val;          // one value per warp
+    if (lane == 0) {  // one value per warp
+        sdata[warpID] = val;
+    }
     __syncthreads();                             // every warp has written its sum
     if (warpID == 0) {
         val = (tid &lt; blockDim.x / warpSize) ? sdata[lane] : 0;
         for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
             val += __shfl_down_sync(mask, val, offset);
-        if (tid == 0) atomicAdd(out, val);
+        if (tid == 0) {
+            atomicAdd(out, val);
+        }
     }
 }
 </pre>

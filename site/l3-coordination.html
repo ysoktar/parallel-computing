@@ -110,13 +110,21 @@
 <h2>Producer-consumer problemi</h2>
 <p>Üreticiler ortak bir tampona (ör. <code>BUFFSIZE = 100</code>) öğe koyar, tüketiciler alır. İki semafor ve bir mutex: <code>slotsAvail</code> boş yerleri sayar (başta BUFFSIZE), <code>resAvail</code> dolu yerleri sayar (başta 0), mutex (<code>l</code>) tampon indekslerini korur.</p>
 <pre class="code" data-run="prodcons.cpp" data-run-note="Sözde kod; çalışan hâli 2 üretici, 3 tüketici, BUFFSIZE = 100." data-title="Senkronizasyonlu sözde kod">
-// producer                          // consumer
-slotsAvail.acquire();                resAvail.acquire();
-l.acquire();                         l.acquire();
-buffer[in] = item;                   item = buffer[out];
-in = (in + 1) % BUFFSIZE;            out = (out + 1) % BUFFSIZE;
-l.release();                         l.release();
-resAvail.release();                  slotsAvail.release();
+// producer
+slotsAvail.acquire();
+l.acquire();
+buffer[in] = item;
+in = (in + 1) % BUFFSIZE;
+l.release();
+resAvail.release();
+
+// consumer
+resAvail.acquire();
+l.acquire();
+item = buffer[out];
+out = (out + 1) % BUFFSIZE;
+l.release();
+slotsAvail.release();
 </pre>
 <p>Senkronizasyon olmazsa: dolu tampona yazma (eski veri kaybolur), boş tampondan okuma, iki thread'in aynı <code>in</code>/<code>out</code> indeksini (sıradaki yazma/okuma yeri) kullanması. Sonlandırma: paylaşılan bir değişkenle (ör. üretilecek toplam sayı) ya da tüketicilere özel "bitti" mesajı (poison pill) göndererek.</p>
 

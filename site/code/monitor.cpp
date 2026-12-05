@@ -32,8 +32,16 @@ int main() {
     Monitor mon;
     std::vector<std::thread> takers;
     for (int i = 0; i < 4; i++)
-        takers.emplace_back([&] { for (int k = 0; k < 250; k++) mon.take(); });   // 4 × 250 = 1000 takes
-    std::thread putter([&] { for (int k = 0; k < 1000; k++) mon.put(); });       // 1000 puts
+        takers.emplace_back([&] {   // 4 × 250 = 1000 takes
+            for (int k = 0; k < 250; k++) {
+                mon.take();
+            }
+        });
+    std::thread putter([&] {   // 1000 puts
+        for (int k = 0; k < 1000; k++) {
+            mon.put();
+        }
+    });
 
     putter.join();
     for (auto& t : takers)

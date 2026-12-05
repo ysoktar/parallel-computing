@@ -17,7 +17,9 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 {
     int size = width * width * sizeof(float);
-    float *Md, *Nd, *Pd;
+    float *Md;
+    float *Nd;
+    float *Pd;
     // 1. allocate device memory
     cudaMalloc((void**)&Md, size);
     cudaMalloc((void**)&Nd, size);
@@ -32,13 +34,17 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
     // 4. copy the result back to the host
     cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost);
     // 5. free device memory
-    cudaFree(Md); cudaFree(Nd); cudaFree(Pd);
+    cudaFree(Md);
+    cudaFree(Nd);
+    cudaFree(Pd);
 }
 
 // usage: prog [width]   (rounded down to a multiple of 16; default 256)
 int main(int argc, char** argv) {
     int width = argc > 1 ? atoi(argv[1]) / TILE_WIDTH * TILE_WIDTH : 256;
-    if (width < TILE_WIDTH) width = TILE_WIDTH;
+    if (width < TILE_WIDTH) {
+        width = TILE_WIDTH;
+    }
     float* M = new float[width * width];
     float* N = new float[width * width];
     float* P = new float[width * width];
@@ -55,7 +61,9 @@ int main(int argc, char** argv) {
             float s = 0;
             for (int k = 0; k < width; k++)
                 s += M[i * width + k] * N[k * width + j];
-            if (s != P[i * width + j]) bad++;
+            if (s != P[i * width + j]) {
+                bad++;
+            }
         }
     printf("%dx%d matmul on the GPU: %s (P[0] = %g); last error: %s\n", width, width,
            bad ? "MISMATCH" : "matches the CPU", P[0], cudaGetErrorString(cudaGetLastError()));

@@ -2622,7 +2622,9 @@ for (int m = 0; m &lt; width / T; ++m) {
 __global__ void earlyReturn(const float* in, float* out, int n) {
     __shared__ float s[256];
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i &gt;= n) return;
+    if (i &gt;= n) {
+        return;
+    }
     s[threadIdx.x] = in[i];
     __syncthreads();
     out[i] = s[255 - threadIdx.x];
@@ -2634,12 +2636,18 @@ __global__ void earlyReturn(const float* in, float* out, int n) {
 <h3>K3 · Histogram: two barriers, still wrong</h3>
 <pre class="code" data-run="final_tricky.cu" data-title="A shared-memory histogram">
 __shared__ unsigned int local[BINS];
-if (threadIdx.x &lt; BINS) local[threadIdx.x] = 0;
+if (threadIdx.x &lt; BINS) {
+    local[threadIdx.x] = 0;
+}
 __syncthreads();
 int i = blockIdx.x * blockDim.x + threadIdx.x;
-if (i &lt; n) local[data[i] % BINS]++;
+if (i &lt; n) {
+    local[data[i] % BINS]++;
+}
 __syncthreads();
-if (threadIdx.x &lt; BINS) hist[threadIdx.x] += local[threadIdx.x];
+if (threadIdx.x &lt; BINS) {
+    hist[threadIdx.x] += local[threadIdx.x];
+}
 </pre>
 <p>Find the two separate races. Why are the barriers not enough? What is the fix, and why count in shared memory first and add to global memory later?</p>
 <div class="hint"><p>(1) <code>local[bin]++</code>: many threads of a block read-add-write the same bin ⇒ lost updates. (2) <code>hist[...] += ...</code>: different blocks write the same global bin ⇒ lost again. A barrier only coordinates <em>progress</em>; it does not stop simultaneous writes. Fix: <code>atomicAdd(&amp;local[bin], 1u)</code> and <code>atomicAdd(&amp;hist[b], local[b])</code> (<code>histFixed</code> in the program). Shared atomics are cheap, and global memory gets only <em>one</em> atomic per bin per block: 4096 blocks × 64 instead of 2<sup>20</sup>.</p></div>
@@ -2648,7 +2656,9 @@ if (threadIdx.x &lt; BINS) hist[threadIdx.x] += local[threadIdx.x];
 <pre class="code" data-run="final_tricky.cu" data-title="W = 4096, blocks of (32, 8)">
 int row = blockIdx.x * blockDim.x + threadIdx.x;
 int col = blockIdx.y * blockDim.y + threadIdx.y;
-if (row &lt; H &amp;&amp; col &lt; W) A[row * W + col] *= 2;
+if (row &lt; H &amp;&amp; col &lt; W) {
+    A[row * W + col] *= 2;
+}
 </pre>
 <p>With the right grid the result is correct. Describe one warp's access: how many segments, what efficiency? The fix?</p>
 <div class="hint"><p>In a warp <code>threadIdx.x</code> = 0..31 varies and <code>threadIdx.y</code> is fixed ⇒ <code>row</code> is consecutive, <code>col</code> fixed. The addresses are W = 4096 floats = 16 KB apart ⇒ every lane its own 32 B segment: 32 segments to read, 32 to write, each 32 B piece using 4 B ⇒ <strong>12.5%</strong>. Fix: column from x, row from y: <code>col = blockIdx.x*blockDim.x + threadIdx.x; row = blockIdx.y*blockDim.y + threadIdx.y;</code> (and the grid to match).</p></div>

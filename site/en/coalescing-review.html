@@ -40,14 +40,18 @@ for (int k = 0; k < 16; k += 4) {
 </div>
 <pre class="code" data-run="unroll.cu" data-title="Letting the compiler do it">
 #pragma unroll                 // fully unrolls if the trip count is known at compile time
-for (int k = 0; k < TILE_WIDTH; ++k)      // TILE_WIDTH is a #define / const → constant
+for (int k = 0; k &lt; TILE_WIDTH; ++k)      // TILE_WIDTH is a #define / const → constant
     sum += Mds[ty][k] * Nds[k][tx];
 
 #pragma unroll 4               // unroll 4 times
-for (int i = 0; i < n; ++i) a[i] *= s;
+for (int i = 0; i &lt; n; ++i) {
+    a[i] *= s;
+}
 
 #pragma unroll 1               // do not unroll
-for (int i = 0; i < n; ++i) a[i] += 1;
+for (int i = 0; i &lt; n; ++i) {
+    a[i] += 1;
+}
 </pre>
 <ul>
   <li><strong>Gain:</strong> fewer loop-control instructions; when fully unrolled the indices become constants (<code>Mds[ty][3]</code>) and address arithmetic is done at compile time; independent loads can be issued back to back, hiding latency.</li>

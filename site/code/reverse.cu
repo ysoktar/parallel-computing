@@ -17,7 +17,9 @@ __global__ void reverseBlock(int* d)
 // usage: prog [blocks]   (default 4, at least 2)
 int main(int argc, char** argv) {
     int nb = argc > 1 ? atoi(argv[1]) : 4;
-    if (nb < 2) nb = 2;
+    if (nb < 2) {
+        nb = 2;
+    }
     const int n = nb * B;
     int* h = new int[n];
     for (int i = 0; i < n; i++)
@@ -31,7 +33,9 @@ int main(int argc, char** argv) {
 
     int bad = 0;
     for (int i = 0; i < n; i++)
-        if (h[i] != (i / B) * B + (B - 1 - i % B)) bad++;   // element i of block b should be b*B + (B-1 - i%B)
+        if (h[i] != (i / B) * B + (B - 1 - i % B)) {  // element i of block b should be b*B + (B-1 - i%B)
+            bad++;
+        }
     printf("block 0 starts: %d %d %d ... ends: %d\n", h[0], h[1], h[2], h[B - 1]);
     printf("block 1 starts: %d %d %d ... ends: %d\n", h[B], h[B + 1], h[B + 2], h[2 * B - 1]);
     printf("%s\n", bad ? "MISMATCH" : "every block reversed correctly");

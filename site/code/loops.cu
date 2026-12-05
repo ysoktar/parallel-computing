@@ -32,7 +32,9 @@ int main(int argc, char** argv) {
     for (int i = 0; i < M; i++)
         h[i] = 1.0f;
 
-    float *in, *out, *r;
+    float *in;
+    float *out;
+    float *r;
     cudaMalloc((void**)&in, M * sizeof(float));
     cudaMalloc((void**)&out, M * sizeof(float));
     cudaMalloc((void**)&r, sizeof(float));
@@ -50,8 +52,11 @@ int main(int argc, char** argv) {
     cudaEventCreate(&b);
     for (int v = 0; v < 2; v++) {
         auto launch = [&] {
-            if (v == 0) gatherSigned<<<1, 1>>>(out, in, 1, 2, M / 4);
-            else        gatherUnsigned<<<1, 1>>>(out, in, 1u, 2u, (unsigned)(M / 4));
+            if (v == 0) {
+                gatherSigned<<<1, 1>>>(out, in, 1, 2, M / 4);
+            } else {
+                gatherUnsigned<<<1, 1>>>(out, in, 1u, 2u, (unsigned)(M / 4));
+            }
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(a);

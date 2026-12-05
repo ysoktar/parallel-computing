@@ -19,7 +19,7 @@
 
 <h2>Ready draft: copy it by hand</h2>
 <section class="copy-ready" aria-label="Final cheat sheet">
-<p class="copy-ready-note">Copy the cards in your own handwriting; write the cards you mix up most in bigger letters. Details: <a href="final-types.html">final question types</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
+<p class="copy-ready-note">Copy the cards in your own handwriting; write the cards you mix up most in bigger letters. Details: <a href="final-calc.html">calculation questions</a>, <a href="final-types.html">final question types</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
 <div class="copy-sheet-controls" role="group">
 <button type="button" data-copy-view="front" aria-pressed="false">Front</button>
 <button type="button" data-copy-view="back" aria-pressed="false">Back</button>
@@ -28,158 +28,212 @@
 </div>
 <div class="copy-sheet-pair" data-view="both">
 <article class="copy-sheet-page" data-sheet="front">
-<header class="copy-sheet-page-head"><strong>FRONT · INDEX, RESOURCES, SHARED, DIVERGENCE</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>FRONT · INDEX, RESOURCES, MEMORY, TILING, DIVERGENCE</strong><span>BİL 455/533 · Final</span></header>
 <div class="copy-sheet-grid">
 <section class="copy-sheet-card" data-copy-card="1">
 <h3>1. Index, grid, warp</h3>
 <pre class="copy-sheet-code">col = blockIdx.x*blockDim.x + threadIdx.x
 row = blockIdx.y*blockDim.y + threadIdx.y
-A[row*W + col]   if(row&lt;H &amp;&amp; col&lt;W)
+if (row &lt; H &amp;&amp; col &lt; W) {
+    A[row*W + col] = ...;
+}
 grid = ((W+bx-1)/bx, (H+by-1)/by)
-per axis ceil(data/block): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
-id = tx + ty*bdx + tz*bdx*bdy (blok içi)
-warp = id/32   lane = id%32
-x en hızlı: 16x16 blokta warp = 2 satır
-blok &lt;= 1024 thr; warp hep tek blokta</pre>
-<p>x = column, y = row. A partial warp takes a full slot (48 thr = 2 warps).</p>
+per axis ceil(data/block); 3D: +(D+bz-1)/bz
+id = tx + ty*bdx + tz*bdx*bdy   (in block)
+warp = id/32     lane = id%32
+16x16 block: warp = 2 rows (x fastest)</pre>
+<p>Block = CTA = thread block; ≤ 1024 threads, a warp never spans blocks. A block's warps need not run at the same time. A partial warp takes a full slot (48 thr = 2 warps).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="2">
 <h3>2. Host skeleton, launch</h3>
-<pre class="copy-sheet-code">cudaMalloc((void**)&amp;d, bytes)   // BAYT
-cudaMemcpy(d,h,bytes,cudaMemcpyHostToDevice)
-k&lt;&lt;&lt;grid, block, shmBytes, stream&gt;&gt;&gt;(...)
-cudaGetLastError()       // launch hatası
-cudaDeviceSynchronize()  // çalışma hatası
-cudaMemcpy(h,d,bytes,cudaMemcpyDeviceToHost)
-cudaFree(d)
-__global__: host çağırır, GPU'da, void</pre>
-<p>Launches are asynchronous; synchronise before timing. Peek reads, Get reads+resets.</p>
+<pre class="copy-sheet-code">cudaMalloc((void**)&amp;d, bytes);   // BYTES
+cudaMemcpy(d, h, bytes, H2D);
+dim3 block(16, 16);
+dim3 grid((W+15)/16, (H+15)/16);
+k&lt;&lt;&lt;grid, block, shmB, stream&gt;&gt;&gt;(...);
+cudaGetLastError();       // launch error
+cudaDeviceSynchronize();  // run-time error
+cudaMemcpy(h, d, bytes, D2H);
+cudaFree(d);</pre>
+<p>H2D = cudaMemcpyHostToDevice. __global__: called by the host, runs on the GPU, returns void. Launches are asynchronous: synchronize before timing.</p>
 </section>
 <section class="copy-sheet-card wide" data-copy-card="3">
 <h3>3. Resources: GRID total ≠ what fits on an SM</h3>
-<pre class="copy-sheet-code">thr/blok = bx*by*bz      warp/blok = ceil(thr/32)      toplam blok = gx*gy*gz      toplam warp = blok*warp/blok
-blok/SM = min( thr/SM / thr/blok , warp/SM / warp/blok , reg/SM / (reg/thr * thr/blok) , shm/SM / shm/blok , maxBlok/SM )
-occupancy = blok/SM * warp/blok / warp/SM        dalga = ceil(toplam blok / (blok/SM * SM sayısı))
-warp/SM = thr/SM / 32 :  G80 768-&gt;24  GT200 1024-&gt;32  1536-&gt;48  2048-&gt;64     spill: fazla reg -&gt; local (DRAM)</pre>
-<p>Floor each, the smallest wins. Round to the allocation unit first if given. High occupancy is no guarantee of speed.</p>
+<pre class="copy-sheet-code">thr/blk = bx*by*bz   warps/blk = ceil(thr/32)   blocks = gx*gy*gz   total warps = blocks*warps/blk
+blocks/SM = min( thr/SM ÷ thr/blk,  warps/SM ÷ warps/blk,  maxBlocks/SM,
+                 reg/SM ÷ (reg/thr * thr/blk),  shm/SM ÷ shm/blk )
+occupancy = blocks/SM * warps/blk / warps/SM      waves = ceil(total blocks / (blocks/SM * SM count))
+warps/SM = thr/SM/32: 768-&gt;24  1024-&gt;32  1536-&gt;48  2048-&gt;64    extra regs -&gt; spill (DRAM)</pre>
+<p>Floor every division; the smallest wins. Round to the allocation unit first if one is given. Example: 256 thr, 40 regs, 8 KB; SM 2048/64/32/64K/64KB → regs 6 blocks → 75%.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="4">
-<h3>4. Scope (how many values / copies)</h3>
-<pre class="copy-sheet-code">threadIdx : blok içinde farklı
-blockIdx  : blokta aynı, bloklar arası farklı
-blockDim, gridDim : tek değer (her yerde)
-yerel değişken : thread başına 1 (reg)
-__shared__ : blok başına 1
-__device__/cudaMalloc : tek, kalıcı
-__constant__ : tek, kernel salt okur</pre>
-<p>E.g. &lt;&lt;&lt;(4,2),(16,8)&gt;&gt;&gt;: blockIdx 8, threadIdx 128, locals 1024 copies, shared 8 copies.</p>
+<h3>4. Where a variable lives, who can reach it</h3>
+<pre class="copy-sheet-code">declaration   memory   scope
+int x;        reg      thread (~1 cycle)
+float a[N];   local    thread (DRAM)
+__shared__    shared   block (on-chip)
+__device__    global   grid + host
+cudaMalloc    global   grid + host
+__constant__  constant grid, read-only</pre>
+<p>How many values: threadIdx differs in a block; blockIdx same in a block; blockDim, gridDim one value. Copies: local per thread, shared per block. &lt;&lt;&lt;(4,2),(16,8)&gt;&gt;&gt;: 1024 local, 8 shared copies.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="5">
-<h3>5. Barrier rules</h3>
-<pre class="copy-sheet-code">__syncthreads(): sadece blok içi
-bloktaki HERKES ulaşmalı:
- if içinde / erken return / thread'e
- bağlı tur sayılı döngü = TANIMSIZ
-yükle -&gt; sync -&gt; kullan -&gt; sync -&gt; yükle
-bloklar arası: kernel sınırı / atomic</pre>
-<p>A barrier does not prevent races: many threads writing one place = atomicAdd.</p>
+<h3>5. Tiled matmul (T×T)</h3>
+<pre class="copy-sheet-code">__shared__ float Ms[T][T];
+__shared__ float Ns[T][T];
+int Row = by*T + ty;
+int Col = bx*T + tx;
+float sum = 0;
+for (int m = 0; m &lt; W/T; m++) {
+    Ms[ty][tx] = M[Row*W + m*T + tx];
+    Ns[ty][tx] = N[(m*T + ty)*W + Col];
+    __syncthreads();
+    for (int k = 0; k &lt; T; k++) {
+        sum += Ms[ty][k] * Ns[k][tx];
+    }
+    __syncthreads();
+}
+P[Row*W + Col] = sum;</pre>
+<p>1st sync: the tile is full. 2nd sync: nobody overwrites the tile while others still read it.</p>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="6">
-<h3>6. Tiled matmul + rewriting with shared memory</h3>
-<pre class="copy-sheet-code">__shared__ float Ms[T][T], Ns[T][T];  Row=by*T+ty; Col=bx*T+tx;
-for(m=0; m&lt;W/T; m++){ Ms[ty][tx]=M[Row*W + m*T+tx]; Ns[ty][tx]=N[(m*T+ty)*W + Col];
-  __syncthreads();  for(k=0;k&lt;T;k++) sum+=Ms[ty][k]*Ns[k][tx];  __syncthreads(); }   P[Row*W+Col]=sum;
-CGMA naive 1 -&gt; T ; BXxBY blok azalma = 2*BX*BY/(BX+BY) ; stencil R: (B+2R) okuma / B çıktı ; sınırda 0 yükle</pre>
-<p>Recipe: find reused data, load once (halo), sync, compute from shared; second sync if the tile is reloaded.</p>
+<section class="copy-sheet-card" data-copy-card="6">
+<h3>6. Barriers, tiling numbers</h3>
+<pre class="copy-sheet-code">__syncthreads(): block only;
+EVERY thread of the block must reach it
+inside if / early return = UNDEFINED
+across blocks: kernel boundary / atomic
+
+CGMA = FLOP / global access
+naive 1  -&gt;  tiled T
+GFLOPS &lt;= (BW / 4 B) * CGMA
+reads: naive 2W^3, tiled 2W^3/T
+phases = W/T; shared = 2*T*T*4 B
+BXxBY: reduction 2*BX*BY/(BX+BY)
+stencil R: (B+2R) reads / B outputs</pre>
+<p>G80: 86.4 GB/s / 4 = 21.6 G floats/s → naive 21.6 GFLOPS (6%), T = 16 → 345.6.</p>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="7">
+<section class="copy-sheet-card" data-copy-card="7">
 <h3>7. Warp divergence</h3>
-<pre class="copy-sheet-code">warp w = id 32w..32w+31 ; koşul warp içinde hem T hem F -&gt; iki dal SIRAYLA, her geçişte o dalın thread'leri aktif
-128 thr: t%2 -&gt; 4 warp (16/16) ; t&lt;40 -&gt; 1 warp (8/24) ; t/32==k -&gt; 0 ; t%32&lt;20 -&gt; 4 (20/12)
-verim = aktif / (geçiş*32) ; farklı warp'ların farklı dalı divergence DEĞİL ; predication: kısa dal maskelenir</pre>
-<p>In a 16x16 block tx&lt;8 -&gt; 8 warps diverge; ty&lt;8 -&gt; 0.</p>
-</section>
-<section class="copy-sheet-card wide" data-copy-card="8">
-<h3>8. Worked example: resources + transpose</h3>
-<pre class="copy-sheet-code">&lt;&lt;&lt;(10,8),(16,16)&gt;&gt;&gt;, 32 reg/thr, 12KB shm; SM: 2048 thr, 64 warp, 32 blok, 64K reg, 96KB, 20 SM
-grid: 256 thr/blok, 8 warp/blok, 80 blok, 20480 thr, 640 warp
-SM: thr 8, warp 8, reg 65536/8192=8, shm 96/12=8 -&gt; 8 blok = 64 warp = %100 ; 160 blok/dalga -&gt; 1 dalga
-transpose: tile[ty][tx]=in[y*W+x]; sync; x=by*T+tx; y=bx*T+ty; out[y*H+x]=tile[tx][ty]  ([T][T+1] ile conflict yok)</pre>
-<p>With 16KB shared: 96/16=6 blocks -&gt; 48 warps -&gt; 75% (shared limits).</p>
+<pre class="copy-sheet-code">warp w = id 32w .. 32w+31
+T and F inside one warp -&gt; both paths
+IN TURN, only that path active
+efficiency = active / (passes * 32)
+
+128 thr (4 warps):
+t%2      -&gt; 4 warps (16/16)
+t&lt;40     -&gt; 1 warp (8/24)
+t/32==k  -&gt; 0
+t%32&lt;20  -&gt; 4 warps (20/12)
+16x16 block: tx&lt;8 -&gt; 8, ty&lt;8 -&gt; 0
+N=100000, block 256: last block
+99840.., 160 = 5*32 -&gt; 0 warps</pre>
+<p>Different warps taking different paths is not divergence. Short branches are masked with predication.</p>
 </section>
 </div>
 <footer class="copy-sheet-foot">1/2 · Coordinates and resources first, then trace the code.</footer>
 </article>
 <article class="copy-sheet-page" data-sheet="back">
-<header class="copy-sheet-page-head"><strong>BACK · MEMORY, REDUCTION, SHUFFLE, STREAMS</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>BACK · COALESCING, BANKS, REDUCTION, SHUFFLE, STREAMS</strong><span>BİL 455/533 · Final</span></header>
 <div class="copy-sheet-grid">
-<section class="copy-sheet-card" data-copy-card="9">
+<section class="copy-sheet-card" data-copy-card="8">
 <h3>8. Coalescing (global)</h3>
-<pre class="copy-sheet-code">32/64/128 B hizalı segment
-verim = istenen / taşınan
-a[i] 128B ; a[i+1] +1 seg ; a[2i] %50
-sütun a[i*W] -&gt; 32 seg %12.5
-threadIdx.x çarpansız &amp; EN SAĞDA
-pitch BAYT: (char*)p + r*pitch
-256B hizalama: 700B -&gt; 768</pre>
-<p>Transpose: naive write strided; shared tile -&gt; both coalesced.</p>
+<pre class="copy-sheet-code">32 B aligned segments; address a(t)
+segments = count of distinct floor(a(t)/32)
+efficiency = wanted / (32 * segments)
+float a[s*i]: s=1 -&gt; 4  s=2 -&gt; 8
+  s=4 -&gt; 16   s&gt;=8 -&gt; 32 (12.5%)
+a[i+1] -&gt; 5   a[0] -&gt; 1 (broadcast)
+AoS {x,y,z}.x -&gt; 12 segs (33%); SoA 100%
+threadIdx.x with no factor, RIGHTMOST
+pitch = ceil(rowB/256)*256  (BYTES)
+(float*)((char*)p + r*pitch) + c</pre>
+<p>Test code: time a copy kernel while changing the offset/stride; time jumps when a segment boundary is crossed.</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="10">
+<section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Shared bank conflicts</h3>
-<pre class="copy-sheet-code">bank = (bayt/4) % 32
-aynı bank farklı kelime = conflict
-aynı kelime = yayın (conflict yok)
-s[k*t]: derece = EBOB(k,32)
-tile[32][32]: sütun -&gt; 32-yollu
-tile[32][33]: bank=(r+c)%32 -&gt; yok
-padding köşegeni bozar: 2-yollu</pre>
-<p>No warp switch while waiting on shared: a conflict slows down directly.</p>
+<pre class="copy-sheet-code">32 banks, 4 B per bank (32*4 = 128 B)
+bank = (byte/4) % 32 = index % 32
+same bank, different word = conflict
+same word = broadcast (no conflict)
+n-way -&gt; bandwidth / n
+s[k*t]: degree = gcd(k, 32)
+  k=2 -&gt; 2   k=8 -&gt; 8   odd k -&gt; none
+tile[32][32] column -&gt; 32-way (1/32)
+tile[32][33]: bank (r+c)%32 -&gt; none
+L1 + shared: same SRAM (16-128 KB)</pre>
+<p>Coalescing is about global memory, banks about shared. No warp switch hides a conflict.</p>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="11">
-<h3>10. Memory map (texture NOT on the final)</h3>
-<pre class="copy-sheet-code">register: thread, ~1 çevrim | shared: blok, on-chip, bank | local: thread ama DRAM (dinamik indeksli dizi, spill)
-global: grid+host, 400-600 çevrim, coalescing | constant: 64KB, host yazar, herkes AYNI adres -&gt; yayın, farklı adres -&gt; sıra
-derleme: .cu-&gt;PTX-&gt;ptxas-&gt;SASS(cubin) ; cubin X.y sadece X.z (z&gt;=y) ; yeni GPU için PTX göm (JIT) ; --ptxas-options=-v</pre>
+<section class="copy-sheet-card wide" data-copy-card="10">
+<h3>10. Reduction (Lecture 8)</h3>
+<pre class="copy-sheet-code">array -&gt; one value; operator associative, commutative, with identity (+: 0, *: 1, max: -inf)
+N elements: log2N steps, N-1 ops; one block N/2 threads (at most 2048 elements)
+Simple: i=2t, stride 1,2,4..; if (t % stride == 0)  -&gt; W = N/64 warps: 6W-1 warp-steps (N=256: 23)
+Convergent: i=t, stride B..1; if (t &lt; stride) -&gt; contiguous, coalesced; last 5 steps 1 warp
+Segmented: N/(2B) blocks, seg = 2*B*blockIdx.x;  coarsening C: N/(C*2B) blocks, serial for first</pre>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="12">
-<h3>11. Reduction (Lecture 8)</h3>
-<pre class="copy-sheet-code">N eleman: log2N adım, N-1 işlem, ort. paralellik (N-1)/log2N ; tek blok: N/2 thread (max 2048 eleman)
-Simple: i=2t; stride=1,2,4..; if(t%stride==0)  -&gt; çok divergence + dağınık erişim (N=256: 23 warp-adımı)
-Convergent: i=t; stride=blockDim.x../2; if(t&lt;stride) -&gt; aktifler ardışık; sadece son 5 adım (stride&lt;32) diverge, coalesced
-Shared: input_s[t]=in[t]+in[t+B]; for(stride=B/2..){ __syncthreads(); if(t&lt;stride) input_s[t]+=input_s[t+stride]; }
-Segment: segment=2*blockDim.x*blockIdx.x ; t==0 -&gt; atomicAdd(out, input_s[0])  (out önce 0)
-Coarsening: her thread önce COARSE*2 elemanı seri toplar ; blok sayısı COARSE kat azalır</pre>
+<section class="copy-sheet-card" data-copy-card="11">
+<h3>11. Shared reduction kernel</h3>
+<pre class="copy-sheet-code">__shared__ float input_s[B];
+int seg = 2*B*blockIdx.x;
+int i = seg + threadIdx.x;
+int t = threadIdx.x;
+input_s[t] = in[i] + in[i + B];
+for (int s = B/2; s &gt;= 1; s /= 2) {
+    __syncthreads();
+    if (t &lt; s) {
+        input_s[t] += input_s[t + s];
+    }
+}
+if (t == 0) {
+    atomicAdd(out, input_s[0]);
+}</pre>
+<p>One sync at the top of the loop is enough (instead of the midterm's 2). Set out to 0 first. atomicAdd: int, unsigned, float, double (CC 6.0+); faster in shared than in global.</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="13">
+<section class="copy-sheet-card" data-copy-card="12">
 <h3>12. Warp shuffle</h3>
-<pre class="copy-sheet-code">mask = 0xffffffff (hepsi)
-__shfl_sync(m,v,src)   src lane'den
+<pre class="copy-sheet-code">mask: 32 bits, participating lanes
+  0xffffffff = all
+__shfl_sync(m,v,src)    from lane src
 __shfl_up_sync(m,v,d)   lane i-d
 __shfl_down_sync(m,v,d) lane i+d
-  (i+d&gt;=32 ise KENDİ değeri)
+  (out of range -&gt; its OWN value)
 __shfl_xor_sync(m,v,x)  lane i^x
-for(o=16;o&gt;0;o/=2) v+=__shfl_down_sync(m,v,o);
- -&gt; 5 adım, sonuç lane 0 ; xor -&gt; herkes</pre>
-<p>Block: warp shuffle -&gt; sdata[warpID] -&gt; __syncthreads -&gt; warp 0 shuffle -&gt; atomicAdd. ballot, activemask, syncwarp.</p>
+__ballot_sync(m,p): bit mask of the
+  lanes where p is true
+for (int o = 16; o &gt; 0; o /= 2) {
+    v += __shfl_down_sync(m, v, o);
+}
+-&gt; 5 steps, result in lane 0; xor -&gt; all</pre>
+<p>Benefit: no shared memory, no __syncthreads, register to register. Block: warp sums → sdata[warpID] → sync → warp 0 shuffle → atomicAdd. Not on old GPUs (before Kepler).</p>
+</section>
+<section class="copy-sheet-card" data-copy-card="13">
+<h3>13. Streams</h3>
+<pre class="copy-sheet-code">cudaMallocHost(&amp;h, b);   // pinned
+cudaStream_t s;
+cudaStreamCreate(&amp;s);
+cudaMemcpyAsync(d, h, b, H2D, s);
+k&lt;&lt;&lt;g, blk, 0, s&gt;&gt;&gt;(...);
+cudaMemcpyAsync(h, d, b, D2H, s);
+cudaStreamSynchronize(s);
+T_serial = H + K + D
+k chunks: h=H/k, c=K/k, d=D/k
+T = h+c+d + (k-1)*max(h,c,d)
+lower bound max(H,K,D)</pre>
+<p>One stream is ordered, different ones overlap. Pageable / cudaMemcpy / default stream → no overlap. No CUDA calls in a callback.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="14">
-<h3>13. Streams</h3>
-<pre class="copy-sheet-code">cudaMallocHost(&amp;h,b) // pinned; cudaFreeHost
-cudaStream_t s; cudaStreamCreate(&amp;s);
-cudaMemcpyAsync(d,h,b,H2D,s);
-k&lt;&lt;&lt;g,blk,0,s&gt;&gt;&gt;(...);
-cudaMemcpyAsync(h,d,b,D2H,s);
-cudaStreamSynchronize(s) / DeviceSync
-T_seri = H+K+D
-T ~ h+c+d + (k-1)*max(h,c,d)</pre>
-<p>One stream is ordered, different streams overlap. Pageable memory / cudaMemcpy / default stream -&gt; no overlap. cudaLaunchHostFunc: no CUDA calls in the callback. cudaMallocManaged: one pointer, sync before reading.</p>
-</section>
-<section class="copy-sheet-card wide" data-copy-card="15">
 <h3>14. Common traps</h3>
-<pre class="copy-sheet-code">x'i satır yapmak (coalescing biter) | cudaMalloc'a eleman sayısı | ikinci __syncthreads()'i unutmak | if içinde bariyer
-coalescing (global) ile bank conflict (shared) karışmaz | shfl_down aralık dışı = kendi değeri (0 değil)
-semafor değil: bariyer yarışı önlemez -&gt; atomicAdd | atomicAdd çıktısı önce 0 | cudaMemcpy varsayılan stream'de kernel'i bekler
-stream: pinned + Async + farklı stream + her chunk'tan sonra sync YOK | hata 'yanlış satırda': launch + sync kontrol et</pre>
+<pre class="copy-sheet-code">making x the row -&gt; no coalescing
+element count to cudaMalloc (BYTES!)
+forgetting the 2nd __syncthreads()
+a barrier inside if
+pitch is bytes: float* + r*pitch wrong
+shfl_down outside = own value, not 0
+grid-stride: ceil(N/(gx*bx)) passes
+barriers do not stop races -&gt; atomicAdd
+set the atomicAdd output to 0 first
+cudaMemcpy waits for the kernel
+errors: check launch AND sync</pre>
 </section>
 </div>
 <footer class="copy-sheet-foot">2/2 · The exam is entirely CUDA. Good luck!</footer>

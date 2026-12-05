@@ -112,14 +112,20 @@ __global__ void tour(const float* in, float* out, int n, int k)
     int i = blockIdx.x * blockDim.x + threadIdx.x;   // REGISTER: every thread has its own i
     float acc = 0.0f;                           // REGISTER
     float hist[64];                             // may be LOCAL: large, indexed at run time
-    for (int j = 0; j < 64; j++) hist[j] = j;
+    for (int j = 0; j &lt; 64; j++) {
+        hist[j] = j;
+    }
 
-    tile[threadIdx.x] = (i < n) ? in[i] : 0.0f; // GLOBAL read (consecutive i → coalesced) → SHARED write
+    tile[threadIdx.x] = (i &lt; n) ? in[i] : 0.0f; // GLOBAL read (consecutive i → coalesced) → SHARED write
     __syncthreads();                            // everyone must have written before shared memory is used
     float left = tile[(threadIdx.x + 255) % 256];    // SHARED read: a value another thread wrote
-    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k & 63];   // CONSTANT: same address for all → broadcast
-    if (i < n) out[i] = acc;                    // GLOBAL write (coalesced)
-    if (i == 0) total = acc;                    // GLOBAL
+    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k &amp; 63];   // CONSTANT: same address for all → broadcast
+    if (i &lt; n) {  // GLOBAL write (coalesced)
+        out[i] = acc;
+    }
+    if (i == 0) {  // GLOBAL
+        total = acc;
+    }
 }
 </pre>
 

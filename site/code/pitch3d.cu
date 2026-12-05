@@ -11,14 +11,17 @@ __global__ void MyKernel(cudaPitchedPtr devPitchedPtr, int width, int height, in
         char* slice = devPtr + z * slicePitch;
         for (int y = 0; y < height; ++y) {
             float* row = (float*)(slice + y * pitch);
-            for (int x = 0; x < width; ++x) { float element = row[x]; }
+            for (int x = 0; x < width; ++x) {
+                float element = row[x];
+            }
         }
     }
 }
 
 // A checking kernel: element (x, y, z) = 100*z + y, one thread per (y, z) row.
 __global__ void fill(cudaPitchedPtr p, int width, int height, int depth) {
-    int y = threadIdx.x, z = blockIdx.x;
+    int y = threadIdx.x;
+    int z = blockIdx.x;
     if (y < height && z < depth) {
         float* row = (float*)((char*)p.ptr + z * p.pitch * height + y * p.pitch);
         for (int x = 0; x < width; ++x)
@@ -27,7 +30,9 @@ __global__ void fill(cudaPitchedPtr p, int width, int height, int depth) {
 }
 
 int main() {
-    int width = 64, height = 64, depth = 64;
+    int width = 64;
+    int height = 64;
+    int depth = 64;
     cudaExtent extent = make_cudaExtent(width * sizeof(float), height, depth);   // width in BYTES
     cudaPitchedPtr devPitchedPtr;
     cudaMalloc3D(&devPitchedPtr, extent);

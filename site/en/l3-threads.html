@@ -171,11 +171,21 @@ int main() {
   </tbody>
 </table>
 <pre class="code" data-run="semaphore.cpp" data-run-note="Pseudocode; the runnable version is the same semaphore written with std::atomic (at most 3 threads inside)." data-title="Semaphore (logical) implementation">
-acquire() {                       release() {
-    while (1) {                       atomic { count++; return; }
-        atomic {                  }
-            if (count > 0) { count--; return; }
+acquire() {
+    while (1) {
+        atomic {
+            if (count &gt; 0) {
+                count--;
+                return;
+            }
         }
+    }
+}
+
+release() {
+    atomic {
+        count++;
+        return;
     }
 }
 </pre>
