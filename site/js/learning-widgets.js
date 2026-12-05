@@ -440,19 +440,23 @@ function mountPitch(root){
 }
 function mountCoalesce(root){
  const p=lesson(root,lang("Warp bellek istekleri: şerit → segment","Warp memory requests: lane → segment"),
-  lang("32 lane'in adreslerini ve 32 B segmentlerini incele. Üzerine geldiğin lane'in segmenti vurgulanır; kodda stride satırına gelerek erişimleri karşılaştır.",
-    "Inspect 32 lane addresses and 32 B segments. Hover a lane to highlight its segment, and inspect the strided access in code."),[
+  lang("Üstte warp'ın 32 thread'i (lane), altta bellek. Her lane bir float (4 B) okur; bellek 32 B'lık segmentler hâlinde taşınır (her segment 8 float). Lane'in rengi gittiği segmentin rengidir. Altta dolu kutu = istenen float, boş kutu = taşınan ama kullanılmayan float. Stride ve offset'i değiştirip segment sayısının nasıl değiştiğine bak.",
+    "Top: the warp's 32 threads (lanes); bottom: memory. Every lane reads one float (4 B); memory moves in 32 B segments (8 floats each). A lane's colour is the colour of the segment it hits. Below, a filled box = a float that was asked for, an empty box = a float moved but not used. Change stride and offset and watch the segment count."),[
   {role:"lane",code:"int lane = threadIdx.x; // one warp, lanes 0..31"},
   {role:"address",code:"float x = a[offset + lane * stride];"},
   {role:"segment",code:"// aligned 32-byte segments touched by the warp"}
  ]);
- const s={stride:1,offset:0,pinned:4,hover:null,role:null,hoverGrace:createHoverGrace()};
- const stride=options("stride",[[1,"1"],[2,"2"],[8,"8"],[1024,"1024"]],1,v=>{s.stride=Number(v);render();});
- const offset=number("offset",0,0,8,v=>{s.offset=v;render();});
+ const s={stride:1,offset:0,pinned:0,hover:null,role:null,hoverGrace:createHoverGrace()};
+ const stride=options("stride",[[1,"1"],[2,"2"],[4,"4"],[8,"8"],[32,"32"],[1024,"1024"]],1,v=>{s.stride=Number(v);render();});
+ const offset=number("offset",0,0,31,v=>{s.offset=v;render();});
  p.controls.append(stride.el,offset.el);
- const lanes=elt("div","learning-lanes");p.figure.append(lanes);
+ const cap1=elt("p","learning-cap",lang("1 · Warp: 32 lane (renk = gittiği segment, altta okuduğu eleman)","1 · Warp: 32 lanes (colour = segment it hits, below: the element it reads)"));
+ const lanes=elt("div","learning-lanes");
+ const cap2=elt("p","learning-cap",lang("2 · Bellek: warp'ın dokunduğu 32 B segmentler (kutu = 1 float, içindeki sayı = onu isteyen lane)","2 · Memory: the 32 B segments the warp touches (box = 1 float, number = the lane that asked for it)"));
+ const mem=elt("div","learning-mem");
+ p.figure.append(cap1,lanes,cap2,mem);
  const btns=Array.from({length:32},(_,i)=>{
-   const b=h("button",{type:"button",class:"learning-lane"},String(i));
+   const b=h("button",{type:"button",class:"learning-lane"},"");
    b.addEventListener("mouseenter",()=>s.hoverGrace.enter(()=>{s.hover=i;render();}));
    b.addEventListener("mouseleave",()=>s.hoverGrace.leave(()=>{s.hover=null;render();}));
    b.addEventListener("focus",()=>s.hoverGrace.enter(()=>{s.hover=i;render();}));
@@ -461,23 +465,44 @@ function mountCoalesce(root){
    lanes.append(b);return b;
  });
  p.onCode(v=>{s.role=v;render();});
+ const color=(seg,order)=>`var(--s${(order.indexOf(seg)%4)+1})`;
  function render(){
-   const x=warpSegments(s.stride,s.offset),lane=s.hover??s.pinned,
-     segment=Math.floor(x.addresses[lane]/32);
+   const x=warpSegments(s.stride,s.offset),lane=s.hover??s.pinned;
+   const segOf=x.addresses.map(a=>Math.floor(a/32));
+   const order=[...new Set(segOf)].sort((m,n)=>m-n);
+   const segment=segOf[lane];
    btns.forEach((b,i)=>{
-     const seg=Math.floor(x.addresses[i]/32);
-     b.className="learning-lane"+(i===s.pinned?" is-pinned":"")+
-       (i===lane?" is-active":"")+(seg===segment?" is-same-segment":"");
+     const seg=segOf[i];
+     b.className="learning-lane"+(i===s.pinned?" is-pinned":"")+(i===lane?" is-active":"")+(seg===segment?" is-same-segment":"");
+     b.style.setProperty("--seg",color(seg,order));
+     b.replaceChildren(h("span",{class:"learning-lane-n"},String(i)),h("span",{class:"learning-lane-e"},`a[${s.offset+i*s.stride}]`));
      b.title=`lane ${i}: a[${s.offset+i*s.stride}], byte ${x.addresses[i]}, segment ${seg}`;
      b.setAttribute("aria-pressed",i===s.pinned?"true":"false");
    });
+   mem.replaceChildren();
+   order.forEach((seg,k)=>{
+     if(k>0&&seg!==order[k-1]+1)mem.append(h("span",{class:"learning-mem-gap","aria-hidden":"true"},"⋯"));
+     const card=elt("div","learning-seg"+(seg===segment?" is-same-segment":""));
+     card.style.setProperty("--seg",color(seg,order));
+     card.append(h("span",{class:"learning-seg-h"},lang(`segment ${seg} · bayt ${seg*32}–${seg*32+31}`,`segment ${seg} · bytes ${seg*32}–${seg*32+31}`)));
+     const slots=elt("div","learning-slots");
+     for(let w=0;w<8;w++){
+       const who=segOf.findIndex((sg,i)=>sg===seg&&(x.addresses[i]%32)/4===w);
+       const slot=h("span",{class:"learning-slot"+(who>=0?" is-used":"")+(who===lane?" is-active":"")},who>=0?String(who):"");
+       slots.append(slot);
+     }
+     card.append(slots);mem.append(card);
+   });
+   const eff=Math.round(1000*128/x.bytes)/10;
+   const fmt=v=>lang(String(v).replace(".",","),String(v));
    p.light(s.role?[s.role]:s.hover!==null?["lane","address","segment"]:[]);
-   p.setFacts(text(lang("Seçili lane / eleman","Selected lane / element"),`${lane} / ${s.offset+lane*s.stride}`),
-     text(lang("Adres / segment","Byte address / segment"),`${x.addresses[lane]} / ${segment}`),
-     text(lang("Dokunulan 32 B segment","32 B segments touched"),x.segments),
-     text(lang("32 B cinsinden trafik","Traffic at 32 B granularity"),`${x.bytes} B`),
-     elt("p","learning-note",lang("Adresler 32 B hizalı bir tabandan itibaren hesaplanır. Bu, veri yolu işlemlerinin öğretimsel alt sınır modelidir; donanım zamanlaması değildir.",
-       "Addresses are relative to a 32 B-aligned base. This is a teaching model of accessed segments, not a hardware timing prediction.")));
+   const k=s.offset+lane*s.stride;
+   p.setFacts(text(lang("Seçili lane → eleman → bayt → segment","Selected lane → element → byte → segment"),`${lane} → a[${k}] → ${k}·4 = ${x.addresses[lane]} → ⌊${x.addresses[lane]}/32⌋ = ${segment}`),
+     text(lang("İstenen","Asked for"),"32 · 4 B = 128 B"),
+     text(lang("Taşınan","Moved"),`${x.segments} segment · 32 B = ${x.bytes} B`),
+     text(lang("Verim","Efficiency"),`128 / ${x.bytes} = `+lang(`%${fmt(eff)}`,`${eff}%`)),
+     elt("p","learning-note",lang("Kural: stride s için segment sayısı min(32, 4·s); offset 8'in katı değilse 4 yerine 5 segment. Adresler 32 B hizalı bir tabandan itibaren; bu bir öğretim modelidir, donanım zamanlaması değil.",
+       "Rule: for stride s the segment count is min(32, 4·s); an offset that is not a multiple of 8 gives 5 segments instead of 4. Addresses are relative to a 32 B-aligned base; this is a teaching model, not a hardware timing.")));
  }
  render();
 }
