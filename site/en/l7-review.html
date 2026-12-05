@@ -36,11 +36,378 @@
 <p><strong>1.</strong> Complete the unchecked call <code>k&lt;&lt;&lt;g, b&gt;&gt;&gt;(…);</code>. What is the difference between Peek and Get?</p>
 <div class="hint"><p>First clear/check earlier errors (<code>cudaGetLastError()</code>), launch, <code>cudaError_t launch = cudaGetLastError();</code> (configuration/parameter errors), then <code>cudaError_t run = cudaDeviceSynchronize();</code> (execution errors); if either is not <code>cudaSuccess</code>, report and stop. Get reads and resets, Peek does not reset.</p></div>
 <p><strong>2.</strong> In a 128-thread 1D block, how many warps diverge for <code>if (threadIdx.x &lt; 40)</code> and for <code>if (threadIdx.x % 4 == 0)</code>?</p>
-<div class="hint"><p><code>&lt; 40</code>: warp 0 all true, warp 1 (32–63) mixed, warps 2–3 all false → <strong>1</strong>. <code>% 4 == 0</code>: 8 true, 24 false in every warp → <strong>4</strong> (all).</p></div>
+<div class="hint"><p><code>&lt; 40</code>: warp 0 all true, warp 1 (32–63) mixed, warps 2–3 all false → <strong>1</strong>. <code>% 4 == 0</code>: 8 true, 24 false in every warp → <strong>4</strong> (all).</p>
+<figure class="memmap" role="img" aria-label="Warp divergence diagram">
+<p class="fig-label"><span>Diagram</span> Two conditions, a 128-thread block</p>
+<p class="fig-how">Each row is a warp, each square a thread (the number on the left is the first threadIdx). Red frame: the warp has both paths.</p>
+<div class="oc-scroll"><svg viewBox="0 8 760 298" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrw3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="26">if (threadIdx.x &lt; 40)</text>
+<text class="oc-s" x="10" y="53" style="fill:var(--text)">warp 0</text>
+<text class="oc-s" x="86" y="53" text-anchor="end" style="font-size:10px">0</text>
+<rect class="oc-blk" x="92.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="125.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="141.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="158.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="191.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="207.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="224.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="240.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="257.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="273.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="290.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="306.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="323.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="339.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="356.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="372.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="389.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="405.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="422.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="438.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="455.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="471.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="488.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="504.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="521.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="537.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="554.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="570.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="587.0" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="603.5" y="38.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-ok" x="630.0" y="53">one path</text>
+<text class="oc-s" x="10" y="77" style="fill:var(--text)">warp 1</text>
+<text class="oc-s" x="86" y="77" text-anchor="end" style="font-size:10px">32</text>
+<rect class="oc-blk" x="92.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="125.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="141.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="158.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="191.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="207.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="224.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="240.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="306.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="372.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="438.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="504.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="570.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="62.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-hot" x="89.0" y="59.0" width="532.0" height="25.0" rx="4"/>
+<text class="oc-r" x="630.0" y="77">diverges: 2 passes</text>
+<text class="oc-s" x="10" y="101" style="fill:var(--text)">warp 2</text>
+<text class="oc-s" x="86" y="101" text-anchor="end" style="font-size:10px">64</text>
+<rect class="oc-blk" x="92.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="108.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="174.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="240.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="306.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="372.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="438.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="504.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="570.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="86.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-ok" x="630.0" y="101">one path</text>
+<text class="oc-s" x="10" y="125" style="fill:var(--text)">warp 3</text>
+<text class="oc-s" x="86" y="125" text-anchor="end" style="font-size:10px">96</text>
+<rect class="oc-blk" x="92.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="108.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="174.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="240.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="306.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="372.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="438.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="504.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="570.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="110.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-ok" x="630.0" y="125">one path</text>
+<text class="oc-t" x="10" y="160">if (threadIdx.x % 4 == 0)</text>
+<text class="oc-s" x="10" y="187" style="fill:var(--text)">warp 0</text>
+<text class="oc-s" x="86" y="187" text-anchor="end" style="font-size:10px">0</text>
+<rect class="oc-blk" x="92.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="240.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="306.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="372.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="438.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="504.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="570.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="172.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-hot" x="89.0" y="169.0" width="532.0" height="25.0" rx="4"/>
+<text class="oc-r" x="630.0" y="187">diverges: 2 passes</text>
+<text class="oc-s" x="10" y="211" style="fill:var(--text)">warp 1</text>
+<text class="oc-s" x="86" y="211" text-anchor="end" style="font-size:10px">32</text>
+<rect class="oc-blk" x="92.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="240.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="306.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="372.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="438.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="504.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="570.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="196.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-hot" x="89.0" y="193.0" width="532.0" height="25.0" rx="4"/>
+<text class="oc-r" x="630.0" y="211">diverges: 2 passes</text>
+<text class="oc-s" x="10" y="235" style="fill:var(--text)">warp 2</text>
+<text class="oc-s" x="86" y="235" text-anchor="end" style="font-size:10px">64</text>
+<rect class="oc-blk" x="92.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="240.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="306.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="372.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="438.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="504.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="570.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="220.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-hot" x="89.0" y="217.0" width="532.0" height="25.0" rx="4"/>
+<text class="oc-r" x="630.0" y="235">diverges: 2 passes</text>
+<text class="oc-s" x="10" y="259" style="fill:var(--text)">warp 3</text>
+<text class="oc-s" x="86" y="259" text-anchor="end" style="font-size:10px">96</text>
+<rect class="oc-blk" x="92.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="108.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="125.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="141.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="158.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="174.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="191.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="207.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="224.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="240.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="257.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="273.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="290.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="306.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="323.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="339.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="356.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="372.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="389.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="405.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="422.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="438.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="455.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="471.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="488.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="504.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="521.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="537.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="554.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="570.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="587.0" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="603.5" y="244.0" width="14.5" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-hot" x="89.0" y="241.0" width="532.0" height="25.0" rx="4"/>
+<text class="oc-r" x="630.0" y="259">diverges: 2 passes</text>
+<rect class="oc-blk" x="92.0" y="282.0" width="14.0" height="14.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="112" y="294" style="fill:var(--text)">condition true (if path)</text>
+<rect class="oc-blk" x="285.6" y="282.0" width="14.0" height="14.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="305.6" y="294" style="fill:var(--text)">false (else path)</text>
+</svg></div>
+<figcaption>The range condition (< 40) splits only the warp holding the boundary: 1 warp. The modulo condition mixes true and false inside every warp: all 4 warps diverge. Aligning the condition to warps (e.g. threadIdx.x / 32) avoids divergence.</figcaption>
+</figure>
+</div>
 <p><strong>3.</strong> How is predication different from prediction? Why is <code>#pragma unroll 4</code> not always faster?</p>
 <div class="hint"><p>Prediction (CPU) guesses the branch and executes speculatively, rolling back if wrong. Predication (GPU) does not skip instructions; it masks them with a per-thread predicate, and false ones neither write results nor read operands. Unrolling reduces loop control but increases code size and register usage; register spills or lower occupancy can erase the gain.</p></div>
 <p><strong>4.</strong> A program reports "illegal memory access" at a <code>cudaMemcpy</code> call, but the <code>cudaMemcpy</code> parameters are correct. Why?</p>
-<div class="hint"><p>The error most likely happened in the previous <strong>kernel</strong> (asynchronously). A kernel launch returns no error; the error was reported at the next unrelated call, here the <code>cudaMemcpy</code>. Checking the return value of <code>cudaDeviceSynchronize()</code> right after the kernel shows the error in the right place.</p></div>
+<div class="hint"><p>The error most likely happened in the previous <strong>kernel</strong> (asynchronously). A kernel launch returns no error; the error was reported at the next unrelated call, here the <code>cudaMemcpy</code>. Checking the return value of <code>cudaDeviceSynchronize()</code> right after the kernel shows the error in the right place.</p>
+<figure class="memmap" role="img" aria-label="Asynchronous error timeline">
+<p class="fig-label"><span>Diagram</span> An asynchronous error: where it happens and where it shows up</p>
+<p class="fig-how">Two lanes: the host's calls on top, the GPU's work below; time runs left to right.</p>
+<div class="oc-scroll"><svg viewBox="0 14 760 192" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="56">host (CPU)</text>
+<text class="oc-t" x="10" y="136">device (GPU)</text>
+<line x1="110.0" y1="66.0" x2="710.0" y2="66.0" style="stroke:var(--border)"/>
+<line x1="110.0" y1="146.0" x2="710.0" y2="146.0" style="stroke:var(--border)"/>
+<rect class="oc-blk" x="110.0" y="40.0" width="96.0" height="30.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 35%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="158.0" y="59" text-anchor="middle" style="font-family:var(--mono,monospace);font-size:11px;fill:var(--text)">k&lt;&lt;&lt;g, b&gt;&gt;&gt;</text>
+<text class="oc-ok" x="158" y="30" text-anchor="middle">returns at once, no error</text>
+<rect class="oc-blk" x="218.0" y="40.0" width="132.0" height="30.0" rx="3" style="fill:color-mix(in srgb,var(--text-2) 35%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-s" x="284.0" y="59" text-anchor="middle" style="font-family:var(--mono,monospace);font-size:11px;fill:var(--text)">other host work</text>
+<rect class="oc-blk" x="362.0" y="40.0" width="288.0" height="30.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 35%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="506.0" y="59" text-anchor="middle" style="font-family:var(--mono,monospace);font-size:11px;fill:var(--text)">cudaMemcpy(…)</text>
+<text class="oc-s" x="506" y="30" text-anchor="middle" style="fill:var(--text)">waits for the kernel to finish</text>
+<rect class="oc-blk" x="134.0" y="120.0" width="396.0" height="30.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="332.0" y="139" text-anchor="middle" style="font-family:var(--mono,monospace);font-size:11px;fill:var(--text)">kernel</text>
+<path d="M330 112 l16 16 M346 112 l-16 16" style="stroke:var(--s8);stroke-width:3"/>
+<text class="oc-r" x="338" y="176" text-anchor="middle">illegal memory access (the error happens here)</text>
+<line class="oc-ln" x1="134.0" y1="72.0" x2="134.0" y2="118.0" marker-end="url(#oc-arrae)" style="stroke-dasharray:3 3"/>
+<line class="oc-ln" x1="530.0" y1="120.0" x2="638.0" y2="72.0" marker-end="url(#oc-arrae)" style="stroke:var(--s8);stroke-width:2"/>
+<text class="oc-r" x="524" y="104" text-anchor="end">the error is reported here</text>
+<text class="oc-s" x="710" y="196" text-anchor="end">time →</text>
+</svg></div>
+<figcaption>A kernel launch does not wait for the GPU to finish, so the error cannot be known at that moment. It comes back from the host's first call that waits for the GPU (here cudaMemcpy). Checking the return value of <code>cudaDeviceSynchronize()</code> right after the kernel shows the error in the right place.</figcaption>
+</figure>
+</div>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
