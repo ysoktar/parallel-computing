@@ -1074,9 +1074,9 @@ cudaFree(dA);                                         // 5) free</div>
 </svg></div>
 <figcaption>While warp 0 waits for memory the SM does not idle; it runs warp 1, which is ready. Switching warps is free (every warp's registers stay on the SM). If the bottom lane never empties, the latency is hidden. That needs enough warps on the SM, which is why occupancy matters.</figcaption>
 </figure>
-<div class="mfig"><p class="fig-label"><span>Diagram</span> Resource calculation: the formulas step by step</p><p class="fig-how">Three steps, top to bottom. The code in step 1 launches the worked example; the green numbers are its values: a block of 256 threads, 32 registers/thread, 12 KB shared; an SM with 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. ⌊ ⌋ means round down, ⌈ ⌉ round up.</p><div class="mflow"><div class="mcard c1"><span class="step">Step 1</span>
-<h4>Know the block (what you launch)</h4>
-<div class="formula-box" style="margin:0 0 10px;font-size:.82rem;white-space:pre;overflow-wrap:normal;overflow-x:auto">dim3 block(16, 16);              // bx = 16, by = 16, bz = 1   → 256 threads/block
+<div class="mfig"><p class="fig-label"><span>Diagram</span> Resource calculation: the formulas step by step</p><p class="fig-how">Steps from top to bottom. The code in step 0 launches the worked example; the green numbers are its values: a block of 256 threads, 32 registers/thread, 12 KB shared; an SM with 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. ⌊ ⌋ means round down, ⌈ ⌉ round up.</p><div class="mflow"><div class="mcard"><span class="step">Step 0</span>
+<h4>The code that launches the kernel: the numbers come from here</h4>
+<div class="formula-box" style="margin:0;font-size:.82rem;white-space:pre;overflow-wrap:normal;overflow-x:auto">dim3 block(16, 16);              // bx = 16, by = 16, bz = 1   → 256 threads/block
 dim3 grid(10, 8);                // gx = 10, gy = 8,  gz = 1   → 80 blocks
 kernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(...);    // grid first, then block
 
@@ -1084,6 +1084,8 @@ __global__ void kernel(...) {
     __shared__ float tile[3072]; // 3072 · 4 B = 12 KB shared/block   (Step 2)
     ...                          // registers/thread: the compiler tells you (32)
 }                                //   nvcc --ptxas-options=-v → "Used 32 registers"</div>
+</div><div class="arrow">↓</div><div class="mcard c1"><span class="step">Step 1</span>
+<h4>Count the block and the grid</h4>
 <div class="cols"><div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">one block</span>
 <div class="mrow"><span class="mx"><span class="v">thread</span><sub>block</sub> = <span class="v">bx</span> · <span class="v">by</span> · <span class="v">bz</span></span><span class="ex">= 16 · 16 · 1 = 256</span></div>
 <div class="mrow"><span class="mx"><span class="v">warp</span><sub>block</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>block</sub></span><span>32</span></span></span></span><span class="ex">= ⌈256/32⌉ = 8</span></div></div>
