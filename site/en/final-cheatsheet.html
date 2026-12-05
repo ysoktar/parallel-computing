@@ -50,12 +50,13 @@ warp = id/32     lane = id%32
 cudaMemcpy(d, h, bytes, H2D);
 dim3 block(16, 16);
 dim3 grid((W+15)/16, (H+15)/16);
+cudaGetLastError();           // clear first
 k&lt;&lt;&lt;grid, block, shmB, stream&gt;&gt;&gt;(...);
-cudaGetLastError();       // launch error
-cudaDeviceSynchronize();  // run-time error
+e1 = cudaGetLastError();      // launch
+e2 = cudaDeviceSynchronize(); // run time
 cudaMemcpy(h, d, bytes, D2H);
 cudaFree(d);</pre>
-<p>H2D = cudaMemcpyHostToDevice. __global__: called by the host, runs on the GPU, returns void. Launches are asynchronous: synchronize before timing.</p>
+<p>H2D = cudaMemcpyHostToDevice. e1: configuration error, e2: error while the kernel ran. __global__: called by the host, runs on the GPU, returns void. Launches are asynchronous: synchronize before timing.</p>
 </section>
 <section class="copy-sheet-card wide" data-copy-card="3">
 <h3>3. Resources: GRID total ≠ what fits on an SM</h3>
@@ -152,18 +153,24 @@ pitch = ceil(rowB/256)*256  (BYTES)
 <p>Timing graph: time ∝ segments moved. offsetCopy: offset a multiple of 8 → 4 seg (1×), others 5 seg (1.25×); period between dips × element size = segment size (8 × 4 B = 32 B). strideCopy: time ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (flattens).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
-<h3>9. Shared bank conflicts</h3>
-<pre class="copy-sheet-code">32 banks, 4 B per bank (32*4 = 128 B)
-bank = (byte/4) % 32 = index % 32
-same bank, different word = conflict
-same word = broadcast (no conflict)
-n-way -&gt; bandwidth / n
-s[k*t]: degree = gcd(k, 32)
-  k=2 -&gt; 2   k=8 -&gt; 8   odd k -&gt; none
-tile[32][32] column -&gt; 32-way (1/32)
-tile[32][33]: bank (r+c)%32 -&gt; none
-L1 + shared: same SRAM (16-128 KB)</pre>
-<p>Coalescing is about global memory, banks about shared. No warp switch hides a conflict.</p>
+<h3>9. Bank conflicts, shared transpose</h3>
+<pre class="copy-sheet-code">bank = (byte/4) % 32 = index % 32
+same bank: other word conflict, same broadcast
+s[k*t]: degree = gcd(k, 32); odd k -&gt; none
+tile[32][32] column -&gt; 32-way; [32][33] -&gt; none
+__shared__ float tile[32][33];
+int x = bx*32 + tx;
+int y = by*32 + ty;
+#pragma unroll
+for (int j = 0; j &lt; 32; j += 8)
+    tile[ty+j][tx] = in[(y+j)*N + x];
+__syncthreads();
+x = by*32 + tx;      // bx and by swap
+y = bx*32 + ty;
+#pragma unroll
+for (int j = 0; j &lt; 32; j += 8)
+    out[(y+j)*N + x] = tile[tx][ty+j];</pre>
+<p>tx rightmost → read and write both coalesced; the column access is in shared. Block (32,8), grid (N/32,N/32): each thread does 4 rows (j = 0, 8, 16, 24).</p>
 </section>
 <section class="copy-sheet-card wide" data-copy-card="10">
 <h3>10. Reduction (Lecture 8)</h3>
