@@ -2,6 +2,7 @@
 import { cpSync, rmSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join, relative, sep } from "node:path";
+import { classicBundles } from "./classic-bundle.mjs";
 
 const root = join(import.meta.dirname, "..");
 const out = join(root, "dist");
@@ -51,15 +52,18 @@ const precache = all.filter((f) => f !== "sw.js").map((f) => (/^(?:en\/)?(?:js|c
 const swPath = join(out, "sw.js");
 writeFileSync(swPath, readFileSync(swPath, "utf8")
   .replace('const VERSION = "dev";', `const VERSION = ${JSON.stringify(version)};`)
-  .replace("const FILES = [];", `const FILES = ${JSON.stringify(["./", ...precache])};`));
+  .replace("const FILES = [];", `const FILES = ${JSON.stringify(["./", "en/", ...precache])};`));
 console.log(`service worker: ${precache.length} files precached`);
 
-// Downloadable copy: the whole site in one ZIP, with start scripts that serve it locally (pages use ES modules, which
-// browsers refuse to load from file://).
+// Downloadable copy: the whole site in one ZIP. Browsers refuse ES modules over file://, so in the copy every page's
+// modules are bundled into one classic script: index.html opens with a double click, no server needed. The start
+// scripts remain for the optional code runner.
 const stage = join(root, ".zip-stage"), folder = join(stage, "parallel-computing");
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage);
 cpSync(out, folder, { recursive: true });
+rmSync(join(folder, "parallel-computing-site.zip"), { force: true });
+console.log(`zip: ${classicBundles(folder)} page bundles (classic scripts, file:// works)`);
 writeFileSync(join(folder, "start.sh"), `#!/bin/sh
 # Serves the site at http://localhost:8455 and opens it. Stop with Ctrl+C.
 cd "$(dirname "$0")"
@@ -76,15 +80,21 @@ pause\r
 `);
 writeFileSync(join(folder, "README.txt"), `Paralel Hesaplama · BİL 455/533 (TR/EN)
 
-TR: Windows'ta start-windows.bat, macOS/Linux'ta start.sh dosyasını çalıştırın (Python 3 gerekir:
-https://www.python.org). Site tarayıcıda http://localhost:8455 adresinde açılır; internet gerekmez.
-index.html'e çift tıklamak işe yaramaz: tarayıcılar sayfaların modüllerini file:// üzerinden yüklemez.
+TR
+- Bilgisayar: ZIP'i açın ve index.html'e çift tıklayın. İnternet ve kurulum gerekmez.
+- Android/iPhone: telefonda HTML dosyası açmak güvenilir değildir. Bunun yerine siteyi bir kez internetle
+  Chrome'da açın (https://ysoktar.github.io/parallel-computing/), menüden "Uygulamayı yükle" / "Ana ekrana ekle"
+  deyin; ana sayfadaki kutu "çevrimdışı hazır" deyince site internetsiz çalışır.
+- start.sh / start-windows.bat sadece kod örneklerini yerel derleyiciyle çalıştırmak isterseniz gerekir
+  (Python 3 ile http://localhost:8455 adresinde açar).
 
-EN: Run start-windows.bat on Windows or start.sh on macOS/Linux (needs Python 3: https://www.python.org).
-The site opens in your browser at http://localhost:8455; no internet needed. Double-clicking index.html does
-not work: browsers will not load the pages' modules over file://.
-
-Online: https://ysoktar.github.io/parallel-computing/
+EN
+- Computer: unzip and double-click index.html. No internet or installation needed.
+- Android/iPhone: opening HTML files on a phone is unreliable. Instead open the site once online in Chrome
+  (https://ysoktar.github.io/parallel-computing/) and choose "Install app" / "Add to Home screen"; once the box on
+  the home page says it is ready offline, the site works without internet.
+- start.sh / start-windows.bat are only needed to run the code samples with a local compiler (they serve the
+  site at http://localhost:8455 with Python 3).
 `);
 try {
   execSync(`zip -qr -X ${JSON.stringify(join(out, "parallel-computing-site.zip"))} parallel-computing`, { cwd: stage });

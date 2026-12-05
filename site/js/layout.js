@@ -471,11 +471,40 @@ function appMode() {
     btn.hidden = true;
   });
   window.addEventListener("appinstalled", () => { if (btn) btn.hidden = true; });
-  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  const fill = document.getElementById("offline-fill");
+  const say = (tr, en) => { if (status) status.textContent = EN ? en : tr; };
+  if (location.protocol === "file:") { say("✓ Bu kopya dosyadan açıldı: internetsiz çalışır.", "✓ This copy was opened from files: it works without internet."); return; }
+  if (!("serviceWorker" in navigator)) return;
+  // The service worker reports how much of the site is saved; the button downloads whatever is still missing.
+  let lastProgress = Date.now();
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const d = e.data || {};
+    if (d.type === "progress") { lastProgress = Date.now(); say(`Çevrimdışı kullanım için indiriliyor: ${d.done}/${d.total} dosya…`, `Downloading for offline use: ${d.done}/${d.total} files…`); return; }
+    if (d.type !== "status") return;
+    const ok = d.done >= d.total;
+    if (fill) { fill.hidden = ok; fill.disabled = false; }
+    if (ok) say(`✓ Bütün site bu cihazda (${d.total} dosya): internetsiz çalışır.`, `✓ The whole site is on this device (${d.total} files): it works without internet.`);
+    else say(`⚠ ${d.done}/${d.total} dosya kaydedildi. İnternet varken eksikleri indirin.`, `⚠ ${d.done}/${d.total} files saved. Download the missing ones while online.`);
+  });
+  let reg = null;
+  fill?.addEventListener("click", () => {
+    const sw = reg && (reg.active || reg.waiting || reg.installing);
+    if (!sw) { reg?.update().catch(() => null); return; }
+    fill.disabled = true;
+    say("İndiriliyor…", "Downloading…");
+    sw.postMessage({ type: "fill" });
+  });
+  navigator.storage?.persist?.().catch(() => null);   // ask the browser not to evict the offline copy when space runs low
   navigator.serviceWorker.register(EN ? "../sw.js" : "sw.js", { scope: EN ? "../" : "./" })
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => { if (status) status.textContent = EN ? "✓ Saved for offline use on this device." : "✓ Bu cihazda çevrimdışı kullanım için kaydedildi."; })
-    .catch(() => { /* offline mode unavailable (e.g. private window); the site still works online */ });
+    .then((r) => { reg = r; return navigator.serviceWorker.ready; })
+    .then((r) => r.active?.postMessage({ type: "status" }))
+    .catch(() => say("Çevrimdışı kopya bu tarayıcıda kullanılamıyor (gizli pencere olabilir).", "The offline copy is not available in this browser (perhaps a private window)."));
+  // An install that could not finish (connection dropped) leaves no active worker: say so and offer a retry.
+  setTimeout(() => {
+    if (!status || !reg || reg.active || Date.now() - lastProgress < 15000) return;
+    say("İndirme tamamlanamadı; internet varken tekrar deneyin.", "The download could not finish; try again while online.");
+    if (fill) fill.hidden = false;
+  }, 60000);
 }
 
 init();

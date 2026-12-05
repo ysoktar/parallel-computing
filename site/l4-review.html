@@ -28,7 +28,7 @@
 </ul>
 <h3>Sık yapılan hatalar</h3>
 <ul>
-  <li><code>blockDim</code> (blok başına thread) ile <code>gridDim</code>'i (grid başına blok) karıştırmak.</li>
+  <li><code>blockDim</code> (blok başına thread) ile <code>gridDim</code>'i (grid başına blok) karıştırmak. <code>blockDim</code> bir bloğun boyutudur (içinde kaç thread var), <code>gridDim</code> grid'in boyutudur (içinde kaç blok var). <code>kernel&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;</code> ile n = 1000 için <code>gridDim.x = 4</code>, <code>blockDim.x = 256</code>: 4 blok × 256 thread. İndeks formülünde blockDim kullanılır (<code>blockIdx.x · blockDim.x + threadIdx.x</code>: önceki blokların thread'lerini atla), gridDim değil; gridDim ancak toplam thread sayısı gerekince girer (<code>gridDim.x · blockDim.x</code>, ör. grid-stride döngüsü). Şema: <a href="l4-hierarchy.html#thread-hiyerarsisi">4.2 Thread hiyerarşisi</a>.</li>
   <li>Bir warp'ın iki bloğa yayılabileceğini sanmak: warp'lar her zaman tek bir bloğun içindedir; 48 thread'lik blok = 2 warp (ikincisi yarı dolu).</li>
   <li>Blok 0'ın blok 1'den önce çalışacağını varsaymak.</li>
   <li>CPU ve GPU sonuçlarının bit bit aynı çıkmasını beklemek (toplama sırası farklı).</li>

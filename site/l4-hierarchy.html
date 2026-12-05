@@ -50,6 +50,172 @@ __global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
 </pre>
 <p class="small muted">Slaytlardaki indeks formülünde geçen <code>blockDimx.x</code> bir yazım hatası; doğrusu <code>blockDim.x</code>.</p>
 
+<figure class="memmap" role="img" aria-label="gridDim ve blockDim şeması">
+<p class="fig-label"><span>Şema</span> gridDim, blockIdx, blockDim, threadIdx: dört yerleşik değişken</p>
+<p class="fig-how">Büyük kutu grid, mavi-yeşil kutular bloklar, küçük kareler thread'ler. Mavi: grid düzeyi (gridDim, blockIdx), yeşil: blok düzeyi (blockDim, threadIdx).</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 434" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrgd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="28" style="font-family:var(--mono,monospace)">dim3 grid(3, 2);   dim3 block(4, 2);   kernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(…);</text>
+<text class="oc-s" x="10" y="50" style="fill:var(--s1)">↳ grid  → kernel içinde gridDim = (3, 2): grid'de kaç blok</text>
+<text class="oc-s" x="10" y="68" style="fill:var(--s3)">↳ block → kernel içinde blockDim = (4, 2): bir blokta kaç thread</text>
+<rect class="oc-grid" x="30.0" y="92.0" width="420.0" height="258.0" rx="6"/>
+<text class="oc-t" x="40" y="110">grid</text>
+<rect class="oc-sm" x="42.0" y="122.0" width="124.0" height="102.0" rx="5"/>
+<text class="oc-s" x="50" y="137" style="fill:var(--text)">blockIdx = (0, 0)</text>
+<rect class="oc-blk" x="52.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="63.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="78.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="89.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="104.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="115.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="130.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="141.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="52.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="63.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="78.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="89.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="104.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="115.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="130.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="141.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<rect class="oc-sm" x="178.0" y="122.0" width="124.0" height="102.0" rx="5"/>
+<text class="oc-s" x="186" y="137" style="fill:var(--text)">blockIdx = (1, 0)</text>
+<rect class="oc-blk" x="188.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="199.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="214.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="225.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="240.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="251.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="266.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="277.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="188.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="199.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="214.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="225.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="240.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="251.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="266.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="277.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<rect class="oc-sm" x="314.0" y="122.0" width="124.0" height="102.0" rx="5"/>
+<text class="oc-s" x="322" y="137" style="fill:var(--text)">blockIdx = (2, 0)</text>
+<rect class="oc-blk" x="324.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="335.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="350.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="361.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="376.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="387.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="402.0" y="144.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="413.0" y="158" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="324.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="335.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="350.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="361.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="376.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="387.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="402.0" y="168.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="413.0" y="182" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<rect class="oc-sm" x="42.0" y="236.0" width="124.0" height="102.0" rx="5"/>
+<text class="oc-s" x="50" y="251" style="fill:var(--text)">blockIdx = (0, 1)</text>
+<rect class="oc-blk" x="52.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="63.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="78.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="89.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="104.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="115.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="130.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="141.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="52.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="63.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="78.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="89.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="104.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="115.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="130.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="141.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<rect class="oc-sm" x="178.0" y="236.0" width="124.0" height="102.0" rx="5"/>
+<text class="oc-s" x="186" y="251" style="fill:var(--text)">blockIdx = (1, 1)</text>
+<rect class="oc-blk" x="188.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="199.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="214.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="225.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="240.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="251.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="266.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="277.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="188.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="199.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="214.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="225.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="240.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="251.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="266.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="277.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<rect class="oc-sm" x="314.0" y="236.0" width="124.0" height="102.0" rx="5" style="stroke-width:2.5"/>
+<text class="oc-s" x="322" y="251" style="fill:var(--text);font-weight:700">blockIdx = (2, 1)</text>
+<rect class="oc-blk" x="324.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="335.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,0</text>
+<rect class="oc-blk" x="350.0" y="258.0" width="22.0" height="20.0" rx="3" style="fill:color-mix(in srgb,var(--s8) 45%,var(--surface));stroke:var(--s8);stroke-width:2"/>
+<text class="oc-s" x="361.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,0</text>
+<rect class="oc-blk" x="376.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="387.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,0</text>
+<rect class="oc-blk" x="402.0" y="258.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="413.0" y="272" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,0</text>
+<rect class="oc-blk" x="324.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="335.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">0,1</text>
+<rect class="oc-blk" x="350.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="361.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">1,1</text>
+<rect class="oc-blk" x="376.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="387.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">2,1</text>
+<rect class="oc-blk" x="402.0" y="282.0" width="22.0" height="20.0" rx="3"/>
+<text class="oc-s" x="413.0" y="296" text-anchor="middle" style="font-size:9.5px;fill:var(--text)">3,1</text>
+<path d="M42 358 v6 H438 v-6" style="fill:none;stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="240.0" y="382" text-anchor="middle" style="fill:var(--s1)">gridDim.x = 3 blok</text>
+<path d="M452 122 h6 V338 h-6" style="fill:none;stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="464" y="234" style="fill:var(--s1)">gridDim.y</text>
+<text class="oc-t" x="464" y="250" style="fill:var(--s1)">= 2 blok</text>
+<path d="M324 308 v4 H424 v-4" style="fill:none;stroke:var(--s3);stroke-width:1.5"/>
+<text class="oc-s" x="376.0" y="326" text-anchor="middle" style="fill:var(--s3);font-weight:700;font-size:11px">blockDim.x = 4 thread</text>
+<text class="oc-t" x="560" y="100" style="fill:var(--s1);font-family:var(--mono,monospace)">gridDim</text>
+<text class="oc-t" x="652" y="100" style="font-family:var(--mono,monospace)">(3, 2)</text>
+<text class="oc-s" x="560" y="117" style="fill:var(--text)">grid'in boyutu: kaç blok</text>
+<text class="oc-s" x="560" y="133">herkes için aynı</text>
+<text class="oc-t" x="560" y="158" style="fill:var(--s1);font-family:var(--mono,monospace)">blockIdx</text>
+<text class="oc-t" x="652" y="158" style="font-family:var(--mono,monospace)">(2, 1)</text>
+<text class="oc-s" x="560" y="175" style="fill:var(--text)">bu bloğun grid'deki yeri</text>
+<text class="oc-s" x="560" y="191">0 … gridDim − 1</text>
+<text class="oc-t" x="560" y="216" style="fill:var(--s3);font-family:var(--mono,monospace)">blockDim</text>
+<text class="oc-t" x="652" y="216" style="font-family:var(--mono,monospace)">(4, 2)</text>
+<text class="oc-s" x="560" y="233" style="fill:var(--text)">bloğun boyutu: kaç thread</text>
+<text class="oc-s" x="560" y="249">herkes için aynı</text>
+<text class="oc-t" x="560" y="274" style="fill:var(--s3);font-family:var(--mono,monospace)">threadIdx</text>
+<text class="oc-t" x="652" y="274" style="font-family:var(--mono,monospace)">(1, 0)</text>
+<text class="oc-s" x="560" y="291" style="fill:var(--text)">bu thread'in bloktaki yeri</text>
+<text class="oc-s" x="560" y="307">0 … blockDim − 1</text>
+<text class="oc-t" x="10" y="414">kırmızı thread: col = blockIdx.x · blockDim.x + threadIdx.x = 2 · 4 + 1 = 9,   row = 1 · 2 + 0 = 2</text>
+<text class="oc-s" x="10" y="434" style="fill:var(--text)">toplam thread = (gridDim.x · gridDim.y) · (blockDim.x · blockDim.y) = 6 blok · 8 thread = 48</text>
+</svg></div>
+<figcaption>İki çift var: <code>Dim</code> bir boyuttur (kaç tane), <code>Idx</code> o boyut içindeki konumdur (kaçıncı). gridDim ile blockIdx grid düzeyinde blokları sayar, blockDim ile threadIdx blok düzeyinde thread'leri sayar. Bu yüzden her zaman blockIdx &lt; gridDim ve threadIdx &lt; blockDim. <code>&lt;&lt;&lt;A, B&gt;&gt;&gt;</code> içindeki ilk sayı gridDim, ikinci sayı blockDim olur.</figcaption>
+</figure>
+
 <h3>Uygula: CUDA grid üzerinde indeks izleme</h3>
 <div data-learning="cuda-index"></div>
 <h3>Uygula: Z diliminde 3D thread indeksini izle</h3>
