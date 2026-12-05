@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
 <script type="module" src="../js/layout.js"></script>
-<style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; }</style>
+<style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; } body[data-page="final-prep"] .fig-label { margin: 0 0 2px; font-weight: 700; font-size: 1rem; } body[data-page="final-prep"] .fig-label span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.75rem; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; } body[data-page="final-prep"] .fig-how { margin: 0 0 8px; color: var(--text-2); font-size: 0.88rem; }</style>
 </head>
 <body data-page="final-prep">
 <main><div class="content">
@@ -52,7 +52,9 @@ add&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(dA, dB, dC, n);       // 3) laun
 cudaMemcpy(hC, dC, n * sizeof(float), cudaMemcpyDeviceToHost);   // 4) copy the result back
 cudaFree(dA);                                         // 5) free</div>
 <figure class="memmap" role="img" aria-label="Diagram of the five steps between host and device">
-<div class="oc-scroll"><svg viewBox="0 0 760 348" width="100%">
+<p class="fig-label"><span>Diagram</span> Data and command flow between the host and the GPU</p>
+<p class="fig-how">Left to right: the CPU side, the PCIe link, the GPU side. Top to bottom: the program's 5 steps in order.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 320" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -73,7 +75,6 @@ cudaFree(dA);                                         // 5) free</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrhd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">The host's five steps: what goes where?</text>
 <rect class="oc-grid" x="10.0" y="32.0" width="230.0" height="26.0" rx="6"/>
 <text class="oc-t" x="125" y="50" text-anchor="middle">Host (CPU + RAM)</text>
 <rect class="oc-sm" x="520.0" y="32.0" width="230.0" height="26.0" rx="6"/>
@@ -132,7 +133,9 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
 <p><strong>Intuition:</strong> in a book with 10 lines per page, line 7 of page 3 is line 3·10 + 7 = 37 from the start. Page = block, line = thread.</p>
 <p><strong>Worked example</strong> (a midterm 2 question): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. A block has 8·32 = 256 threads, 9 blocks = 2304 threads. The covered area is 3·32 = 96 rows × 3·8 = 24 columns. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Diagram of the 2D index calculation in the grid and block">
-<div class="oc-scroll"><svg viewBox="0 0 760 364" width="100%">
+<p class="fig-label"><span>Diagram</span> Which element a thread handles in a 2D grid</p>
+<p class="fig-how">The big rectangle is all the data (96 rows × 24 columns); each box is a block (8 × 32 threads). The index calculation is on the right.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 336" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -153,7 +156,6 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrgi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">2D index: which element do thread (5, 10) of block (2, 1) get?</text>
 <text class="oc-t" x="70" y="44">x → column (col), 24 columns</text>
 <text class="oc-t" x="56" y="214" text-anchor="middle" style="transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)">y ↓ row, 96 rows</text>
 <rect class="oc-free" x="70.0" y="64.0" width="64.0" height="96.0" rx="2"/>
@@ -232,7 +234,9 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 </tbody></table>
 <p>In a 16×16 block <code>threadIdx.x &lt; 8</code> ⇒ half of both rows of every warp ⇒ all 8 warps diverge; <code>threadIdx.y &lt; 8</code> ⇒ warps 0–3 all true, 4–7 all false ⇒ 0.</p>
 <figure class="memmap" role="img" aria-label="Diagram of warp mapping and divergence in a 16×16 block">
-<div class="oc-scroll"><svg viewBox="0 0 760 412" width="100%">
+<p class="fig-label"><span>Diagram</span> Warps in a 16×16 block and what an if condition does to them</p>
+<p class="fig-how">Each small square is a thread; thick lines are warp boundaries (2 rows = 1 warp). Green: condition true. Below: the two passes of one warp.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 384" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -253,7 +257,6 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrwd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">How warps map onto the block, and where divergence happens</text>
 <text class="oc-t" x="90" y="46">16×16 block, condition <tspan style="font-family:var(--mono,monospace)">threadIdx.x &lt; 8</tspan></text>
 <rect class="oc-run" x="90.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
 <rect class="oc-run" x="102.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
@@ -892,7 +895,9 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 <li>An SM's resources are limited: max threads, warps, blocks, registers and shared memory. The more a block asks for, the fewer blocks fit on an SM.</li>
 </ul>
 <figure class="memmap" role="img" aria-label="Diagram of the grid's blocks being distributed to SMs">
-<div class="oc-scroll"><svg viewBox="0 0 760 272" width="100%">
+<p class="fig-label"><span>Diagram</span> How the grid's blocks are distributed to SMs</p>
+<p class="fig-how">Left: the 12 launched blocks; middle: the GPU's 3 SMs (3 blocks each at a time); right: blocks that have not found room yet.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 244" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -913,7 +918,6 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">How blocks are distributed to SMs</text>
 <rect class="oc-grid" x="10" y="34" width="210" height="230" rx="10"/>
 <text class="oc-t" x="22" y="56">Grid: kernel&lt;&lt;&lt;12, 256&gt;&gt;&gt;</text><text class="oc-s" x="22" y="74">12 blocks of 256 threads</text>
 <rect class="oc-blk" x="24" y="88" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="109" text-anchor="middle">B0</text>
@@ -951,7 +955,9 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 <figcaption>A block always runs on a single SM from start to finish; it is never split across SMs. An SM hosts as many blocks at once as its resources allow (here 3); the rest wait. The order between blocks is not guaranteed.</figcaption>
 </figure>
 <figure class="memmap" role="img" aria-label="Latency hiding timeline">
-<div class="oc-scroll"><svg viewBox="0 0 760 254" width="100%">
+<p class="fig-label"><span>Diagram</span> Latency hiding: the SM switching between warps (timeline)</p>
+<p class="fig-how">Each row is a warp, time runs left to right. The bottom lane shows which warp the SM runs at each moment.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 226" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -972,7 +978,6 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Latency hiding: a ready warp replaces a waiting one</text>
 <text class="oc-t" x="10" y="51">warp 0</text>
 <rect class="oc-run" x="150" y="36" width="48" height="20" rx="3"/>
 <rect class="oc-mem" x="198" y="36" width="192" height="20" rx="3"/>
@@ -1033,7 +1038,9 @@ occupancy = blocks/SM · warps/block ÷ warps/SM</div>
 <p><strong>Step 2: take the smallest.</strong> min(8, 8, 32, 8, 8) = <strong>8 blocks</strong>. If even one resource runs out, no new block can enter; the resource giving the smallest number is the <em>bottleneck</em>.</p>
 <p><strong>Step 3: occupancy.</strong> 8 blocks × 8 warps = 64 warps; the SM holds at most 64 warps ⇒ 64 ÷ 64 = <strong>100%</strong>.</p>
 <figure class="memmap" role="img" aria-label="Two SMs compared: the blocks that fit with 12 KB and with 16 KB of shared">
-<div class="oc-scroll"><svg viewBox="0 0 760 296" width="100%">
+<p class="fig-label"><span>Diagram</span> How many blocks fit on one SM? The shared-memory bottleneck</p>
+<p class="fig-how">The same SM in two separate scenarios: in A each block needs 12 KB of shared, in B 16 KB. The boxes are blocks placed on the SM; the strip below is the SM's 96 KB of shared memory and each block's own share of it.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 268" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1054,9 +1061,8 @@ occupancy = blocks/SM · warps/block ÷ warps/SM</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Inside the SM: 12 KB vs 16 KB of shared per block</text>
 <rect class="oc-sm" x="10" y="34" width="360" height="252" rx="12"/>
-<text class="oc-t" x="24" y="56">SM · Block needs 12 KB shared</text>
+<text class="oc-t" x="24" y="56">Scenario A: each block needs 12 KB shared</text>
 <rect class="oc-blk" x="24" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="62" y="89" text-anchor="middle">block 0</text><text class="oc-s" x="62" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
 <rect class="oc-blk" x="108" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="146" y="89" text-anchor="middle">block 1</text><text class="oc-s" x="146" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
 <rect class="oc-blk" x="192" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="230" y="89" text-anchor="middle">block 2</text><text class="oc-s" x="230" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
@@ -1078,7 +1084,7 @@ occupancy = blocks/SM · warps/block ÷ warps/SM</div>
 <text class="oc-s" x="24" y="236"></text>
 <text class="oc-ok" x="24" y="262">8 blocks · 64/64 warps ⇒ 100%</text>
 <rect class="oc-sm" x="390" y="34" width="360" height="252" rx="12"/>
-<text class="oc-t" x="404" y="56">SM · Block needs 16 KB shared</text>
+<text class="oc-t" x="404" y="56">Scenario B: each block needs 16 KB shared</text>
 <rect class="oc-blk" x="404" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="442" y="89" text-anchor="middle">block 0</text><text class="oc-s" x="442" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
 <rect class="oc-blk" x="488" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="526" y="89" text-anchor="middle">block 1</text><text class="oc-s" x="526" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
 <rect class="oc-blk" x="572" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="610" y="89" text-anchor="middle">block 2</text><text class="oc-s" x="610" y="106" text-anchor="middle" style="fill:var(--text)">8 warps</text>
@@ -1125,7 +1131,9 @@ a[i + 1]   (one off)             → one extra segment
 a[2·i]     (stride 2)            → 50%
 a[i · W]   (a column)            → 32 separate segments, 12.5%</div>
 <figure class="memmap" role="img" aria-label="Coalescing: three access patterns and the segments moved">
-<div class="oc-scroll"><svg viewBox="0 0 760 378" width="100%">
+<p class="fig-label"><span>Diagram</span> A warp's global memory reads and the segments moved (coalescing)</p>
+<p class="fig-how">In each pattern the top row is the warp's 32 threads, the bottom row is memory. Line: which thread reads which address; frame: a segment the hardware moves.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 350" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1146,7 +1154,6 @@ a[i · W]   (a column)            → 32 separate segments, 12.5%</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrco" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">How many segments do a warp's 32 reads become?</text>
 <text class="oc-t" x="10" y="56" style="font-family:var(--mono,monospace)">a[i]</text>
 <text class="oc-s" x="10" y="76">1 segment · 128 B moved</text>
 <text class="oc-ok" x="10" y="96">efficiency 100%</text>
@@ -1495,7 +1502,9 @@ a[i · W]   (a column)            → 32 separate segments, 12.5%</div>
 }
 T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reduction 2·BX·BY/(BX+BY)</div>
 <figure class="memmap" role="img" aria-label="Tiled matrix multiplication diagram">
-<div class="oc-scroll"><svg viewBox="0 0 760 350" width="100%">
+<p class="fig-label"><span>Diagram</span> The tiles one block uses in tiled matrix multiplication</p>
+<p class="fig-how">P = M × N, the matrices split into 4×4 tiles. Red: the P tile this block computes; light blue: the strips it needs; green: the tiles loaded into shared in the current phase.</p>
+<div class="oc-scroll"><svg viewBox="0 14 760 336" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1516,7 +1525,6 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrti" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Tiling: the M and N tiles for one block's P tile</text>
 <rect class="oc-box" x="250.0" y="52.0" width="144.0" height="144.0" rx="2"/>
 <rect class="oc-seg2" x="322.0" y="52.0" width="36.0" height="36.0" rx="0"/>
 <rect class="oc-run" x="322.0" y="88.0" width="36.0" height="36.0" rx="0"/>
@@ -1573,7 +1581,9 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
 <li>Coalescing is about <em>global</em> memory, bank conflicts about <em>shared</em> memory; do not mix them up.</li>
 </ul>
 <figure class="memmap" role="img" aria-label="Bank conflict and padding diagram">
-<div class="oc-scroll"><svg viewBox="0 0 760 234" width="100%">
+<p class="fig-label"><span>Diagram</span> Shared memory banks: conflicts when reading a column, and padding</p>
+<p class="fig-how">Each row is 32 consecutive words in memory, each column a bank. Red: the elements tile[r][0] the warp reads at the same time.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 206" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1594,7 +1604,6 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrbk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Reading a column: tile[r][0], r = 0…31 (the warp's 32 threads)</text>
 <text class="oc-t" x="30" y="44" style="font-family:var(--mono,monospace)">float tile[32][32]</text>
 <text class="oc-s" x="30" y="60">bank → 0 … 31</text>
 <text class="oc-s" x="26" y="81" text-anchor="end" style="font-size:10px">r0</text>
@@ -2147,7 +2156,9 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
 <p><strong>The simple kernel</strong> (one block, N/2 threads): thread t owns position 2t; <code>stride = 1, 2, 4, …</code>; only threads with <code>t % stride == 0</code> add. Problem: the active threads spread out step by step ⇒ almost every step makes every warp diverge (N = 256, 4 warps: 4 warps at strides 2–32, 2 at 64, 1 at 128 ⇒ 23 diverging warp-steps), and neighbouring threads access distant addresses (no coalescing).</p>
 <p><strong>The convergent kernel:</strong> thread t owns position t of the first half; <code>stride = blockDim.x, /2, …</code>; threads with <code>t &lt; stride</code> add. The active threads stay consecutive ⇒ warps are fully active or fully idle; divergence only in the last 5 steps (stride &lt; 32) and in one warp; accesses coalesce.</p>
 <figure class="memmap" role="img" aria-label="Comparison of the simple and convergent reduction trees">
-<div class="oc-scroll"><svg viewBox="0 0 760 376" width="100%">
+<p class="fig-label"><span>Diagram</span> The parallel reduction tree: simple and convergent kernels</p>
+<p class="fig-how">Steps run top to bottom; each box is an array element. Arrows: which two values are added and where the result goes.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 348" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2168,7 +2179,6 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrrd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Reduction tree: 8 elements, log₂8 = 3 steps, 7 additions</text>
 <text class="oc-t" x="20" y="44">Simple kernel</text>
 <rect class="oc-blk" x="20.0" y="56.0" width="30.0" height="26.0" rx="3"/>
 <text class="oc-t" x="35.0" y="74" text-anchor="middle">3</text>
@@ -2355,7 +2365,9 @@ __shfl_down_sync(mask, v, d)     from lane i + d   (i + d ≥ 32 ⇒ its own val
 __shfl_xor_sync(mask, v, x)      from lane i ^ x
 for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 steps, the sum in lane 0</div>
 <figure class="memmap" role="img" aria-label="Diagram of a reduction with warp shuffle">
-<div class="oc-scroll"><svg viewBox="0 0 760 350" width="100%">
+<p class="fig-label"><span>Diagram</span> A sum inside a warp with warp shuffle</p>
+<p class="fig-how">Columns are lanes (the warp's threads), rows are steps. Arrows are values passed register to register.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 322" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2376,7 +2388,6 @@ for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 s
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrsh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">__shfl_down_sync: v += the v of lane (i + offset)</text>
 <text class="oc-s" x="197.0" y="46" text-anchor="middle">lane 0</text>
 <text class="oc-s" x="259.0" y="46" text-anchor="middle">lane 1</text>
 <text class="oc-s" x="321.0" y="46" text-anchor="middle">lane 2</text>
@@ -2490,7 +2501,9 @@ cudaDeviceSynchronize();         // or cudaStreamSynchronize(s[i]) for every str
 time: no overlap T = H + K + D
       k chunks, h = H/k, c = K/k, d = D/k:  T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
 <figure class="memmap" role="img" aria-label="Stream timeline: sequential and overlapped">
-<div class="oc-scroll"><svg viewBox="0 0 760 338" width="100%">
+<p class="fig-label"><span>Diagram</span> Timeline of copies and the kernel: one stream vs 4 streams</p>
+<p class="fig-how">Rows are the GPU's three jobs (H→D copy, kernel, D→H copy), time runs left to right (ms).</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 310" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2511,7 +2524,6 @@ time: no overlap T = H + K + D
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrst" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Overlap with streams: H = 8, K = 12, D = 8 ms</text>
 <text class="oc-t" x="10" y="44">One stream, no chunks</text>
 <text class="oc-s" x="10" y="72" style="fill:var(--text)">H→D copy</text>
 <rect class="oc-free" x="170.0" y="56.0" width="560.0" height="22.0" rx="3"/>

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 <script type="module" src="js/layout.js"></script>
-<style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; }</style>
+<style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; } body[data-page="final-prep"] .fig-label { margin: 0 0 2px; font-weight: 700; font-size: 1rem; } body[data-page="final-prep"] .fig-label span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.75rem; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; } body[data-page="final-prep"] .fig-how { margin: 0 0 8px; color: var(--text-2); font-size: 0.88rem; }</style>
 </head>
 <body data-page="final-prep">
 <main><div class="content">
@@ -52,7 +52,9 @@ add&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(dA, dB, dC, n);       // 3) kern
 cudaMemcpy(hC, dC, n * sizeof(float), cudaMemcpyDeviceToHost);   // 4) sonucu geri kopyala
 cudaFree(dA);                                         // 5) serbest bırak</div>
 <figure class="memmap" role="img" aria-label="Host ile device arasında beş adımın şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 348" width="100%">
+<p class="fig-label"><span>Şema</span> Host ile GPU arasında veri ve komut akışı</p>
+<p class="fig-how">Soldan sağa: CPU tarafı, aradaki PCIe yolu, GPU tarafı. Yukarıdan aşağı: programdaki 5 adım sırasıyla.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 320" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -73,7 +75,6 @@ cudaFree(dA);                                         // 5) serbest bırak</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrhd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Host'un beş adımı: ne nereye gider?</text>
 <rect class="oc-grid" x="10.0" y="32.0" width="230.0" height="26.0" rx="6"/>
 <text class="oc-t" x="125" y="50" text-anchor="middle">Host (CPU + RAM)</text>
 <rect class="oc-sm" x="520.0" y="32.0" width="230.0" height="26.0" rx="6"/>
@@ -132,7 +133,9 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
 <p><strong>Sezgi:</strong> her sayfasında 10 satır olan bir kitapta 3. sayfanın 7. satırı baştan 3·10 + 7 = 37. satırdır. Sayfa = blok, satır = thread.</p>
 <p><strong>Çözümlü örnek</strong> (2. vize sorusu): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. Blok 8·32 = 256 thread, 9 blok = 2304 thread. Kapsanan alan 3·32 = 96 satır × 3·8 = 24 sütun. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Grid ve blok içinde 2D indeks hesabı şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 364" width="100%">
+<p class="fig-label"><span>Şema</span> 2D grid'de bir thread'in hangi elemanı işlediği</p>
+<p class="fig-how">Büyük dikdörtgen bütün veri (96 satır × 24 sütun); her kutu bir blok (8 × 32 thread). Sağda indeks hesabı.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 336" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -153,7 +156,6 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrgi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">2D indeks: thread (5, 10), blok (2, 1) hangi elemana düşer?</text>
 <text class="oc-t" x="70" y="44">x → sütun (col), 24 sütun</text>
 <text class="oc-t" x="56" y="214" text-anchor="middle" style="transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)">y ↓ satır (row), 96 satır</text>
 <rect class="oc-free" x="70.0" y="64.0" width="64.0" height="96.0" rx="2"/>
@@ -232,7 +234,9 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 </tbody></table>
 <p>16×16 blokta <code>threadIdx.x &lt; 8</code> ⇒ her warp'ın iki satırının yarısı ⇒ 8 warp'ın hepsi diverge; <code>threadIdx.y &lt; 8</code> ⇒ warp 0–3 tamamen true, 4–7 tamamen false ⇒ 0.</p>
 <figure class="memmap" role="img" aria-label="16×16 blokta warp eşlemesi ve divergence şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 412" width="100%">
+<p class="fig-label"><span>Şema</span> 16×16 blokta warp'lar ve bir if koşulunun warp'lara etkisi</p>
+<p class="fig-how">Her küçük kare bir thread; kalın çizgiler warp sınırı (2 satır = 1 warp). Yeşil: koşul true. Altta tek bir warp'ın iki geçişi.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 384" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -253,7 +257,6 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrwd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Warp'lar bloğa nasıl düşer, divergence nerede olur?</text>
 <text class="oc-t" x="90" y="46">16×16 blok, koşul <tspan style="font-family:var(--mono,monospace)">threadIdx.x &lt; 8</tspan></text>
 <rect class="oc-run" x="90.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
 <rect class="oc-run" x="102.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
@@ -892,7 +895,9 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 <li>Bir SM'nin kaynakları sınırlıdır: en fazla thread, warp, blok, register ve shared memory. Bloğun istediği kaynak arttıkça SM'ye daha az blok sığar.</li>
 </ul>
 <figure class="memmap" role="img" aria-label="Grid'deki blokların SM'lere dağıtılması şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 272" width="100%">
+<p class="fig-label"><span>Şema</span> Grid'deki blokların SM'lere dağıtılması</p>
+<p class="fig-how">Solda başlatılan 12 blok, ortada GPU'nun 3 SM'si (her birinde aynı anda 3 blok), sağda henüz yer bulamamış bloklar.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 244" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -913,7 +918,6 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Bloklar SM'lere nasıl dağıtılır</text>
 <rect class="oc-grid" x="10" y="34" width="210" height="230" rx="10"/>
 <text class="oc-t" x="22" y="56">Grid: kernel&lt;&lt;&lt;12, 256&gt;&gt;&gt;</text><text class="oc-s" x="22" y="74">12 blok, her biri 256 thread</text>
 <rect class="oc-blk" x="24" y="88" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="109" text-anchor="middle">B0</text>
@@ -951,7 +955,9 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 <figcaption>Bir blok hep tek bir SM'de, baştan sona çalışır; SM'ler arasında bölünmez. Bir SM'ye kaynaklarının izin verdiği kadar blok aynı anda yerleşir (burada 3); kalanlar sırada bekler. Bloklar arası sıra garanti değildir.</figcaption>
 </figure>
 <figure class="memmap" role="img" aria-label="Latency hiding zaman çizelgesi">
-<div class="oc-scroll"><svg viewBox="0 0 760 254" width="100%">
+<p class="fig-label"><span>Şema</span> Latency hiding: SM'nin warp'lar arasında geçişi (zaman çizelgesi)</p>
+<p class="fig-how">Her satır bir warp, soldan sağa zaman. En alttaki şerit, SM'nin her an hangi warp'ı çalıştırdığını gösterir.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 226" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -972,7 +978,6 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Latency hiding: bekleyen warp'ın yerine hazır olan</text>
 <text class="oc-t" x="10" y="51">warp 0</text>
 <rect class="oc-run" x="150" y="36" width="48" height="20" rx="3"/>
 <rect class="oc-mem" x="198" y="36" width="192" height="20" rx="3"/>
@@ -1033,7 +1038,9 @@ occupancy = blok/SM · warp/blok ÷ warp/SM</div>
 <p><strong>Adım 2: en küçüğünü al.</strong> min(8, 8, 32, 8, 8) = <strong>8 blok</strong>. Bir kaynak bile biterse yeni blok giremez; en küçüğü veren kaynak <em>darboğaz</em>dır.</p>
 <p><strong>Adım 3: occupancy.</strong> 8 blok × 8 warp = 64 warp; SM en fazla 64 warp tutar ⇒ 64 ÷ 64 = <strong>%100</strong>.</p>
 <figure class="memmap" role="img" aria-label="İki SM karşılaştırması: 12 KB ve 16 KB shared ile sığan bloklar">
-<div class="oc-scroll"><svg viewBox="0 0 760 296" width="100%">
+<p class="fig-label"><span>Şema</span> Bir SM'ye kaç blok sığar? Shared memory darboğazı</p>
+<p class="fig-how">Aynı SM, iki ayrı senaryo: A'da her blok 12 KB shared ister, B'de 16 KB. Kutular SM'ye yerleşen bloklar; alttaki şerit SM'nin 96 KB'lık shared memory'si ve her bloğun ondan aldığı kendi payı.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 268" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1054,9 +1061,8 @@ occupancy = blok/SM · warp/blok ÷ warp/SM</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">SM'nin içi: 12 KB shared ile 16 KB shared</text>
 <rect class="oc-sm" x="10" y="34" width="360" height="252" rx="12"/>
-<text class="oc-t" x="24" y="56">SM · Blok 12 KB shared ister</text>
+<text class="oc-t" x="24" y="56">Senaryo A: her blok 12 KB shared ister</text>
 <rect class="oc-blk" x="24" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="62" y="89" text-anchor="middle">blok 0</text><text class="oc-s" x="62" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
 <rect class="oc-blk" x="108" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="146" y="89" text-anchor="middle">blok 1</text><text class="oc-s" x="146" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
 <rect class="oc-blk" x="192" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="230" y="89" text-anchor="middle">blok 2</text><text class="oc-s" x="230" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
@@ -1078,7 +1084,7 @@ occupancy = blok/SM · warp/blok ÷ warp/SM</div>
 <text class="oc-s" x="24" y="236"></text>
 <text class="oc-ok" x="24" y="262">8 blok · 64/64 warp ⇒ %100</text>
 <rect class="oc-sm" x="390" y="34" width="360" height="252" rx="12"/>
-<text class="oc-t" x="404" y="56">SM · Blok 16 KB shared ister</text>
+<text class="oc-t" x="404" y="56">Senaryo B: her blok 16 KB shared ister</text>
 <rect class="oc-blk" x="404" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="442" y="89" text-anchor="middle">blok 0</text><text class="oc-s" x="442" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
 <rect class="oc-blk" x="488" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="526" y="89" text-anchor="middle">blok 1</text><text class="oc-s" x="526" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
 <rect class="oc-blk" x="572" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="610" y="89" text-anchor="middle">blok 2</text><text class="oc-s" x="610" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
@@ -1125,7 +1131,9 @@ a[i + 1]   (bir kayık)          → bir segment fazla
 a[2·i]     (stride 2)           → %50
 a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
 <figure class="memmap" role="img" aria-label="Coalescing: üç erişim deseni ve taşınan segmentler">
-<div class="oc-scroll"><svg viewBox="0 0 760 378" width="100%">
+<p class="fig-label"><span>Şema</span> Bir warp'ın global bellek okumaları ve taşınan segmentler (coalescing)</p>
+<p class="fig-how">Her desende üst sıra warp'ın 32 thread'i, alt sıra bellek. Çizgi: hangi thread hangi adresi okuyor; çerçeve: donanımın taşıdığı segment.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 350" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1146,7 +1154,6 @@ a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrco" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Bir warp'ın 32 okuması kaç segmente toplanır?</text>
 <text class="oc-t" x="10" y="56" style="font-family:var(--mono,monospace)">a[i]</text>
 <text class="oc-s" x="10" y="76">1 segment · 128 B taşınır</text>
 <text class="oc-ok" x="10" y="96">verim %100</text>
@@ -1495,7 +1502,9 @@ a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
 }
 T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·BY/(BX+BY)</div>
 <figure class="memmap" role="img" aria-label="Tiled matris çarpımı şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 350" width="100%">
+<p class="fig-label"><span>Şema</span> Tiled matris çarpımında bir bloğun kullandığı karolar</p>
+<p class="fig-how">P = M × N, matrisler 4×4 karoya bölünmüş. Kırmızı: bu bloğun hesapladığı P karosu; açık mavi: ihtiyaç duyduğu şeritler; yeşil: şu anki fazda shared'a yüklenen karolar.</p>
+<div class="oc-scroll"><svg viewBox="0 14 760 336" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1516,7 +1525,6 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrti" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Tiling: bir bloğun P karosu için M ve N karoları</text>
 <rect class="oc-box" x="250.0" y="52.0" width="144.0" height="144.0" rx="2"/>
 <rect class="oc-seg2" x="322.0" y="52.0" width="36.0" height="36.0" rx="0"/>
 <rect class="oc-run" x="322.0" y="88.0" width="36.0" height="36.0" rx="0"/>
@@ -1573,7 +1581,9 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
 <li>Coalescing <em>global</em> bellekle, bank conflict <em>shared</em> bellekle ilgilidir; karıştırmayın.</li>
 </ul>
 <figure class="memmap" role="img" aria-label="Bank conflict ve padding şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 234" width="100%">
+<p class="fig-label"><span>Şema</span> Shared memory bank'ları: sütun okumada conflict ve padding</p>
+<p class="fig-how">Her satır bellekte art arda 32 kelime, her sütun bir bank. Kırmızı: warp'ın aynı anda okuduğu tile[r][0] elemanları.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 206" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -1594,7 +1604,6 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrbk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Sütun okuma: tile[r][0], r = 0…31 (warp'ın 32 thread'i)</text>
 <text class="oc-t" x="30" y="44" style="font-family:var(--mono,monospace)">float tile[32][32]</text>
 <text class="oc-s" x="30" y="60">bank → 0 … 31</text>
 <text class="oc-s" x="26" y="81" text-anchor="end" style="font-size:10px">r0</text>
@@ -2147,7 +2156,9 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
 <p><strong>Basit kernel</strong> (tek blok, N/2 thread): thread t, 2t konumunun sahibi; <code>stride = 1, 2, 4, …</code>; sadece <code>t % stride == 0</code> olanlar toplar. Sorun: aktif thread'ler adım adım dağılır ⇒ neredeyse her adımda bütün warp'lar diverge eder (N = 256, 4 warp: stride 2–32'de 4 warp, 64'te 2, 128'de 1 ⇒ 23 diverge eden warp-adımı) ve komşu thread'ler uzak adreslere erişir (coalesce olmaz).</p>
 <p><strong>Convergent kernel:</strong> thread t ilk yarının t konumunun sahibi; <code>stride = blockDim.x, /2, …</code>; <code>t &lt; stride</code> olanlar toplar. Aktifler hep ardışık ⇒ warp'lar ya tamamen aktif ya tamamen boş; divergence sadece son 5 adımda (stride &lt; 32) tek warp'ta; erişimler coalesced.</p>
 <figure class="memmap" role="img" aria-label="Basit ve convergent reduction ağaçlarının karşılaştırması">
-<div class="oc-scroll"><svg viewBox="0 0 760 376" width="100%">
+<p class="fig-label"><span>Şema</span> Parallel reduction ağacı: basit ve convergent kernel</p>
+<p class="fig-how">Yukarıdan aşağı adımlar; her kutu dizinin bir elemanı. Oklar: hangi iki değer toplanıp nereye yazılıyor.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 348" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2168,7 +2179,6 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrrd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Reduction ağacı: 8 eleman, log₂8 = 3 adım, 7 toplama</text>
 <text class="oc-t" x="20" y="44">Basit kernel</text>
 <rect class="oc-blk" x="20.0" y="56.0" width="30.0" height="26.0" rx="3"/>
 <text class="oc-t" x="35.0" y="74" text-anchor="middle">3</text>
@@ -2355,7 +2365,9 @@ __shfl_down_sync(mask, v, d)     lane i + d'den   (i + d ≥ 32 ⇒ kendi değer
 __shfl_xor_sync(mask, v, x)      lane i ^ x'ten
 for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 adım, toplam lane 0'da</div>
 <figure class="memmap" role="img" aria-label="Warp shuffle ile indirgeme şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 350" width="100%">
+<p class="fig-label"><span>Şema</span> Warp shuffle ile warp içi toplam</p>
+<p class="fig-how">Sütunlar lane'ler (warp'ın thread'leri), satırlar adımlar. Oklar register'dan register'a giden değerler.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 322" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2376,7 +2388,6 @@ for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 a
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrsh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">__shfl_down_sync: v += lane (i + offset)'in v'si</text>
 <text class="oc-s" x="197.0" y="46" text-anchor="middle">lane 0</text>
 <text class="oc-s" x="259.0" y="46" text-anchor="middle">lane 1</text>
 <text class="oc-s" x="321.0" y="46" text-anchor="middle">lane 2</text>
@@ -2490,7 +2501,9 @@ cudaDeviceSynchronize();         // ya da her stream için cudaStreamSynchronize
 süre: örtüşmesiz T = H + K + D
       k parça, h = H/k, c = K/k, d = D/k:  T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
 <figure class="memmap" role="img" aria-label="Stream zaman çizelgesi: sıralı ve örtüşmeli">
-<div class="oc-scroll"><svg viewBox="0 0 760 338" width="100%">
+<p class="fig-label"><span>Şema</span> Kopyaların ve kernel'in zaman çizelgesi: tek stream ve 4 stream</p>
+<p class="fig-how">Satırlar GPU'nun üç işi (H→D kopya, kernel, D→H kopya), soldan sağa zaman (ms).</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 310" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -2511,7 +2524,6 @@ süre: örtüşmesiz T = H + K + D
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrst" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Stream'lerle örtüşme: H = 8, K = 12, D = 8 ms</text>
 <text class="oc-t" x="10" y="44">Tek stream, parçasız</text>
 <text class="oc-s" x="10" y="72" style="fill:var(--text)">H→D kopya</text>
 <rect class="oc-free" x="170.0" y="56.0" width="560.0" height="22.0" rx="3"/>
