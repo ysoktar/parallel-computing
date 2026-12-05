@@ -64,7 +64,7 @@ blocks/SM = min( thr/SM ÷ thr/blk,  warps/SM ÷ warps/blk,  maxBlocks/SM,
                  reg/SM ÷ (reg/thr * thr/blk),  shm/SM ÷ shm/blk )
 occupancy = blocks/SM * warps/blk / warps/SM      waves = ceil(total blocks / (blocks/SM * SM count))
 warps/SM = thr/SM/32: 768-&gt;24  1024-&gt;32  1536-&gt;48  2048-&gt;64    extra regs -&gt; spill (DRAM)</pre>
-<p>Floor every division; the smallest wins. Round to the allocation unit first if one is given. Example: 256 thr, 40 regs, 8 KB; SM 2048/64/32/64K/64KB → regs 6 blocks → 75%.</p>
+<p>Hardware limits are given in the question (no memorizing). Floor every division; the smallest wins. Example: 256 thr, 40 regs, 8 KB; SM 2048/64/32/64K/64KB → regs 6 blocks → 75%.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="4">
 <h3>4. Where a variable lives, who can reach it</h3>
@@ -105,7 +105,9 @@ across blocks: kernel boundary / atomic
 
 CGMA = FLOP / global access
 naive 1  -&gt;  tiled T
-GFLOPS &lt;= (BW / 4 B) * CGMA
+FLOP/B = CGMA/4 ; roofline:
+GFLOPS = min(peak, FLOP/B * BW)
+ridge = peak / BW (G80 4.25)
 reads: naive 2W^3, tiled 2W^3/T
 phases = W/T; shared = 2*T*T*4 B
 BXxBY: reduction 2*BX*BY/(BX+BY)
@@ -147,7 +149,7 @@ AoS {x,y,z}.x -&gt; 12 segs (33%); SoA 100%
 threadIdx.x with no factor, RIGHTMOST
 pitch = ceil(rowB/256)*256  (BYTES)
 (float*)((char*)p + r*pitch) + c</pre>
-<p>Test code: time a copy kernel while changing the offset/stride; time jumps when a segment boundary is crossed.</p>
+<p>Timing graph (offsetCopy): period of the fast offsets × element size = segment. float 32 B → every 8th; stride graph at its floor from s ≥ 8.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Shared bank conflicts</h3>

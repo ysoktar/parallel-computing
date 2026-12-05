@@ -126,6 +126,160 @@ cudaMemcpy2D(devPtr, devPitch,            // hedef ve pitch'i (GPU)
 </pre>
 <p>Pitch örnekleri (256 B hizalama): genişlik 5, 50, 250 B → pitch 256; 500 B → 512; 700 B → 768.</p>
 
+<h2>Test kodu ve zaman grafiği</h2>
+<p>Hocanın sınavda olabilir dediği konu: GPU'nun bellek transaction (segment, "chunk") boyutunu ve hizalama kuralını <strong>ölçerek</strong> bulmak. CUDA Best Practices Guide'daki iki test kernel'i bir diziyi kopyalar: biri başlangıcı <code>offset</code> eleman kaydırır, öbürü thread'leri <code>stride</code> eleman aralıklı okutur. Her değer için süre ölçülür (<code>cudaEventRecord</code>) ve grafiği çizilir.</p>
+<pre class="code" data-run="coalesce_bench.cu" data-title="offsetCopy ve strideCopy">
+// Host: kernel'i başlatan kod
+dim3 block(256);                        // blockDim = (256, 1, 1)
+dim3 grid(n / 256);                     // gridDim  = (16384, 1, 1): kopyalanan her elemana bir thread
+offsetCopy&lt;&lt;&lt;grid, block&gt;&gt;&gt;(odata, idata, offset);
+strideCopy&lt;&lt;&lt;grid, block&gt;&gt;&gt;(odata, idata, stride);
+
+// Kernel (device):
+__global__ void offsetCopy(float* odata, const float* idata, int offset) {
+    int xid = blockIdx.x * blockDim.x + threadIdx.x + offset;   // bütün warp offset kadar kayık başlar
+    odata[xid] = idata[xid];
+}
+
+__global__ void strideCopy(float* odata, const float* idata, int stride) {
+    int xid = (blockIdx.x * blockDim.x + threadIdx.x) * stride;  // komşu thread'ler stride eleman aralıklı
+    odata[xid] = idata[xid];
+}
+</pre>
+<ul>
+  <li>Bant genişliği = taşınan yararlı bayt / süre = 2 · n · 4 B / t (okuma + yazma).</li>
+  <li>Süre, warp başına <strong>taşınan</strong> baytla orantılıdır: istenen bayt hep aynıdır (32 · 4 = 128 B), değişen dokunulan segment sayısıdır.</li>
+</ul>
+<figure class="memmap" role="img" aria-label="offset ve stride grafiklerinin segment modeli">
+<p class="fig-label"><span>Şema</span> Test kodunun beklenen grafikleri (segment sayısına göre model)</p>
+<p class="fig-how">Solda: offset'e göre warp başına taşınan bayt; süre bununla orantılı. Sağda: stride'a göre yararlı bant genişliği (stride 1 = %100).</p>
+<div class="oc-scroll"><svg viewBox="0 0 760 330" width="100%">
+<style>.gx{stroke:var(--border-strong);stroke-width:1.2}.gg{stroke:var(--border);stroke-width:.8;stroke-dasharray:3 3}.gt{font:12px var(--font);fill:var(--text-2)}.gh{font:600 13px var(--font);fill:var(--text)}.l1{fill:none;stroke:var(--s1);stroke-width:2.2}.l2{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}.l3{fill:none;stroke:var(--s3);stroke-width:2.2}.d1{fill:var(--s1)}.d3{fill:var(--s3)}</style>
+<text class="gh" x="10" y="40">A · offsetCopy: warp başına taşınan bayt (zaman ∝)</text>
+<line class="gg" x1="50" y1="270.0" x2="350" y2="270.0"/><text class="gt" x="42" y="274.0" text-anchor="end">0 B</text>
+<line class="gg" x1="50" y1="170.0" x2="350" y2="170.0"/><text class="gt" x="42" y="174.0" text-anchor="end">128 B</text>
+<line class="gg" x1="50" y1="145.0" x2="350" y2="145.0"/><text class="gt" x="42" y="149.0" text-anchor="end">160 B</text>
+<line class="gg" x1="50" y1="70.0" x2="350" y2="70.0"/><text class="gt" x="42" y="74.0" text-anchor="end">256 B</text>
+<line class="gx" x1="50" y1="270" x2="350" y2="270"/><line class="gx" x1="50" y1="270" x2="50" y2="70"/>
+<text class="gt" x="50.0" y="286" text-anchor="middle">0</text>
+<text class="gt" x="125.0" y="286" text-anchor="middle">8</text>
+<text class="gt" x="200.0" y="286" text-anchor="middle">16</text>
+<text class="gt" x="275.0" y="286" text-anchor="middle">24</text>
+<text class="gt" x="350.0" y="286" text-anchor="middle">32</text>
+<text class="gt" x="200.0" y="304" text-anchor="middle">offset (float)</text>
+<polyline class="l2" points="50.0,170.0 59.4,70.0 68.8,70.0 78.1,70.0 87.5,70.0 96.9,70.0 106.2,70.0 115.6,70.0 125.0,70.0 134.4,70.0 143.8,70.0 153.1,70.0 162.5,70.0 171.9,70.0 181.2,70.0 190.6,70.0 200.0,70.0 209.4,70.0 218.8,70.0 228.1,70.0 237.5,70.0 246.9,70.0 256.2,70.0 265.6,70.0 275.0,70.0 284.4,70.0 293.8,70.0 303.1,70.0 312.5,70.0 321.9,70.0 331.2,70.0 340.6,70.0 350.0,170.0"/><polyline class="l1" points="50.0,170.0 59.4,145.0 68.8,145.0 78.1,145.0 87.5,145.0 96.9,145.0 106.2,145.0 115.6,145.0 125.0,170.0 134.4,145.0 143.8,145.0 153.1,145.0 162.5,145.0 171.9,145.0 181.2,145.0 190.6,145.0 200.0,170.0 209.4,145.0 218.8,145.0 228.1,145.0 237.5,145.0 246.9,145.0 256.2,145.0 265.6,145.0 275.0,170.0 284.4,145.0 293.8,145.0 303.1,145.0 312.5,145.0 321.9,145.0 331.2,145.0 340.6,145.0 350.0,170.0"/>
+<circle class="d1" cx="50.0" cy="170.0" r="2.6"/>
+<circle class="d1" cx="59.4" cy="145.0" r="2.6"/>
+<circle class="d1" cx="68.8" cy="145.0" r="2.6"/>
+<circle class="d1" cx="78.1" cy="145.0" r="2.6"/>
+<circle class="d1" cx="87.5" cy="145.0" r="2.6"/>
+<circle class="d1" cx="96.9" cy="145.0" r="2.6"/>
+<circle class="d1" cx="106.2" cy="145.0" r="2.6"/>
+<circle class="d1" cx="115.6" cy="145.0" r="2.6"/>
+<circle class="d1" cx="125.0" cy="170.0" r="2.6"/>
+<circle class="d1" cx="134.4" cy="145.0" r="2.6"/>
+<circle class="d1" cx="143.8" cy="145.0" r="2.6"/>
+<circle class="d1" cx="153.1" cy="145.0" r="2.6"/>
+<circle class="d1" cx="162.5" cy="145.0" r="2.6"/>
+<circle class="d1" cx="171.9" cy="145.0" r="2.6"/>
+<circle class="d1" cx="181.2" cy="145.0" r="2.6"/>
+<circle class="d1" cx="190.6" cy="145.0" r="2.6"/>
+<circle class="d1" cx="200.0" cy="170.0" r="2.6"/>
+<circle class="d1" cx="209.4" cy="145.0" r="2.6"/>
+<circle class="d1" cx="218.8" cy="145.0" r="2.6"/>
+<circle class="d1" cx="228.1" cy="145.0" r="2.6"/>
+<circle class="d1" cx="237.5" cy="145.0" r="2.6"/>
+<circle class="d1" cx="246.9" cy="145.0" r="2.6"/>
+<circle class="d1" cx="256.2" cy="145.0" r="2.6"/>
+<circle class="d1" cx="265.6" cy="145.0" r="2.6"/>
+<circle class="d1" cx="275.0" cy="170.0" r="2.6"/>
+<circle class="d1" cx="284.4" cy="145.0" r="2.6"/>
+<circle class="d1" cx="293.8" cy="145.0" r="2.6"/>
+<circle class="d1" cx="303.1" cy="145.0" r="2.6"/>
+<circle class="d1" cx="312.5" cy="145.0" r="2.6"/>
+<circle class="d1" cx="321.9" cy="145.0" r="2.6"/>
+<circle class="d1" cx="331.2" cy="145.0" r="2.6"/>
+<circle class="d1" cx="340.6" cy="145.0" r="2.6"/>
+<circle class="d1" cx="350.0" cy="170.0" r="2.6"/>
+<text class="gt" x="134.4" y="135.0">periyot 8 float = 32 B</text>
+<text class="gt" x="134.4" y="64.0">periyot 32 float = 128 B</text>
+<line class="l1" x1="58" y1="322" x2="80" y2="322"/><text class="gt" x="86" y="326">32 B segment</text>
+<line class="l2" x1="200" y1="322" x2="222" y2="322"/><text class="gt" x="228" y="326">128 B satır (L1)</text>
+<text class="gh" x="400" y="40">B · strideCopy: yararlı bant genişliği</text>
+<line class="gg" x1="440" y1="270.0" x2="740" y2="270.0"/><text class="gt" x="432" y="274.0" text-anchor="end">%0</text>
+<line class="gg" x1="440" y1="245.0" x2="740" y2="245.0"/><text class="gt" x="432" y="249.0" text-anchor="end">%12,5</text>
+<line class="gg" x1="440" y1="220.0" x2="740" y2="220.0"/><text class="gt" x="432" y="224.0" text-anchor="end">%25</text>
+<line class="gg" x1="440" y1="170.0" x2="740" y2="170.0"/><text class="gt" x="432" y="174.0" text-anchor="end">%50</text>
+<line class="gg" x1="440" y1="70.0" x2="740" y2="70.0"/><text class="gt" x="432" y="74.0" text-anchor="end">%100</text>
+<line class="gx" x1="440" y1="270" x2="740" y2="270"/><line class="gx" x1="440" y1="270" x2="440" y2="70"/>
+<text class="gt" x="440.0" y="286" text-anchor="middle">1</text>
+<text class="gt" x="469.0" y="286" text-anchor="middle">4</text>
+<text class="gt" x="507.7" y="286" text-anchor="middle">8</text>
+<text class="gt" x="585.2" y="286" text-anchor="middle">16</text>
+<text class="gt" x="740.0" y="286" text-anchor="middle">32</text>
+<text class="gt" x="590.0" y="304" text-anchor="middle">stride (float)</text>
+<polyline class="l3" points="440.0,70.0 449.7,170.0 459.4,203.3 469.0,220.0 478.7,230.0 488.4,236.7 498.1,241.4 507.7,245.0 517.4,245.0 527.1,245.0 536.8,245.0 546.5,245.0 556.1,245.0 565.8,245.0 575.5,245.0 585.2,245.0 594.8,245.0 604.5,245.0 614.2,245.0 623.9,245.0 633.5,245.0 643.2,245.0 652.9,245.0 662.6,245.0 672.3,245.0 681.9,245.0 691.6,245.0 701.3,245.0 711.0,245.0 720.6,245.0 730.3,245.0 740.0,245.0"/>
+<circle class="d3" cx="440.0" cy="70.0" r="2.6"/>
+<circle class="d3" cx="449.7" cy="170.0" r="2.6"/>
+<circle class="d3" cx="459.4" cy="203.3" r="2.6"/>
+<circle class="d3" cx="469.0" cy="220.0" r="2.6"/>
+<circle class="d3" cx="478.7" cy="230.0" r="2.6"/>
+<circle class="d3" cx="488.4" cy="236.7" r="2.6"/>
+<circle class="d3" cx="498.1" cy="241.4" r="2.6"/>
+<circle class="d3" cx="507.7" cy="245.0" r="2.6"/>
+<circle class="d3" cx="517.4" cy="245.0" r="2.6"/>
+<circle class="d3" cx="527.1" cy="245.0" r="2.6"/>
+<circle class="d3" cx="536.8" cy="245.0" r="2.6"/>
+<circle class="d3" cx="546.5" cy="245.0" r="2.6"/>
+<circle class="d3" cx="556.1" cy="245.0" r="2.6"/>
+<circle class="d3" cx="565.8" cy="245.0" r="2.6"/>
+<circle class="d3" cx="575.5" cy="245.0" r="2.6"/>
+<circle class="d3" cx="585.2" cy="245.0" r="2.6"/>
+<circle class="d3" cx="594.8" cy="245.0" r="2.6"/>
+<circle class="d3" cx="604.5" cy="245.0" r="2.6"/>
+<circle class="d3" cx="614.2" cy="245.0" r="2.6"/>
+<circle class="d3" cx="623.9" cy="245.0" r="2.6"/>
+<circle class="d3" cx="633.5" cy="245.0" r="2.6"/>
+<circle class="d3" cx="643.2" cy="245.0" r="2.6"/>
+<circle class="d3" cx="652.9" cy="245.0" r="2.6"/>
+<circle class="d3" cx="662.6" cy="245.0" r="2.6"/>
+<circle class="d3" cx="672.3" cy="245.0" r="2.6"/>
+<circle class="d3" cx="681.9" cy="245.0" r="2.6"/>
+<circle class="d3" cx="691.6" cy="245.0" r="2.6"/>
+<circle class="d3" cx="701.3" cy="245.0" r="2.6"/>
+<circle class="d3" cx="711.0" cy="245.0" r="2.6"/>
+<circle class="d3" cx="720.6" cy="245.0" r="2.6"/>
+<circle class="d3" cx="730.3" cy="245.0" r="2.6"/>
+<circle class="d3" cx="740.0" cy="245.0" r="2.6"/>
+<text class="gt" x="517.4" y="235.0">s ≥ 8: her thread ayrı segment (%12,5)</text>
+</svg></div>
+<figcaption>Gerçek ölçümde önbellek, komşu warp'ın fazladan getirilen segmentini yeniden kullandığı için offset grafiğindeki tepeler daha küçük çıkar: düz bir çizgi üzerinde periyodik küçük tümsekler. Stride grafiği ise gerçekte de belirgin şekilde düşer.</figcaption>
+</figure>
+<div class="wgt-mount" data-widget="timegraph" data-mode="offset"></div>
+<h3>Grafik nasıl okunur?</h3>
+<div class="formula-box">offset grafiği:  hızlı noktalar offset = k · (segment / eleman boyu)
+                 periyot (eleman) · eleman boyu = segment boyu ("chunk size")
+                 float, 32 B segment → periyot 8;  128 B satır (L1) → periyot 32
+                 hizalı: 4 segment (128 B);  kayık: 5 segment (160 B) → %25 fazla trafik
+stride grafiği:  yararlı oran = 128 B / (32 · segment sayısı)
+                 s = 1 → %100,  2 → %50,  4 → %25,  s ≥ segment / eleman (float'ta 8) → %12,5 taban</div>
+<h3>Sınavda nasıl sorulabilir?</h3>
+<ol>
+  <li><strong>Grafik verilir, segment boyutu sorulur:</strong> "Süre offset 0, 8, 16, 24'te düşük, arada yüksek; dizi float. Transaction boyutu kaç?" → periyot 8 eleman · 4 B = 32 B.</li>
+  <li><strong>Hangi offset'ler hızlı, neden?</strong> Başlangıç adresi segment boyunun katı olanlar: warp tam 4 segmente oturur.</li>
+  <li><strong>Eleman tipi değişirse grafik nasıl değişir?</strong> double (8 B) ile 32 B segmentte periyot 4 eleman; warp 256 B ister, hizalıyken 8 segment, kayıkken 9.</li>
+  <li><strong>Stride grafiği nerede düzleşir?</strong> s ≥ 8'de (float, 32 B): her thread kendi segmentini taşıtır, daha da kötüleşemez.</li>
+  <li><strong>Test kodu GPU hakkında ne söyler?</strong> Transaction (segment) boyutu, hizalama kuralı, önbelleğin kayıklığı ne kadar örttüğü ve ulaşılabilen tepe bant genişliği (offset 0, stride 1 noktası).</li>
+  <li><strong>Grafiği çizin:</strong> verilen segment boyu ve eleman tipiyle offset 0…32 ve stride 1…32 için taşınan bayt ya da verimi hesaplayıp noktaları birleştirin.</li>
+</ol>
+<p><strong>Çözümlü örnek.</strong> Bir GPU'da float <code>offsetCopy</code> süresi offset 0, 16 ve 32'de 1,0 ms, diğer bütün offset'lerde 1,5 ms. (a) Transaction boyutu? (b) Offset 5'te warp kaç transaction yapar? (c) Aynı GPU'da <code>strideCopy</code> hangi stride'dan sonra düzleşir?</p>
+<div class="formula-box">(a) periyot 16 float · 4 B = 64 B
+(b) adresler 20 … 144 bayt → ⌊20/64⌋ = 0 … ⌊144/64⌋ = 2 → 3 transaction (hizalıyken 128/64 = 2)
+    süre oranı 3/2 = 1,5 → grafikle tutarlı
+(c) s ≥ 64 / 4 = 16: her thread ayrı 64 B transaction</div>
+<p><strong>Alıştırma.</strong> 32 B segmentli bir GPU'da <code>double</code> dizi ile <code>offsetCopy</code>: (a) hızlı offset'ler hangileri? (b) Kayık bir warp kaç segment taşır, trafik yüzde kaç artar? (c) <code>strideCopy</code> grafiği hangi stride'da tabana iner, taban yüzde kaç?</p>
+<div class="hint"><p>(a) 32/8 = 4 ⇒ offset 0, 4, 8, … (b) warp 32 · 8 = 256 B ister: hizalıyken 8 segment, kayıkken 9 ⇒ %12,5 fazla. (c) s ≥ 4 ⇒ her thread ayrı segment: 32 segment = 1024 B taşınır, 256 B kullanılır ⇒ %25 taban.</p></div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p>Bir warp, 128 B hizalı bir <code>float</code> dizisinden <code>a[threadIdx.x + 1]</code> okuyor. Kaç tane 128 B'lık segmente dokunulur?</p>

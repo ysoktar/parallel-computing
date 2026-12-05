@@ -15,6 +15,8 @@
 
 <h1>Final review</h1>
 <p class="lead">The key ideas, common mistakes, open-ended final questions and quiz questions from the last page of every lecture, on one page, in course order. The solutions are hidden. For a more detailed summary and much harder questions: <a href="final-prep.html">all-out final prep</a>.</p>
+<div class="callout key" data-label="Hardware limits are not memorized"><p>The per-SM limits on threads, warps, blocks, registers and shared memory (on the G80: 768 threads, 8 blocks, 8192 registers, 16 KB, and so on) <strong>are given in the question</strong>; you are not expected to memorize them. The G80/GT200 numbers on this page are only examples: what matters is setting up the calculation with the limits you are given.</p></div>
+
 
 
 <h2>Lecture 1 · Introduction and performance</h2>
@@ -275,8 +277,8 @@ cudaFree(d);
 </pre></div>
 <p><strong>2.</strong> What is the CGMA ratio of tiled matmul with TILE_WIDTH = T? Show it.</p>
 <div class="hint"><p>In each phase a thread does <strong>2 global reads</strong> (one element each into Mds and Nds) and, in the inner loop, T multiplications + T additions = <strong>2T FP operations</strong>. CGMA = 2T / 2 = <strong>T</strong>. With T = 16, a 16 times improvement: on the G80 the 21.6 GFLOPS bound rises to ~345 GFLOPS (close to the 367 peak).</p></div>
-<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit?</p>
-<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
+<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit? <em>(G80: at most 768 threads, 8 blocks and 16 KB of shared memory per SM. On the exam these limits are given in the question; you do not memorize them.)</em></p>
+<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 (768 = the G80's threads per SM, given in the question) = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
 <h3>Check yourself</h3>
 <div class="quiz" data-answer="3">
   <p>Why is <code>&amp;Md</code> passed in <code>cudaMalloc((void**)&amp;Md, size)</code>?</p>

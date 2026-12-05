@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 <script type="module" src="js/layout.js"></script>
+<script type="module" src="js/widgets.js"></script>
 </head>
 <body data-page="final-calc">
 <main><div class="content">
@@ -18,6 +19,7 @@
 
 <div class="callout gotcha" data-label="Hesap makinesi yok"><p>Sayılar elle hesaplanacak şekilde seçilir: 32, 256, 1024 gibi ikinin kuvvetleri. <strong>⌈a/b⌉ = (a + b − 1) / b</strong> (yukarı yuvarlama), <strong>⌊a/b⌋</strong> C'nin tamsayı bölmesi. Her sorudan önce birimi yazın: thread mi, warp mı, blok mu, bayt mı, eleman mı?</p></div>
 
+<div class="callout key" data-label="Donanım sınırları ezberlenmez"><p>SM başına thread, warp, blok, register ve shared memory sınırları (G80'de 768 thread, 8 blok, 8192 register, 16 KB gibi) <strong>sınavda soruda verilir</strong>; ezberlemeniz istenmiyor. Bu sayfadaki G80/GT200 sayıları sadece örnek: önemli olan verilen sınırlarla hesabı kurmak.</p></div>
 <h2 id="tablo">Hangi soru, hangi formül?</h2>
 <table class="simple"><thead><tr><th>Soru</th><th>Formül</th><th>Bölüm</th></tr></thead><tbody>
 <tr><td>Thread hangi elemanı işler?</td><td><code>i = blockIdx.x·blockDim.x + threadIdx.x</code></td><td><a href="#indeks">1</a></td></tr>
@@ -29,6 +31,7 @@
 <tr><td>Pitch, eleman adresi?</td><td>pitch = ⌈satır baytı / hizalama⌉·hizalama; adres = taban + r·pitch + c·boy</td><td><a href="#pitch">5</a></td></tr>
 <tr><td>Bank, kaç yollu conflict?</td><td>bank = indeks mod 32; derece = EBOB(stride, 32)</td><td><a href="#bank">6</a></td></tr>
 <tr><td>Tiling trafik azalması, CGMA?</td><td>T kat; CGMA = T; GFLOPS = (BW / 4)·CGMA</td><td><a href="#tiling">7</a></td></tr>
+<tr><td>Bellek mi hesap mı sınırlı?</td><td>yoğunluk = CGMA / 4 FLOP/B; hız = min(tepe, yoğunluk · BW)</td><td><a href="#tiling">7</a></td></tr>
 <tr><td>Kaç warp diverge eder?</td><td>warp w = lineer id 32w … 32w+31; koşul karışıksa diverge</td><td><a href="#divergence">8</a></td></tr>
 <tr><td>Reduction adımları?</td><td>log₂N adım, N−1 toplama; basit kernelde 6W−1 diverge eden warp-adımı</td><td><a href="#reduction">9</a></td></tr>
 <tr><td>Shuffle sonrası değer?</td><td>5 adım; xor ile her adımda değer ikiye katlanır</td><td><a href="#shuffle">10</a></td></tr>
@@ -117,6 +120,12 @@ SoA (ayrı x[], y[], z[] dizileri): x[i] → 4 segment, %100</div>
 <p><strong>Alıştırma.</strong> (a) <code>a[3·i]</code> float: kaç segment, verim? (b) Naive transpose <code>out[x·H + y]</code> yazması (H = 1024)? (c) <code>a[i + 8]</code>?</p>
 <div class="hint"><p>(a) adresler 0 … 372 (12'şer bayt) ⇒ AoS örneğiyle aynı: 12 segment, %33.<br>(b) ardışık thread'ler 4096 bayt aralıklı ⇒ her biri ayrı segment ⇒ 32 segment, %12,5.<br>(c) başlangıç 32 bayt kaydı ama hâlâ 32'ye hizalı ⇒ 4 segment, %100 (32 B segmentlerle bakınca; 128 B satırla bakınca 2 satır).</p></div>
 
+<h3>Zaman grafiği soruları</h3>
+<p>Test kodu (<code>offsetCopy</code>, <code>strideCopy</code>) ile çizilen süre grafiğinden segment boyutu bulunur: hızlı offset'lerin periyodu × eleman boyu = segment boyu. Float ve 32 B segmentte periyot 8; double'da 4. Stride grafiği s ≥ segment / eleman boyunda tabana iner. Kod, şema ve soru tipleri: <a href="coalescing.html#test-kodu-ve-zaman-grafigi">test kodu ve zaman grafiği</a>.</p>
+<div class="wgt-mount" data-widget="timegraph" data-mode="offset"></div>
+<p><strong>Alıştırma.</strong> Float offsetCopy süresi offset 0, 32, 64'te düşük, arada yüksek. Segment boyutu? Kayık bir warp kaç segment taşır?</p>
+<div class="hint"><p>32 · 4 = 128 B (L1'in 128 B satırı). Warp 128 B ister: hizalıyken 1 satır, kayıkken 2 satır ⇒ 2 kat trafik.</p></div>
+
 <h2 id="pitch">5 · Pitch ve 2D adres</h2>
 <div class="formula-box">satır baytı = genişlik · sizeof(eleman)
 pitch       = ⌈satır baytı / hizalama⌉ · hizalama        (derste 256 B örnekleri)
@@ -163,6 +172,34 @@ faz = 1024/16 = 64;  shared/blok = 2·16·16·4 = 2 KB</div>
 <p><strong>Alıştırma.</strong> (a) Blok 32×8 ile azalma? (b) T = 32 için shared/blok ve CGMA? (c) 200 GB/s bant genişliğinde T = 32 tiled kernel için üst sınır?</p>
 <div class="hint"><p>(a) 2·32·8 / (32 + 8) = 512/40 = 12,8 kat.<br>(b) 2·32·32·4 = 8 KB; CGMA = 32.<br>(c) 200/4 = 50 milyar float/s · 32 = 1600 GFLOPS (GPU'nun tepe değerini geçemez; geçiyorsa artık hesap sınırlı).</p></div>
 
+<h3>CGMA'dan başka oranlar: aritmetik yoğunluk ve roofline</h3>
+<p>Yeni kaynaklarda (Hwu, Kirk ve El Hajj, 4. baskı) CGMA yerine çoğunlukla <strong>aritmetik (hesaplama) yoğunluğu</strong> kullanılır: aynı fikir, ama bayt cinsinden. Bir kernel'in hangi tavana çarptığını <strong>roofline</strong> modeli gösterir.</p>
+<div class="formula-box">aritmetik yoğunluk = FLOP / bayt = CGMA / eleman boyu        (float: CGMA / 4)
+bellek tavanı      = yoğunluk · bant genişliği
+ulaşılabilir hız   = min(tepe FLOPS, yoğunluk · bant genişliği)   ← roofline
+kırılma noktası    = tepe FLOPS / bant genişliği   (makine dengesi, FLOP/bayt)
+yoğunluk &lt; kırılma → bellekle sınırlı;  yoğunluk ≥ kırılma → hesapla sınırlı</div>
+<div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
+<table class="simple"><thead><tr><th>Oran</th><th>Formül</th><th>Ne söyler</th><th>Örnek</th></tr></thead><tbody>
+<tr><td>CGMA</td><td>FP işlem / global erişim (eleman)</td><td>Veri yeniden kullanımı</td><td>naive matmul 1, tiled T</td></tr>
+<tr><td>Aritmetik yoğunluk</td><td>FLOP / bayt = CGMA / 4</td><td>Roofline'ın x ekseni</td><td>naive matmul 0,25 FLOP/B</td></tr>
+<tr><td>Makine dengesi (kırılma)</td><td>tepe / bant genişliği</td><td>Kernel'in hesapla sınırlı olması için gereken yoğunluk</td><td>G80: 367 / 86,4 ≈ 4,25 FLOP/B = CGMA 17</td></tr>
+<tr><td>Global trafik azalması</td><td>naive okuma / tiled okuma</td><td>Tiling kazancı</td><td>T; BX×BY için 2·BX·BY / (BX + BY)</td></tr>
+<tr><td>Bellek (coalescing) verimi</td><td>istenen bayt / taşınan bayt</td><td>Erişim deseninin kalitesi</td><td>stride 2 → %50, sütun → %12,5</td></tr>
+<tr><td>Bank conflict yavaşlaması</td><td>n-yollu → bant genişliği / n</td><td>Shared erişim kalitesi</td><td>s[8·tid] → 1/8</td></tr>
+<tr><td>Occupancy</td><td>aktif warp / SM'nin en fazla warp'ı</td><td>Gecikme gizleme kapasitesi</td><td>48/64 = %75</td></tr>
+<tr><td>Warp yürütme verimi</td><td>aktif thread / (geçiş · 32)</td><td>Divergence kaybı</td><td>iki dal → %50</td></tr>
+<tr><td>Ortalama paralellik</td><td>toplam işlem / adım sayısı</td><td>Reduction ağacının paralelliği</td><td>(N − 1) / log₂N</td></tr>
+<tr><td>Speedup, verim</td><td>t_seri / t_paralel; speedup / N</td><td>Genel kazanç</td><td>stream: 28 / 16 = 1,75</td></tr>
+</tbody></table>
+<p><strong>Çözümlü örnek.</strong> Vektör toplama <code>C[i] = A[i] + B[i]</code> (float): CGMA, aritmetik yoğunluk, G80'de (367 GFLOPS, 86,4 GB/s) ulaşılabilir hız?</p>
+<div class="formula-box">1 FLOP, 3 global erişim (2 okuma + 1 yazma) → CGMA = 1/3
+yoğunluk = 1 FLOP / 12 B = 1/12 ≈ 0,083 FLOP/B
+ulaşılabilir = min(367, 86,4 / 12) = 7,2 GFLOPS → tepenin %2'si: tamamen bellekle sınırlı
+kırılma 4,25 FLOP/B; tiling bile işe yaramaz (yeniden kullanılan veri yok)</div>
+<p><strong>Alıştırma.</strong> Bir kernel her eleman için 2 float okuyup 1 float yazıyor ve 6 FLOP yapıyor. GPU: 1000 GFLOPS, 500 GB/s. (a) CGMA ve yoğunluk? (b) Ulaşılabilir hız, sınırlayan? (c) Hesapla sınırlı olması için CGMA en az kaç olmalı?</p>
+<div class="hint"><p>(a) CGMA = 6/3 = 2; yoğunluk 6 / 12 B = 0,5 FLOP/B. (b) min(1000, 0,5 · 500) = 250 GFLOPS, bellekle sınırlı. (c) kırılma 1000/500 = 2 FLOP/B ⇒ CGMA ≥ 2 · 4 = 8.</p></div>
+
 <h2 id="divergence">8 · Warp divergence sayımı</h2>
 <div class="formula-box">1) warp w'nin lineer id'leri: 32w … 32w + 31   (2D blokta id = y·Bx + x)
 2) koşulu bu aralıkta değerlendir
@@ -189,6 +226,9 @@ basit: stride 2–32'de 4 warp'ın hepsi (5·4 = 20), stride 64'te 2, 128'de 1 �
 convergent: stride 128, 64, 32'de warp'lar tamamen dolu ya da boş; 16, 8, 4, 2, 1'de sadece warp 0 → 5</div>
 <p><strong>Alıştırma.</strong> N = 2²⁰ eleman, BLOCK_DIM = 512, segmentli kernel. Kaç blok, kaç atomicAdd, blok içinde kaç adım? Coarsening faktörü 4 olsaydı blok sayısı?</p>
 <div class="hint"><p>2²⁰ / 1024 = 1024 blok ⇒ 1024 atomicAdd; blok 1024 elemanı önce 512'ye indirir (yükleme sırasında toplama), sonra stride 256 … 1: 9 adım (toplam log₂1024 = 10 seviye). C = 4: 2²⁰ / (4·1024) = 256 blok.</p></div>
+
+<p><strong>Ağaç alıştırması.</strong> <code>[5, 2, 8, 1, 3, 7, 4, 6]</code> convergent kernelle (stride 4, 2, 1) toplanıyor. Her adımdan sonra dizinin ilk yarısı? Maksimum için?</p>
+<div class="hint"><p>stride 4: [5+3, 2+7, 8+4, 1+6] = [8, 9, 12, 7]; stride 2: [8+12, 9+7] = [20, 16]; stride 1: 36 (kontrol: 5+2+8+1+3+7+4+6 = 36). Maksimum: [5, 7, 8, 6] → [8, 7] → 8. Tam çözümlü ağaç sorusu: <a href="l8-reduction.html#final-icin-acik-uclu-sorular">8.1 final soruları</a>.</p></div>
 
 <h2 id="shuffle">10 · Warp shuffle</h2>
 <div class="formula-box">__shfl_down_sync(m, v, d): lane i, lane i + d'nin değerini alır (aralık dışıysa kendi v'si)

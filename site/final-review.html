@@ -15,6 +15,8 @@
 
 <h1>Finale hazırlık</h1>
 <p class="lead">Her dersin son sayfasındaki ana fikirler, sık yapılan hatalar, final için açık uçlu sorular ve sınama soruları tek sayfada, ders sırasıyla. Çözümler gizli. Daha ayrıntılı özet ve çok daha zor sorular için: <a href="final-prep.html">deli gibi finale hazırlık</a>.</p>
+<div class="callout key" data-label="Donanım sınırları ezberlenmez"><p>SM başına thread, warp, blok, register ve shared memory sınırları (G80'de 768 thread, 8 blok, 8192 register, 16 KB gibi) <strong>sınavda soruda verilir</strong>; ezberlemeniz istenmiyor. Bu sayfadaki G80/GT200 sayıları sadece örnek: önemli olan verilen sınırlarla hesabı kurmak.</p></div>
+
 
 
 <h2>Lecture 1 · Giriş ve performans</h2>
@@ -275,8 +277,8 @@ cudaFree(d);
 </pre></div>
 <p><strong>2.</strong> TILE_WIDTH = T olan tiled matmul'ün CGMA oranı nedir? Gösterin.</p>
 <div class="hint"><p>Her fazda bir thread <strong>2 global okuma</strong> yapar (Mds ve Nds'ye birer eleman) ve iç döngüde T çarpma + T toplama = <strong>2T FP işlem</strong>. CGMA = 2T / 2 = <strong>T</strong>. T = 16 ile 16 kat iyileşme: G80'de 21,6 GFLOPS sınırı ~345 GFLOPS'a çıkar (tepe 367'ye yakın).</p></div>
-<p><strong>3.</strong> 16×16 tile matmul'de shared bellek kullanımını ve G80'de SM başına kaç blok sığacağını hesaplayın. Sınırlayan nedir?</p>
-<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/blok</strong>; 16 KB/SM → shared'a göre 8 blok. Ama 256 thread/blok ile 768/256 = <strong>3 blok</strong>. Sınırlayan: SM başına thread sayısı (shared değil).</p></div>
+<p><strong>3.</strong> 16×16 tile matmul'de shared bellek kullanımını ve G80'de SM başına kaç blok sığacağını hesaplayın. Sınırlayan nedir? <em>(G80: SM başına en fazla 768 thread, 8 blok, 16 KB shared memory. Sınavda bu sınırlar soruda verilir, ezberlenmez.)</em></p>
+<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/blok</strong>; 16 KB/SM → shared'a göre 8 blok. Ama SM başına en fazla 768 thread var (G80'in sınırı, soruda verilir) ve blok 16·16 = 256 thread ⇒ 768/256 = <strong>3 blok</strong>. Sınırlayan: SM başına thread sayısı (shared değil).</p></div>
 <h3>Kendini sına</h3>
 <div class="quiz" data-answer="3">
   <p><code>cudaMalloc((void**)&amp;Md, size)</code> çağrısında neden <code>&amp;Md</code> veriliyor?</p>

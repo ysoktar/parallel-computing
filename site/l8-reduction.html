@@ -369,6 +369,12 @@ __global__ void SegmentedSumReductionKernel(float* input, float* output) {
 <li>Alternatif: blok sonuçlarını bir diziye yazıp ikinci bir kernel ile toplamak (kernel sınırı = bloklar arası bariyer).</li>
 </ul>
 
+<div class="callout key" data-label="GPU'da atomic işlemler"><p>Bir thread'in oku–değiştir–yaz işlemini başkası araya girmeden yapar; aynı adrese gelen atomic'ler sıraya girer (çakışma çoksa yavaş).</p>
+<ul>
+  <li><strong>Global bellekte</strong> L2 önbellekte yapılır: yüzlerce çevrim, bütün grid aynı adrese yazarsa darboğaz. <strong>Shared bellekte</strong> SM içinde, çok daha hızlı (Maxwell'den beri donanımda): önce blok içinde shared'da birleştirip global'e blok başına bir atomic yazmak bu yüzden iyidir.</li>
+  <li><strong>Veri tipleri:</strong> <code>atomicAdd</code> int, unsigned, unsigned long long ve float için her yerde; double için CC 6.0+ (Pascal). Diğerleri: <code>atomicSub, atomicExch, atomicMin, atomicMax, atomicInc, atomicAnd/Or/Xor</code>. Desteklenmeyen tip ya da işlem <code>atomicCAS</code> döngüsüyle yazılır.</li>
+  <li>Atomic sırayı garanti etmez: kayan noktalı toplamın son basamakları çalıştırmadan çalıştırmaya değişebilir.</li>
+</ul></div>
 <h2>Thread coarsening</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: CoarsenedSumReductionKernel">
 // Host: kernel'i başlatan kod
@@ -411,6 +417,20 @@ __global__ void CoarsenedSumReductionKernel(float* input, float* output) {
 <div class="hint"><p>Basit: thread t, <code>input[2t]</code> ve <code>input[2t+1]</code>'i okur; bir okuma komutunda warp'ın adresleri 2 eleman aralıklı ⇒ 32 float yerine 64 float'lık (256 B) alana yayılır ⇒ <strong>2 istek, yarısı boşa</strong>. Stride büyüdükçe kullanılan oran 1/4, 1/8… Convergent: <code>input[t]</code> ve <code>input[t + stride]</code>, ikisi de warp içinde ardışık ⇒ <strong>okuma başına 1 istek</strong>, hepsi kullanılır.</p></div>
 <p><strong>3.</strong> N = 10<sup>7</sup> elemanı 256 thread'lik bloklarla SegmentedSum kernel ile topluyoruz. Kaç blok gerekir, N 512'nin katı değilse ne değişmelidir? Çıktı neden önceden 0'lanır?</p>
 <div class="hint"><p>Blok başına 2·256 = 512 eleman ⇒ ⌈10<sup>7</sup>/512⌉ = <strong>19.532 blok</strong> (10<sup>7</sup>/512 = 19.531,25). Son blok yarım: yüklemeler sınır kontrolüyle yapılmalı (<code>i &lt; N ? input[i] : 0</code>, aynı şekilde <code>i + BLOCK_DIM</code>), bariyerler yine herkes için. <code>atomicAdd</code> mevcut değerin üzerine ekler; çıktı 0 değilse eski değer sonuca karışır.</p></div>
+<p><strong>4. Reduction ağacı.</strong> 8 değer: <code>[3, 1, 7, 0, 4, 1, 6, 3]</code>, tek blok, 4 thread. (a) Toplama ağacını çizin; kaç adım, kaç işlem, ortalama paralellik? (b) Basit kernelde (<code>i = 2t</code>, stride 1, 2, 4) her adımda hangi thread'ler aktif, hangi indeksler toplanır, dizi ne olur? (c) Convergent kernelde (<code>i = t</code>, stride 4, 2, 1)? (d) İşlem toplam değil maksimum olsaydı ağaç ve birim eleman?</p>
+<div class="hint"><p>(a) 3 adım (log₂8), 4 + 2 + 1 = 7 işlem (N − 1), ortalama paralellik 7/3 ≈ 2,3. Ağaç: (3+1)=4, (7+0)=7, (4+1)=5, (6+3)=9 → (4+7)=11, (5+9)=14 → 25.</p>
+<table class="simple"><thead><tr><th>Adım</th><th>Basit: aktif → işlem</th><th>Dizi</th><th>Convergent: aktif → işlem</th><th>Dizi</th></tr></thead><tbody>
+<tr><td>1</td><td>t 0–3: in[2t] += in[2t+1]</td><td>[4, 1, 7, 0, 5, 1, 9, 3]</td><td>t 0–3: in[t] += in[t+4]</td><td>[7, 2, 13, 3, 4, 1, 6, 3]</td></tr>
+<tr><td>2</td><td>t 0, 2: in[0] += in[2], in[4] += in[6]</td><td>[11, 1, 7, 0, 14, 1, 9, 3]</td><td>t 0, 1: in[t] += in[t+2]</td><td>[20, 5, 13, 3, …]</td></tr>
+<tr><td>3</td><td>t 0: in[0] += in[4]</td><td>[25, …]</td><td>t 0: in[0] += in[1]</td><td>[25, …]</td></tr>
+</tbody></table>
+<p>Sonuç ikisinde de in[0] = 25 (kontrol: 3+1+7+0+4+1+6+3). Basitte aktifler dağınık (0, 2 / 0), convergent'te ardışık (0–1 / 0). (d) max: (3, 7, 4, 6) → (7, 6) → 7; birim eleman −∞ (çarpımda 1, toplamda 0).</p></div>
+<p><strong>5. Sonucun yazıldığı yer.</strong> SegmentedSum'da her blok sonucunu <code>output[0] += input_s[0]</code> ile yazarsa ne olur? İki doğru çözüm yazın.</p>
+<div class="hint"><p>Bloklar aynı anda çalışır; <code>+=</code> oku–topla–yaz üç adımdır, iki blok aynı eski değeri okuyup birinin eklediğini ezer: <strong>data race</strong>, sonuç eksik ve çalıştırmadan çalıştırmaya değişir. Çözüm 1: <code>atomicAdd(output, input_s[0])</code> (output önce 0). Çözüm 2: her blok kendi yerine yazar, <code>output[blockIdx.x] = input_s[0]</code> (yarış yok), kısmi toplamlar ikinci bir kernel ya da host tarafından toplanır.</p></div>
+<p><strong>6. Thread coarsening karşılaştırması.</strong> N = 4096, BLOCK_DIM = 512. Segmentli kernel ile coarsening faktörü 2 olan kernel için: blok sayısı, thread başına seri toplanan eleman, blok içi ağaç adımı, atomicAdd sayısı?</p>
+<div class="hint"><p>Segmentli: blok başına 2·512 = 1024 eleman ⇒ 4096/1024 = <strong>4 blok</strong>; her thread 2 eleman (yüklerken 1 toplama), sonra stride 256 … 1 = 9 ağaç adımı; 4 atomicAdd. Coarsened: blok başına 2·2·512 = 2048 ⇒ 4096/2048 = <strong>2 blok</strong>; her thread 4 eleman seri toplar (3 toplama, bariyer yok: "bir for döngüsü daha"), sonra yine 9 ağaç adımı; 2 atomicAdd. Ağaç adımları (bariyerli, son adımlarda boş warp'lı kısım) toplamda yarıya iner. Bedel: blok azaldıkça GPU'yu dolduracak paralellik azalır.</p></div>
+<p><strong>7. Atomic.</strong> Bir histogram kernel'i her eleman için doğrudan global <code>atomicAdd(&amp;hist[bin], 1)</code> yapıyor. Neden yavaş olabilir, nasıl hızlandırılır? double toplamak için atomicAdd her GPU'da var mı?</p>
+<div class="hint"><p>Aynı bin'e gelen atomic'ler L2'de sıraya girer (çakışma) ve global atomic yavaştır. Hızlandırma: blok başına shared bir histogram, shared'da atomicAdd, <code>__syncthreads()</code>, sonra bin başına bir global atomicAdd (privatization). double atomicAdd CC 6.0+ (Pascal); daha eskide <code>atomicCAS</code> döngüsüyle yazılır.</p></div>
 
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">

@@ -64,7 +64,7 @@ blok/SM = min( thr/SM ÷ thr/blok,  warp/SM ÷ warp/blok,  maxBlok/SM,
                reg/SM ÷ (reg/thr * thr/blok),  shm/SM ÷ shm/blok )
 occupancy = blok/SM * warp/blok / warp/SM      dalga = ceil(toplam blok / (blok/SM * SM sayısı))
 warp/SM = thr/SM/32: 768-&gt;24  1024-&gt;32  1536-&gt;48  2048-&gt;64    fazla reg -&gt; spill (DRAM)</pre>
-<p>Her bölmede taban al, en küçüğü kazanır. Ayırma birimi verilirse önce yuvarla. Örnek: 256 thr, 40 reg, 8 KB; SM 2048/64/32/64K/64KB → reg 6 blok → %75.</p>
+<p>Donanım sınırları soruda verilir (ezber yok). Her bölmede taban al, en küçüğü kazanır. Örnek: 256 thr, 40 reg, 8 KB; SM 2048/64/32/64K/64KB → reg 6 blok → %75.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="4">
 <h3>4. Değişken nerede, kim erişir?</h3>
@@ -105,7 +105,9 @@ bloklar arası: kernel sınırı / atomic
 
 CGMA = FLOP / global erişim
 naive 1  -&gt;  tiled T
-GFLOPS &lt;= (BW / 4 B) * CGMA
+FLOP/B = CGMA/4 ; roofline:
+GFLOPS = min(tepe, FLOP/B * BW)
+kırılma = tepe / BW (G80 4,25)
 okuma: naive 2W^3, tiled 2W^3/T
 faz = W/T; shared = 2*T*T*4 B
 BXxBY: azalma 2*BX*BY/(BX+BY)
@@ -147,7 +149,7 @@ AoS {x,y,z}.x -&gt; 12 seg (%33); SoA %100
 threadIdx.x çarpansız ve EN SAĞDA
 pitch = ceil(satırB/256)*256  (BAYT)
 (float*)((char*)p + r*pitch) + c</pre>
-<p>Test kodu: kopya kernel'ini offset/stride değiştirerek zamanla; segment sınırı aşılınca süre sıçrar.</p>
+<p>Zaman grafiği (offsetCopy): hızlı offset periyodu × eleman boyu = segment. float 32 B → her 8'de bir; stride grafiği s ≥ 8'de tabanda.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Shared bank conflict</h3>
