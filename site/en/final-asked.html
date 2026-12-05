@@ -41,17 +41,34 @@ if shared/block = 0 there is no shared limit; skip that term</div>
   <li>If <strong>a single block</strong> asks for more shared memory than the SM has (or than a block is allowed), the kernel <strong>does not start at all</strong>: the launch fails (seen with <code>cudaGetLastError</code>, e.g. "too many resources requested"). The block is not split across two SMs.</li>
   <li>If every block fits on its own but <strong>all blocks together</strong> do not, there is no problem: only as many blocks as fit are placed on the SM, the rest wait and run when earlier blocks finish (waves). The program is correct, there are just fewer warps at a time (lower occupancy).</li>
 </ul>
-<p><strong>Question.</strong> The exam gave the RTX 3060 spec table, and the multiple-choice questions were based on it. The relevant part of the table (Ampere GA106, compute capability 8.6):</p>
+<p><strong>Question.</strong> The exam gave a long RTX 3060 spec table (about half a page), and the multiple-choice questions were based on it. The table below was compiled from <code>deviceQuery</code> output and NVIDIA's specifications; it may not match the exam's table row by row. Most rows are not needed for a given question: first find which rows the question uses.</p>
 <table class="simple">
 <thead><tr><th>Property</th><th>RTX 3060</th></tr></thead>
 <tbody>
-<tr><td>Number of SMs</td><td>28</td></tr>
+<tr><td>Name / architecture</td><td>NVIDIA GeForce RTX 3060, Ampere (GA106)</td></tr>
+<tr><td>Compute capability</td><td>8.6</td></tr>
+<tr><td>Global memory</td><td>12 GB GDDR6, 192-bit bus</td></tr>
+<tr><td>Memory bandwidth</td><td>360 GB/s (15 Gbps)</td></tr>
+<tr><td>L2 cache</td><td>3 MB</td></tr>
+<tr><td>Number of SMs (multiprocessors)</td><td>28</td></tr>
+<tr><td>CUDA cores per SM</td><td>128 (3584 in total)</td></tr>
+<tr><td>GPU clock (boost)</td><td>about 1.78 GHz</td></tr>
+<tr><td>FP32 peak</td><td>about 12.7 TFLOPS (3584 · 2 · 1.78 GHz)</td></tr>
+<tr><td>Warp size</td><td>32</td></tr>
 <tr><td>Max threads per SM</td><td>1536 (48 warps)</td></tr>
 <tr><td>Max blocks per SM</td><td>16</td></tr>
 <tr><td>Max threads per block</td><td>1024</td></tr>
+<tr><td>Max block dimensions (x, y, z)</td><td>1024 × 1024 × 64</td></tr>
+<tr><td>Max grid dimensions (x, y, z)</td><td>2,147,483,647 × 65,535 × 65,535</td></tr>
 <tr><td>Registers per SM</td><td>65,536 (32-bit)</td></tr>
+<tr><td>Registers per block</td><td>65,536</td></tr>
+<tr><td>Max registers per thread</td><td>255</td></tr>
+<tr><td>L1 + shared per SM (same SRAM)</td><td>128 KB</td></tr>
 <tr><td>Shared memory per SM</td><td>up to 100 KB</td></tr>
-<tr><td>Shared memory per block</td><td>up to 99 KB (48 KB by default)</td></tr>
+<tr><td>Shared memory per block</td><td>48 KB (default), up to 99 KB (opt-in)</td></tr>
+<tr><td>Constant memory</td><td>64 KB</td></tr>
+<tr><td>Concurrent copy and kernel execution</td><td>Yes, 2 copy engines</td></tr>
+<tr><td>Unified addressing / managed memory</td><td>Yes / Yes</td></tr>
 </tbody>
 </table>
 <p>For each case, how many blocks and threads land on one SM?</p>
@@ -62,6 +79,7 @@ if shared/block = 0 there is no shared limit; skip that term</div>
   <li>Block of 256 threads, 32 registers, 128 KB shared memory per block.</li>
   <li>Block of 1024 threads, 32 registers, no shared memory.</li>
   <li>If the kernel of (a) is launched with 1000 blocks, how many waves does it take?</li>
+  <li>How many stages can the H2D → kernel → D2H pipeline have on this GPU? If a kernel's arithmetic intensity is 8 FLOP/B, is it limited by memory or compute?</li>
 </ol>
 <div class="hint">
 <p>(a) Thread limit ⌊1536 / 256⌋ = 6; block limit 16; register limit ⌊65,536 / (32 · 256)⌋ = 8; no shared limit (0). min = <strong>6 blocks = 1536 threads</strong>, occupancy 100%. The bottleneck is the thread limit.</p>
@@ -70,6 +88,7 @@ if shared/block = 0 there is no shared limit; skip that term</div>
 <p>(d) 128 KB per block is more than the SM's 100 KB (and the 99 KB per-block limit): not even one block fits on any SM, the kernel <strong>cannot be launched</strong> and the launch returns an error. The block is not split across two SMs. (One of the options was this: shared memory exceeded what the SM has.)</p>
 <p>(e) Thread limit ⌊1536 / 1024⌋ = <strong>1 block = 1024 threads</strong> (66.7%). A second block does not fit because 2048 &gt; 1536: the big block leaves 512 thread slots of the SM empty. Doing the same work with blocks of 512 gives 3 blocks = 1536 threads.</p>
 <p>(f) 6 blocks/SM · 28 SMs = 168 blocks run at a time ⇒ ⌈1000 / 168⌉ = <strong>6 waves</strong> (5 full waves = 840 blocks, 160 blocks in the last one).</p>
+<p>(g) The table says "2 copy engines": H2D and D2H can run at the same time, so a <strong>3-stage</strong> pipeline is possible. The ridge point is 12.7 TFLOPS / 360 GB/s ≈ <strong>35 FLOP/B</strong>; 8 &lt; 35, so the kernel is <strong>memory-bound</strong>: attainable ≈ 8 · 360 = 2.9 TFLOPS (~23% of the peak).</p>
 </div>
 <p>Topic: <a href="final-calc.html#occupancy">calculation questions, occupancy</a>.</p>
 
