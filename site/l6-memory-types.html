@@ -453,6 +453,7 @@ s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 tekra
   </tbody>
 </table>
 <p>Genel kural: <code>s[stride*threadIdx.x]</code> için conflict derecesi <strong>EBOB(stride, 32)</strong>. Tek sayılı stride her zaman çakışmasızdır.</p>
+<p><strong>Dene:</strong> aşağıdaki araç tablodaki erişimleri tek tek gösterir. Üstte 32 bank var; her sütuna o bank'a düşen thread'ler (t0, t1, …) yazılır. Bir bank'ta birden çok <em>farklı</em> kelime varsa sütun kırmızı olur ve tur sayısı artar. "Hazır örnek" listesinden tablodaki satırları seçin ya da stride ve offset'i kendiniz değiştirin.</p>
 <div class="wgt-mount" data-widget="banks" data-preset="s2"></div>
 <h4>2D dizide sütun okumak ve padding</h4>
 <p><code>__shared__ float tile[32][32];</code> dizisinde <code>tile[r][c]</code> elemanının indeksi <code>r·32 + c</code>, bank'ı <code>(r·32 + c) % 32 = c</code>. Yani <strong>bir sütunun tüm elemanları aynı bank'ta</strong>. <a href="coalescing-transpose.html">6.7</a>'deki transpose'ta yazma aşaması <code>tile[threadIdx.x][j]</code> ile sütun okur: warp'taki 32 thread aynı bank'tan 32 farklı kelime ister → <strong>32-yollu conflict</strong>.</p>
@@ -461,7 +462,6 @@ s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 tekra
 tile[r][c] → indeks r·33 + c → bank (r·33 + c) % 32 = (r + c) % 32
 sütun c'de r = 0..31 → bank'lar c, c+1, …, c+31 (mod 32): hepsi farklı → conflict yok</div>
 <p>Bedel: 32 float'lık (128 B) fazladan shared bellek. NVIDIA'nın transpose ölçümlerinde bu tek satır, coalesced transpose'u 51 GB/s'den 99,5 GB/s'ye çıkarır (copy'nin %95'i): <a href="coalescing-transpose.html#matris-transpose">6.7'deki ölçümler</a>.</p>
-<div class="wgt-mount" data-widget="banks" data-preset="col32"></div>
 
 <figure class="memmap" role="img" aria-label="Bank conflict ve padding şeması">
 <p class="fig-label"><span>Şema</span> Shared memory bank'ları: sütun okumada conflict ve padding</p>
@@ -907,6 +907,7 @@ sütun c'de r = 0..31 → bank'lar c, c+1, …, c+31 (mod 32): hepsi farklı →
 </svg></div>
 <figcaption>Hücredeki sayı o elemanın bank'ı; kırmızı sütun, warp'ın aynı anda okuduğu tile[0..31][0]. 32 genişlikte her satır tam 32 kelime olduğu için bütün sütun aynı bank'ta (0) kalır ve bank 32 isteği tek tek verir. Bir dolgu kelimesiyle satır 33 kelime olur, her satır bir bank kayar: sütunun 32 elemanı 32 farklı bank'a dağılır ve tek turda okunur. Bedeli 32 float (128 B) shared memory.</figcaption>
 </figure>
+<p>Yukarıdaki araçta aynı durumu görmek için "Hazır örnek" listesinden <code>tile[tid][0], float tile[32][32]</code> (stride 32 → 32-yollu) ve <code>tile[tid][0], float tile[32][33]</code> (stride 33 → conflict yok) seçeneklerini karşılaştırın: sütun okumak, satır uzunluğu kadar stride ile okumak demektir.</p>
 
 <h2>L2 önbellek kontrolü</h2>
 <p>Bir kernel global bellekteki bir bölgeye tekrar tekrar erişiyorsa bu erişimler <strong>persisting</strong>, bir kez erişiyorsa <strong>streaming</strong>'dir. CUDA 11.0 ve compute capability 8.0+ ile L2'nin bir kısmı persisting erişimlere ayrılabilir; normal/streaming erişimler o kısmı ancak boşsa kullanır.</p>
