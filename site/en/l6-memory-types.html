@@ -453,6 +453,7 @@ s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 again
   </tbody>
 </table>
 <p>General rule: for <code>s[stride*threadIdx.x]</code> the conflict degree is <strong>gcd(stride, 32)</strong>. An odd stride is always conflict-free.</p>
+<p><strong>Try it:</strong> the tool below shows the accesses of the table one at a time. The 32 banks are across the top; each column lists the threads (t0, t1, …) that land in that bank. If a bank holds more than one <em>different</em> word its column turns red and the number of rounds goes up. Pick the rows of the table from the "Preset" list, or change stride and offset yourself.</p>
 <div class="wgt-mount" data-widget="banks" data-preset="s2"></div>
 <h4>Reading a column of a 2D array, and padding</h4>
 <p>In <code>__shared__ float tile[32][32];</code> the element <code>tile[r][c]</code> has index <code>r·32 + c</code> and bank <code>(r·32 + c) % 32 = c</code>. So <strong>all elements of a column are in the same bank</strong>. The store phase of the transpose on <a href="coalescing-transpose.html">6.7</a> reads a column with <code>tile[threadIdx.x][j]</code>: the 32 threads of the warp want 32 different words from the same bank → a <strong>32-way conflict</strong>.</p>
@@ -461,7 +462,6 @@ s[0] → bank 0, s[1] → bank 1, …, s[31] → bank 31, s[32] → bank 0 again
 tile[r][c] → index r·33 + c → bank (r·33 + c) % 32 = (r + c) % 32
 in column c, r = 0..31 → banks c, c+1, …, c+31 (mod 32): all different → no conflict</div>
 <p>The cost: 32 extra floats (128 B) of shared memory. In NVIDIA's transpose measurements this one line takes the coalesced transpose from 51 GB/s to 99.5 GB/s (95% of copy): <a href="coalescing-transpose.html#matrix-transpose">the measurements on 6.7</a>.</p>
-<div class="wgt-mount" data-widget="banks" data-preset="col32"></div>
 
 <figure class="memmap" role="img" aria-label="Bank conflict and padding diagram">
 <p class="fig-label"><span>Diagram</span> Shared memory banks: conflicts when reading a column, and padding</p>
@@ -907,6 +907,7 @@ in column c, r = 0..31 → banks c, c+1, …, c+31 (mod 32): all different → n
 </svg></div>
 <figcaption>The number in a cell is that element's bank; the red column is tile[0..31][0], which the warp reads at the same time. With width 32 every row is exactly 32 words, so the whole column stays in one bank (0) and that bank serves the 32 requests one by one. With one padding word a row is 33 words and each row shifts by one bank: the column's 32 elements spread over 32 different banks and are read in one round. The cost is 32 floats (128 B) of shared memory.</figcaption>
 </figure>
+<p>To see the same case in the tool above, compare the presets <code>tile[tid][0], float tile[32][32]</code> (stride 32 → 32-way) and <code>tile[tid][0], float tile[32][33]</code> (stride 33 → no conflict) in the "Preset" list: reading a column means reading with a stride equal to the row length.</p>
 
 <h2>L2 cache control</h2>
 <p>If a kernel accesses a global memory region repeatedly those accesses are <strong>persisting</strong>; if only once, <strong>streaming</strong>. With CUDA 11.0 and compute capability 8.0+, a portion of L2 can be set aside for persisting accesses; normal/streaming accesses use that portion only when it is unused.</p>

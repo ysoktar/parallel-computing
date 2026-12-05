@@ -177,6 +177,161 @@ cudaStreamSynchronize(stream);                                   // sadece sonu�
 <li>Kod kısalır ama performans kontrolü azalır; stream'li açık kopyalar örtüşmeyi elle planlamayı sağlar.</li>
 </ul>
 
+<h2 id="ders-kodlari">Derste verilen kodlar (öncelik sırasıyla)</h2>
+<div class="callout key" data-label="Ne kadar önemli?">
+<p>Hoca finalde <strong>stream sorusu</strong> olacağını söyledi. Managed bellek için böyle bir açıklama bilinmiyor; kodlar paketin içinde olduğu için kavramlarını bilin, satır satır ezberlemeyin.</p>
+</div>
+<table class="simple">
+<thead><tr><th>#</th><th>Kod</th><th>Öncelik</th><th>Bilinmesi gereken</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>streams.cu</code></td><td>Yüksek</td><td>Veriyi parçalara bölmek, parça → stream eşlemesi, stream başına tampon, pinned bellek, asenkron kopya ve kernel'in 4. parametresi</td></tr>
+<tr><td>2</td><td><code>cudalaunchhostfunc.cu</code>, <code>overlappedExec.cu</code></td><td>Yüksek</td><td>Stream içindeki sıra, CPU callback'in ne zaman çalıştığı, CPU ve GPU işinin örtüşmesi, ne zaman senkronize edileceği</td></tr>
+<tr><td>3</td><td><code>managed.cu</code></td><td>Kısa tekrar</td><td><code>cudaMallocManaged</code>, CPU'da da GPU'da da aynı pointer, sonucu okumadan önce <code>cudaDeviceSynchronize</code></td></tr>
+<tr><td>4</td><td><code>managed_2.cu</code></td><td>Düşük</td><td>VRAM'den büyük managed ayırma (Pascal+), VRAM büyümez, sayfa taşıma maliyeti</td></tr>
+</tbody>
+</table>
+
+<h3>1 · streams.cu: 16 parça, 4 stream</h3>
+<pre class="code" data-run="lecture_streams.cu" data-title="streams.cu: ana döngü">
+const int N = 1 &lt;&lt; 24;              // 16M eleman
+const int CHUNK_SIZE = 1 &lt;&lt; 20;     // 1M eleman
+const int NUM_STREAMS = 4;
+float *d_input[NUM_STREAMS];
+float *d_output[NUM_STREAMS];
+cudaStream_t streams[NUM_STREAMS];
+const int threads = 256;
+const int blocks = (CHUNK_SIZE + threads - 1) / threads;
+for (int chunk = 0; chunk &lt; N / CHUNK_SIZE; chunk++)
+{
+    int s = chunk % NUM_STREAMS;
+    int offset = chunk * CHUNK_SIZE;
+    CUDA_CHECK(cudaMemcpyAsync(d_input[s], h_input + offset, chunkBytes, cudaMemcpyHostToDevice, streams[s]));
+    scaleKernel&lt;&lt;&lt;blocks, threads, 0, streams[s]&gt;&gt;&gt;(d_input[s], d_output[s], CHUNK_SIZE);
+    CUDA_CHECK(cudaMemcpyAsync(h_output + offset, d_output[s], chunkBytes, cudaMemcpyDeviceToHost, streams[s]));
+}
+for (int s = 0; s &lt; NUM_STREAMS; s++)
+    CUDA_CHECK(cudaStreamSynchronize(streams[s]));
+</pre>
+<ul>
+<li><strong>Host tamponları</strong> <code>cudaMallocHost</code> ile ayrılır (pinned, 2 × 64 MB). Pageable bellekten <code>cudaMemcpyAsync</code> gerçekten asenkron olmaz.</li>
+<li><strong>GPU tamponları stream başına</strong>: <code>d_input[s]</code>, <code>d_output[s]</code>, her biri 1 parça (4 MB). GPU'da toplam 4 · 2 · 4 MB = 32 MB yeter; 128 MB'ın hepsini ayırmaya gerek yok.</li>
+<li>Parça 0, 4, 8, 12 aynı tamponu (<code>d_input[0]</code>) kullanır. Bu güvenlidir, çünkü hepsi aynı stream'dedir: stream içindeki işler sırayla yürür, parça 4'ün kopyası parça 0'ın D2H kopyası bitmeden başlamaz.</li>
+<li>Farklı stream'lerdeki parçalar örtüşür: biri kopyalanırken diğeri hesaplanır, bir başkası geri kopyalanır.</li>
+<li>Kernel çağrısının 3. parametresi dinamik shared bellek (0), 4. parametresi stream'dir. Stream verilmezse kernel varsayılan stream'e gider ve örtüşme kaybolur.</li>
+<li>Sonda her stream için <code>cudaStreamSynchronize</code>; ardından CPU sonucu kontrol eder ve <code>cudaStreamDestroy</code>, <code>cudaFree</code>, <code>cudaFreeHost</code> ile temizler.</li>
+</ul>
+<table class="simple">
+<thead><tr><th>Parça</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>…</th><th>15</th></tr></thead>
+<tbody>
+<tr><td>Stream <code>s = chunk % 4</code></td><td>0</td><td>1</td><td>2</td><td>3</td><td>0</td><td>1</td><td>…</td><td>3</td></tr>
+<tr><td><code>offset</code> (eleman)</td><td>0</td><td>1M</td><td>2M</td><td>3M</td><td>4M</td><td>5M</td><td>…</td><td>15M</td></tr>
+</tbody>
+</table>
+<p><strong>S1.</strong> Parça 9 hangi stream'e gider, <code>offset</code> kaçtır ve bu stream'in tamponunu kaçıncı kez kullanır?</p>
+<div class="hint"><p>s = 9 % 4 = <strong>1</strong>. offset = 9 · 2<sup>20</sup> = <strong>9 437 184</strong> eleman (36 MB). Stream 1 sırasıyla parça 1, 5, 9, 13'ü işler, yani <code>d_input[1]</code> <strong>3. kez</strong> kullanılır.</p></div>
+<p><strong>S2.</strong> Kaç blok başlatılır, kaç kernel çağrısı ve kaç <code>cudaMemcpyAsync</code> yapılır?</p>
+<div class="hint"><p>blocks = (2<sup>20</sup> + 255) / 256 = <strong>4096</strong> blok × 256 thread (çağrı başına). Döngü N / CHUNK_SIZE = <strong>16</strong> kez döner: 16 kernel çağrısı, 16 H2D + 16 D2H = <strong>32</strong> asenkron kopya.</p></div>
+<p><strong>S3.</strong> Bütün stream'ler tek bir <code>d_input</code>/<code>d_output</code> tamponunu paylaşsaydı ne olurdu?</p>
+<div class="hint"><p><strong>Yarış</strong> olur: stream 1'in H2D kopyası, stream 0'ın kernel'i hâlâ okurken aynı tamponun üzerine yazabilir; farklı stream'ler arasında sıra garantisi yoktur. Sonuç yanlış çıkabilir. Çözüm derste olduğu gibi stream başına tampon (ya da event ile beklemek, bu da örtüşmeyi azaltır).</p></div>
+<p><strong>S4.</strong> Her parça için H2D 1 ms, kernel 1 ms, D2H 1 ms (ayrı H2D ve D2H motorları var). Stream'siz ve streams.cu ile toplam süre yaklaşık kaçtır?</p>
+<div class="hint"><p>Stream'siz: 16 · 3 = <strong>48 ms</strong>. Stream'lerle (boru hattı formülü, k = 16 parça): h + c + d + (k − 1) · max(h, c, d) = 3 + 15 · 1 = <strong>18 ms</strong>. 4 stream bunun için yeterli: aynı anda en fazla 3 parça farklı aşamada çalışır.</p></div>
+<p><strong>S5.</strong> <code>cudaMallocHost</code> yerine <code>malloc</code> kullanılsa sonuç doğru çıkar mı, süre ne olur?</p>
+<div class="hint"><p>Sonuç <strong>doğru</strong> çıkar ama kopyalar pageable bellekten yapıldığı için asenkron olmaz (sürücü önce pinned bir ara tampona kopyalar, host bekler). Örtüşme büyük ölçüde kaybolur, süre stream'siz sürüme yaklaşır.</p></div>
+
+<h3>2 · cudalaunchhostfunc.cu ve overlappedExec.cu: CPU callback</h3>
+<p>İki kod da aynı sırayı tek bir stream'e verir: H2D → kernel → D2H → <code>cudaLaunchHostFunc</code>. Callback, stream'de kendinden önceki her iş bitince runtime'ın bir CPU thread'inde çalışır.</p>
+<table class="simple">
+<thead><tr><th></th><th><code>cudalaunchhostfunc.cu</code></th><th><code>overlappedExec.cu</code></th></tr></thead>
+<tbody>
+<tr><td>Veri</td><td>N = 1024, kernel kare alır</td><td>N = 2<sup>22</sup> (≈ 4M), kernel kare alır</td></tr>
+<tr><td>Host bellek</td><td><code>std::vector</code> (pageable)</td><td><code>cudaHostAlloc</code> (pinned)</td></tr>
+<tr><td>Callback ne yapar?</td><td>Mesaj ve <code>callbackData = 1234</code> yazdırır</td><td>Çıktının toplamını, min ve max değerini hesaplar (CPU tüketici)</td></tr>
+<tr><td>Ana thread</td><td>Hemen <code>cudaStreamSynchronize</code> ile bekler</td><td>Önce GPU'dan bağımsız 50M adımlık CPU işi yapar, sonuca ihtiyaç olunca bekler</td></tr>
+<tr><td>Ne gösterir?</td><td>Callback'in stream sırasına girdiğini</td><td>GPU üretici + CPU tüketici ile CPU ve GPU zamanının örtüşmesini</td></tr>
+</tbody>
+</table>
+<pre class="code" data-run="lecture_overlapped.cu" data-title="overlappedExec.cu: sıra">
+CUDA_CHECK(cudaMemcpyAsync(d_input, h_input, bytes, cudaMemcpyHostToDevice, stream));
+producerKernel&lt;&lt;&lt;blocks, threads, 0, stream&gt;&gt;&gt;(d_input, d_output, N);
+CUDA_CHECK(cudaMemcpyAsync(h_output, d_output, bytes, cudaMemcpyDeviceToHost, stream));
+CUDA_CHECK(cudaLaunchHostFunc(stream, consumerCallback, &amp;callbackData));
+for (uint64_t i = 0; i &lt; 50000000ULL; i++)
+    cpuChecksum = cpuChecksum * 1664525ULL + i + 1013904223ULL;
+CUDA_CHECK(cudaStreamSynchronize(stream));
+std::cout &lt;&lt; "GPU output checksum = " &lt;&lt; callbackData.checksum &lt;&lt; std::endl;
+</pre>
+<ul>
+<li>Callback içinde <strong>CUDA API çağrılmaz</strong> (kodda da yazıyor: <em>Do not call CUDA APIs from this callback</em>).</li>
+<li><code>callbackData</code> callback bitene kadar yaşamalıdır; burada <code>main</code> içinde tanımlı ve <code>main</code> stream'i beklediği için güvenli.</li>
+<li><code>printMutex</code>: ana thread ile callback thread'i aynı anda <code>std::cout</code>'a yazabilir; kilit olmadan satırlar birbirine karışır.</li>
+<li>Callback stream'in sonraki işlerini bekletir, uzun sürmemelidir. <code>cudaStreamSynchronize</code> callback'in bitmesini de bekler.</li>
+</ul>
+<p><strong>S1.</strong> overlappedExec.cu çıktısındaki satırlardan hangilerinin sırası <strong>garantidir</strong>, hangileri değişebilir?</p>
+<div class="hint"><p>Ana thread kendi satırlarını hep aynı sırayla yazar: <em>Submitting</em> → <em>GPU work submitted</em> → <em>Starting unrelated CPU work</em> → <em>Unrelated work completed</em> → <em>Waiting for GPU consumer</em> → <em>Stream synchronization completed</em>. Callback'te <em>CALLBACK: Started</em> → <em>Finished</em> sırası garantidir ve ikisi de <em>Stream synchronization completed</em>'dan önce gelir (senkronizasyon callback'i bekler). Callback satırlarının ana thread'in hangi satırları arasına düşeceği garanti değildir: genelde CPU işi sürerken gelirler, ama GPU işi CPU işinden uzun sürerse <em>Waiting…</em> satırından sonra gelir.</p></div>
+<p><strong>S2.</strong> GPU zinciri (H2D + kernel + D2H) 30 ms, callback 20 ms, ana thread'in bağımsız CPU işi 40 ms. overlappedExec.cu düzeninde ve "hemen senkronize et, sonra CPU işini yap" düzeninde toplam süre?</p>
+<div class="hint"><p>overlappedExec düzeni: CPU işi GPU zinciri ve callback ile paralel yürür ⇒ max(40, 30 + 20) = <strong>50 ms</strong>. Hemen senkronize edilirse: 30 + 20 + 40 = <strong>90 ms</strong>. Fark örtüşmeden gelir; darboğaz burada GPU + callback (50 ms).</p></div>
+<p><strong>S3.</strong> <code>cudaStreamSynchronize</code> satırı silinip <code>callbackData.checksum</code> hemen yazdırılırsa ne olur?</p>
+<div class="hint"><p>Yarış: callback daha çalışmamış ya da bitmemiş olabilir; ilk değer (0) ya da yarım bir değer okunur. Ayrıca program biterken temizlik (<code>cudaFree</code>, <code>cudaFreeHost</code>) callback hâlâ <code>h_output</code>'u okurken yapılabilir. Sonuca ihtiyaç duyulan yerde mutlaka beklenmeli.</p></div>
+<p><strong>S4.</strong> cudalaunchhostfunc.cu <code>std::vector</code> ile <code>cudaMemcpyAsync</code> kullanıyor. Kod doğru çalışır mı? Gerçek bir örtüşme olur mu?</p>
+<div class="hint"><p>Doğru çalışır (sonuçlar doğru). Ama host belleği pageable olduğu için kopya gerçek anlamda asenkron değildir; bu kodun amacı örtüşme değil, callback'in stream sırasına girdiğini göstermek. N = 1024 olduğu için fark önemsiz. Örtüşme isteniyorsa pinned bellek (<code>cudaHostAlloc</code>/<code>cudaMallocHost</code>) gerekir; overlappedExec.cu bunu yapar.</p></div>
+<p><strong>S5.</strong> Bu kodlarda üretici ve tüketici kimdir? Callback neden D2H kopyasından <em>sonra</em> sıraya konur?</p>
+<div class="hint"><p>Üretici GPU (kernel çıktıyı üretir), tüketici CPU callback'i (çıktıyı işler). Callback D2H'den sonra konur, çünkü <code>h_output</code>'u okur: aynı stream'de D2H bitmeden callback başlamaz, yani veri hazırdır. Önce konsaydı eski ya da boş veriyi okurdu.</p></div>
+
+<h3>3 · managed.cu: açık kopya ve managed bellek</h3>
+<p>Aynı vektör toplama (C[i] = A[i] + B[i], 1M eleman) üç kez yapılır: CPU'da, açık bellek yönetimiyle GPU'da, managed bellekle GPU'da.</p>
+<table class="simple">
+<thead><tr><th>Adım</th><th>Açık (<code>runGPUExplicit</code>)</th><th>Managed (<code>runGPUManaged</code>)</th></tr></thead>
+<tbody>
+<tr><td>Ayırma</td><td>Host'ta 3 <code>std::vector</code> + GPU'da 3 <code>cudaMalloc</code></td><td>3 <code>cudaMallocManaged</code> (tek pointer)</td></tr>
+<tr><td>Girdi</td><td>CPU'da doldur, sonra 2 <code>cudaMemcpy</code> (H2D)</td><td>CPU doğrudan <code>A</code>, <code>B</code>'ye yazar</td></tr>
+<tr><td>Kernel</td><td><code>vectorAddKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;</code></td><td>Aynı kernel, aynı pointer'larla</td></tr>
+<tr><td>Bekleme</td><td><code>cudaDeviceSynchronize</code> (ardından gelen <code>cudaMemcpy</code> zaten bekler)</td><td><code>cudaDeviceSynchronize</code> <strong>şart</strong></td></tr>
+<tr><td>Sonuç</td><td>1 <code>cudaMemcpy</code> (D2H), sonra kontrol</td><td>CPU doğrudan <code>C</code>'yi okur</td></tr>
+<tr><td>Serbest bırakma</td><td>3 <code>cudaFree</code></td><td>3 <code>cudaFree</code> (<code>free</code> değil)</td></tr>
+</tbody>
+</table>
+<pre class="code" data-run="lecture_managed.cu" data-title="managed.cu: managed sürüm">
+CUDA_CHECK(cudaMallocManaged((void**)&amp;A, bytes));
+CUDA_CHECK(cudaMallocManaged((void**)&amp;B, bytes));
+CUDA_CHECK(cudaMallocManaged((void**)&amp;C, bytes));
+initializeInputs(A, B, N);
+vectorAddKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(A, B, C, N);
+CUDA_CHECK(cudaDeviceSynchronize());
+verifyResult(C, N);
+CUDA_CHECK(cudaFree(A));
+</pre>
+<p><strong>S1.</strong> Managed sürümde <code>cudaDeviceSynchronize</code> silinirse ne olur? Açık sürümde silinirse?</p>
+<div class="hint"><p>Managed: kernel asenkron başlar, CPU hemen <code>verifyResult(C, N)</code>'yi çalıştırır ve kernel bitmeden <code>C</code>'yi okur ⇒ yanlış sonuç ("Verification failed"); Pascal öncesi GPU'larda kernel çalışırken managed belleğe CPU'dan erişmek hata bile verir. Açık sürüm: sonuç yine doğru, çünkü varsayılan stream'deki <code>cudaMemcpy</code> (D2H) kernel'in bitmesini bekler; oradaki senkronizasyon gereksizdir.</p></div>
+<p><strong>S2.</strong> Managed sürümde veri hangi sırayla nerede bulunur?</p>
+<div class="hint"><p><code>initializeInputs</code> sayfalara CPU'dan ilk kez dokunur ⇒ A ve B sistem belleğinde. Kernel erişince (Pascal+) sayfa hatalarıyla GPU'ya taşınır; C GPU'da yazılır. <code>verifyResult</code> C'yi CPU'dan okuyunca sayfalar geri taşınır. Kopya kodu yazılmaz ama taşıma yine olur; sadece runtime yapar.</p></div>
+<p><strong>S3.</strong> Açık sürümde kaç CUDA bellek çağrısı (ayırma, kopya, serbest bırakma) var, managed sürümde kaç?</p>
+<div class="hint"><p>Açık: 3 <code>cudaMalloc</code> + 3 <code>cudaMemcpy</code> (2 H2D + 1 D2H) + 3 <code>cudaFree</code> = <strong>9</strong>. Managed: 3 <code>cudaMallocManaged</code> + 3 <code>cudaFree</code> = <strong>6</strong>, kopya yok. Kod kısalır ama verinin ne zaman taşınacağını artık siz kontrol etmezsiniz.</p></div>
+
+<h3>4 · managed_2.cu: GPU belleğinden büyük ayırma</h3>
+<pre class="code" data-run="lecture_managed.cu" data-title="managed_2.cu: oversubscription">
+if (prop.major &lt; 6) {
+size_t gpuMemory = prop.totalGlobalMem;
+size_t allocationSize = 2 * gpuMemory;
+size_t N = allocationSize / sizeof(float);
+CUDA_CHECK(cudaMallocManaged((void**)&amp;data, allocationSize));
+int blocks = (int)((N + threads - 1) / threads);
+initializeKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(data, N);
+size_t idx = blockIdx.x * (size_t)blockDim.x + threadIdx.x;
+data[idx] = static_cast&lt;float&gt;(idx % 1000);
+</pre>
+<ul>
+<li>CC 6.0 (Pascal) altı GPU'da program durur: isteğe bağlı sayfa taşıma ve oversubscription Pascal ile geldi.</li>
+<li>Ayrılan alan GPU'nun fiziksel belleğinin <strong>2 katı</strong>. <code>cudaMallocManaged</code> başarılı olur; aynı boyutta <code>cudaMalloc</code> "out of memory" ile başarısız olurdu.</li>
+<li>VRAM büyümez: kernel yazdıkça sayfalar GPU'ya taşınır, GPU dolunca eski sayfalar host belleğine çıkarılır. Çok sayıda sayfa hatası ve taşıma olur, bu yüzden yavaştır.</li>
+<li>CPU sonda sadece 3 eleman okur; sadece o sayfalar CPU'ya geri gelir.</li>
+</ul>
+<p><strong>S1.</strong> GPU belleği tam 8 GiB olsun. Ayrılan bayt, N, blok sayısı ve yazdırılan <code>data[0]</code>, <code>data[N/2]</code>, <code>data[N-1]</code> nedir?</p>
+<div class="hint"><p>allocationSize = 16 GiB = 2<sup>34</sup> B. N = 2<sup>34</sup> / 4 = 2<sup>32</sup> = 4 294 967 296 float. blocks = 2<sup>32</sup> / 256 = 2<sup>24</sup> = <strong>16 777 216</strong>. data[i] = i % 1000: data[0] = <strong>0</strong>; N/2 = 2 147 483 648 ⇒ <strong>648</strong>; N − 1 = 4 294 967 295 ⇒ <strong>295</strong>.</p></div>
+<p><strong>S2.</strong> Kernel'de indeks neden <code>blockIdx.x * (size_t)blockDim.x</code> diye hesaplanıyor?</p>
+<div class="hint"><p><code>blockIdx.x * blockDim.x</code> 32 bit unsigned çarpımdır ve 2<sup>32</sup>'yi aşınca taşar. Buradaki N 2<sup>32</sup> civarında ya da daha büyük olabilir (ör. 12 GiB'lık GPU'da N = 6 · 2<sup>30</sup>), yani taşma yanlış elemanlara yazmaya yol açar. <code>(size_t)</code> dönüşümü çarpımı 64 bitte yaptırır. 1M elemanlık <code>managed.cu</code>'da bu sorun yok.</p></div>
+<p><strong>S3.</strong> Bu program bir GPU'nun daha fazla belleği olduğunu mu gösterir? Ne zaman kullanılır?</p>
+<div class="hint"><p>Hayır. Fiziksel bellek aynıdır; managed bellek sadece veriyi sayfa sayfa GPU ile host arasında taşır. GPU belleğine sığmayan veriyle program yine de çalışabilir, ama taşıma trafiği nedeniyle çok yavaş olabilir. Performans için veriyi parçalara bölüp stream'lerle açıkça kopyalamak (streams.cu gibi) daha iyi kontrol sağlar.</p></div>
+
 <h2>Final için açık uçlu sorular</h2>
 <p><strong>1.</strong> Boşlukları doldurun: 4 stream, her biri N/4 eleman; host tamponları ____ ile ayrılır, kopya ____(d + off, h + off, b, ____, s[i]), kernel ____&lt;&lt;&lt;g, 256, ____, ____&gt;&gt;&gt;(…), sonda ____.</p>
 <div class="hint"><p><code>cudaMallocHost</code> (ya da <code>cudaHostAlloc</code>) · <code>cudaMemcpyAsync</code> · <code>cudaMemcpyHostToDevice</code> · <code>&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;</code> (shared baytı 0, stream s[i]) · <code>cudaDeviceSynchronize()</code> ya da her stream için <code>cudaStreamSynchronize(s[i])</code>; ardından <code>cudaStreamDestroy</code> ve <code>cudaFreeHost</code>.</p></div>
@@ -214,6 +369,24 @@ cudaStreamSynchronize(stream);                                   // sadece sonu�
   </ol>
 </div>
 
+<div class="quiz" data-answer="2">
+  <p>streams.cu'da parça 0 ve parça 4 aynı <code>d_input[0]</code> tamponunu kullanıyor. Bu neden yarışa yol açmaz?</p>
+  <ol>
+    <li data-why="Pinned bellek host tarafını ilgilendirir, GPU tamponundaki sırayı değil.">Host belleği pinned olduğu için.</li>
+    <li data-why="Doğru: aynı stream&#x27;deki işler verildiği sırayla yürür; parça 4&#x27;ün kopyası parça 0&#x27;ın işleri bitince başlar.">İkisi de stream 0'da; stream içindeki işler sırayla yürür.</li>
+    <li data-why="Döngüde parçalar arasında senkronizasyon çağrısı yok.">Her parçadan sonra cudaStreamSynchronize çağrıldığı için.</li>
+    <li data-why="Kernel tamponu okur; yarış kopyanın üzerine yazmasıyla olurdu.">Kernel tampona yazmadığı için.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>managed.cu'nun managed sürümünde <code>cudaDeviceSynchronize()</code> neden gerekli?</p>
+  <ol>
+    <li data-why="Doğru: kernel asenkron; senkronizasyon olmadan CPU C&#x27;yi kernel bitmeden okur.">Kernel asenkron başlar; CPU <code>C</code>'yi okumadan önce kernel'in bitmesi beklenmeli.</li>
+    <li data-why="cudaMallocManaged bellek ayırır; ayırma senkronizasyon beklemez.">cudaMallocManaged'in bitmesi için.</li>
+    <li data-why="Managed bellekte açık cudaMemcpy yok.">cudaMemcpy'nin başlaması için.</li>
+    <li data-why="Managed bellek de cudaFree ile serbest bırakılır; senkronizasyon bunun için değil.">cudaFree'nin çalışabilmesi için.</li>
+  </ol>
+</div>
 </div></main>
 </body>
 </html>
