@@ -61,6 +61,67 @@ __global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
   <li>Threads in a block share data through shared memory and synchronise with <code>__syncthreads()</code> (a barrier: nobody proceeds until all arrive; lightweight).</li>
   <li>Design: (1) design blocks so that all local interactions of the algorithm happen within a block, (2) design the thread mapping to process each data element within the block, (3) remember that blocks run independently on SMs in no deterministic order.</li>
 </ul>
+<figure class="memmap" role="img" aria-label="Diagram of the grid's blocks being distributed to SMs">
+<p class="fig-label"><span>Diagram</span> How the grid's blocks are distributed to SMs</p>
+<p class="fig-how">Left: the 12 launched blocks; middle: the GPU's 3 SMs (3 blocks each at a time); right: blocks that have not found room yet.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 244" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrf1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-grid" x="10" y="34" width="210" height="230" rx="10"/>
+<text class="oc-t" x="22" y="56">Grid: kernel&lt;&lt;&lt;12, 256&gt;&gt;&gt;</text><text class="oc-s" x="22" y="74">12 blocks of 256 threads</text>
+<rect class="oc-blk" x="24" y="88" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="109" text-anchor="middle">B0</text>
+<rect class="oc-blk" x="88" y="88" width="54" height="32" rx="5"/><text class="oc-t" x="115" y="109" text-anchor="middle">B1</text>
+<rect class="oc-blk" x="152" y="88" width="54" height="32" rx="5"/><text class="oc-t" x="179" y="109" text-anchor="middle">B2</text>
+<rect class="oc-blk" x="24" y="130" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="151" text-anchor="middle">B3</text>
+<rect class="oc-blk" x="88" y="130" width="54" height="32" rx="5"/><text class="oc-t" x="115" y="151" text-anchor="middle">B4</text>
+<rect class="oc-blk" x="152" y="130" width="54" height="32" rx="5"/><text class="oc-t" x="179" y="151" text-anchor="middle">B5</text>
+<rect class="oc-blk" x="24" y="172" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="193" text-anchor="middle">B6</text>
+<rect class="oc-blk" x="88" y="172" width="54" height="32" rx="5"/><text class="oc-t" x="115" y="193" text-anchor="middle">B7</text>
+<rect class="oc-blk" x="152" y="172" width="54" height="32" rx="5"/><text class="oc-t" x="179" y="193" text-anchor="middle">B8</text>
+<rect class="oc-blk" x="24" y="214" width="54" height="32" rx="5"/><text class="oc-t" x="51" y="235" text-anchor="middle">B9</text>
+<rect class="oc-blk" x="88" y="214" width="54" height="32" rx="5"/><text class="oc-t" x="115" y="235" text-anchor="middle">B10</text>
+<rect class="oc-blk" x="152" y="214" width="54" height="32" rx="5"/><text class="oc-t" x="179" y="235" text-anchor="middle">B11</text>
+<line class="oc-ln" x1="226" y1="150" x2="322" y2="150" marker-end="url(#oc-arrf1)"/><text class="oc-s" x="275" y="140" text-anchor="middle">block scheduler</text>
+<rect class="oc-sm" x="330" y="34" width="270" height="66" rx="10"/><text class="oc-t" x="342" y="72">SM 0</text>
+<rect class="oc-blk" x="392" y="48" width="60" height="38" rx="5"/><text class="oc-t" x="422" y="72" text-anchor="middle">B0</text>
+<rect class="oc-blk" x="460" y="48" width="60" height="38" rx="5"/><text class="oc-t" x="490" y="72" text-anchor="middle">B3</text>
+<rect class="oc-blk" x="528" y="48" width="60" height="38" rx="5"/><text class="oc-t" x="558" y="72" text-anchor="middle">B6</text>
+<rect class="oc-sm" x="330" y="112" width="270" height="66" rx="10"/><text class="oc-t" x="342" y="150">SM 1</text>
+<rect class="oc-blk" x="392" y="126" width="60" height="38" rx="5"/><text class="oc-t" x="422" y="150" text-anchor="middle">B1</text>
+<rect class="oc-blk" x="460" y="126" width="60" height="38" rx="5"/><text class="oc-t" x="490" y="150" text-anchor="middle">B4</text>
+<rect class="oc-blk" x="528" y="126" width="60" height="38" rx="5"/><text class="oc-t" x="558" y="150" text-anchor="middle">B7</text>
+<rect class="oc-sm" x="330" y="190" width="270" height="66" rx="10"/><text class="oc-t" x="342" y="228">SM 2</text>
+<rect class="oc-blk" x="392" y="204" width="60" height="38" rx="5"/><text class="oc-t" x="422" y="228" text-anchor="middle">B2</text>
+<rect class="oc-blk" x="460" y="204" width="60" height="38" rx="5"/><text class="oc-t" x="490" y="228" text-anchor="middle">B5</text>
+<rect class="oc-blk" x="528" y="204" width="60" height="38" rx="5"/><text class="oc-t" x="558" y="228" text-anchor="middle">B8</text>
+<text class="oc-t" x="622" y="56">Waiting</text>
+<rect class="oc-wait" x="622" y="68" width="64" height="36" rx="5"/><text class="oc-s" x="654" y="91" text-anchor="middle">B9</text>
+<rect class="oc-wait" x="622" y="114" width="64" height="36" rx="5"/><text class="oc-s" x="654" y="137" text-anchor="middle">B10</text>
+<rect class="oc-wait" x="622" y="160" width="64" height="36" rx="5"/><text class="oc-s" x="654" y="183" text-anchor="middle">B11</text>
+<text class="oc-s" x="622" y="226">replaces a block</text><text class="oc-s" x="622" y="242">that finishes</text>
+<path class="oc-ln" d="M622 178 C 600 178, 616 222, 604 222" marker-end="url(#oc-arrf1)"/>
+</svg></div>
+<figcaption>A block always runs on a single SM from start to finish; it is never split across SMs. An SM hosts as many blocks at once as its resources allow (here 3); the rest wait. The order between blocks is not guaranteed.</figcaption>
+</figure>
+
 <h3>Thread block clusters (compute 9.0)</h3>
 <ul>
   <li>An optional new level: thread → block → <strong>cluster</strong>. Just as a block's threads are guaranteed to be co-scheduled on one SM, a cluster's blocks are co-scheduled on one <strong>GPC</strong> (GPU Processing Cluster). (On Ampere: 2 SMs = 1 TPC (Texture Processing Cluster), 8 TPCs = 1 GPC, 8 GPCs = the full GPU.)</li>
@@ -76,6 +137,110 @@ __global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
   <li>Two additional read-only memories: <strong>constant</strong> and <strong>texture</strong>. Global, constant and texture persist across kernel launches.</li>
 </ul>
 <p>Details: <a href="l5-tiling.html#cuda-memory-types">CUDA memory types on 5.3</a>, <a href="l6-memory-map.html">each memory in detail on 6.2–6.4</a>.</p>
+
+<figure class="memmap" role="img" aria-label="Diagram of the CUDA hierarchy and memory">
+<p class="fig-label"><span>Diagram</span> The CUDA thread hierarchy and each level's memory</p>
+<p class="fig-how">Nested boxes: grid → block → thread. The memory inside each box belongs to that level; the table on the right sums up who sees it and how long it lives.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 298" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrhi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-grid" x="10.0" y="30.0" width="500.0" height="230.0" rx="6"/>
+<text class="oc-t" x="22" y="52">Grid (one kernel launch)</text>
+<rect class="oc-sm" x="26.0" y="62.0" width="228.0" height="150.0" rx="5"/>
+<text class="oc-t" x="36" y="80">Block (0, 0)</text>
+<rect class="oc-box" x="36.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="59.5" y="106" text-anchor="middle" style="fill:var(--text)">T0</text>
+<rect class="oc-blk" x="40.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="59.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="40.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="59.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="89.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="112.5" y="106" text-anchor="middle" style="fill:var(--text)">T1</text>
+<rect class="oc-blk" x="93.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="112.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="93.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="112.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="142.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="165.5" y="106" text-anchor="middle" style="fill:var(--text)">T2</text>
+<rect class="oc-blk" x="146.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="165.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="146.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="165.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="195.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="218.5" y="106" text-anchor="middle" style="fill:var(--text)">T3</text>
+<rect class="oc-blk" x="199.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="218.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="199.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="218.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-blk" x="36.0" y="162.0" width="208.0" height="38.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="140" y="185" text-anchor="middle" style="fill:var(--text)">shared memory</text>
+<rect class="oc-sm" x="270.0" y="62.0" width="228.0" height="150.0" rx="5"/>
+<text class="oc-t" x="280" y="80">Block (1, 0)</text>
+<rect class="oc-box" x="280.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="303.5" y="106" text-anchor="middle" style="fill:var(--text)">T0</text>
+<rect class="oc-blk" x="284.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="303.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="284.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="303.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="333.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="356.5" y="106" text-anchor="middle" style="fill:var(--text)">T1</text>
+<rect class="oc-blk" x="337.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="356.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="337.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="356.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="386.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="409.5" y="106" text-anchor="middle" style="fill:var(--text)">T2</text>
+<rect class="oc-blk" x="390.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="409.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="390.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="409.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-box" x="439.0" y="90.0" width="47.0" height="62.0" rx="4"/>
+<text class="oc-s" x="462.5" y="106" text-anchor="middle" style="fill:var(--text)">T3</text>
+<rect class="oc-blk" x="443.0" y="114.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="462.5" y="125" text-anchor="middle" style="font-size:10px;fill:var(--text)">reg</text>
+<rect class="oc-blk" x="443.0" y="132.0" width="39.0" height="15.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 18%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="462.5" y="143" text-anchor="middle" style="font-size:10px;fill:var(--text)">local</text>
+<rect class="oc-blk" x="280.0" y="162.0" width="208.0" height="38.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="384" y="185" text-anchor="middle" style="fill:var(--text)">shared memory</text>
+<text class="oc-t" x="260" y="232" text-anchor="middle">…</text>
+<rect class="oc-blk" x="10.0" y="272.0" width="500.0" height="36.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 25%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="260" y="295" text-anchor="middle" style="fill:var(--text)">global memory (+ constant, texture): the whole grid, the host too</text>
+<text class="oc-t" x="530" y="52">memory</text>
+<text class="oc-t" x="594" y="52">who sees it</text>
+<text class="oc-s" x="594" y="68">lifetime · speed</text>
+<text class="oc-t" x="530" y="96">register</text>
+<text class="oc-s" x="594" y="96" style="fill:var(--text)">one thread</text>
+<text class="oc-s" x="594" y="112">thread · fastest</text>
+<text class="oc-t" x="530" y="148">local</text>
+<text class="oc-s" x="594" y="148" style="fill:var(--text)">one thread</text>
+<text class="oc-s" x="594" y="164">thread · slow (DRAM)</text>
+<text class="oc-t" x="530" y="200">shared</text>
+<text class="oc-s" x="594" y="200" style="fill:var(--text)">threads of a block</text>
+<text class="oc-s" x="594" y="216">block · fast (on-chip)</text>
+<text class="oc-t" x="530" y="252">global</text>
+<text class="oc-s" x="594" y="252" style="fill:var(--text)">all threads + host</text>
+<text class="oc-s" x="594" y="268">application · slow (DRAM)</text>
+</svg></div>
+<figcaption>A thread sees its own registers and local memory, its block's shared memory and the global memory everyone shares. It cannot see another block's shared memory: data passes between blocks only through global memory (usually in the next kernel launch).</figcaption>
+</figure>
 
 <h2>Compute capability</h2>
 <p>Compute capability is a version number of the form <strong>major.minor</strong> (e.g. 8.6) that tells which CUDA features a GPU supports. The same major = the same core architecture (1 Tesla, 2 Fermi, 3 Kepler, 5 Maxwell, 6 Pascal, 7 Volta/Turing, 8 Ampere/Lovelace, 9 Hopper…); minor = incremental improvement, new features. Newer architecture, better CUDA capabilities.</p>

@@ -110,6 +110,66 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
   <p>The slide's <code>float* Md, Nd, Pd;</code> line makes only <code>Md</code> a pointer in C (<code>Nd</code>, <code>Pd</code> become plain <code>float</code>s). The correct form is <code>float *Md, *Nd, *Pd;</code>. Watch out when writing code in the exam.</p>
 </div>
 
+<figure class="memmap" role="img" aria-label="Diagram of the five steps between host and device">
+<p class="fig-label"><span>Diagram</span> Data and command flow between the host and the GPU</p>
+<p class="fig-how">Left to right: the CPU side, the PCIe link, the GPU side. Top to bottom: the program's 5 steps in order.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 320" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrhd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-grid" x="10.0" y="32.0" width="230.0" height="26.0" rx="6"/>
+<text class="oc-t" x="125" y="50" text-anchor="middle">Host (CPU + RAM)</text>
+<rect class="oc-sm" x="520.0" y="32.0" width="230.0" height="26.0" rx="6"/>
+<text class="oc-t" x="635" y="50" text-anchor="middle">Device (GPU + global memory)</text>
+<text class="oc-t" x="380" y="50" text-anchor="middle">PCIe</text>
+<circle cx="262" cy="78" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="82" text-anchor="middle" style="fill:var(--surface)">1</text>
+<text class="oc-t" x="380" y="82" text-anchor="middle">cudaMalloc(&amp;dA, n·4)</text>
+<line class="oc-ln" x1="250.0" y1="92.0" x2="510.0" y2="92.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="96" text-anchor="end">hA, hB ready</text>
+<text class="oc-s" x="524" y="96">dA, dB, dC allocated (empty)</text>
+<circle cx="262" cy="126" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="130" text-anchor="middle" style="fill:var(--surface)">2</text>
+<text class="oc-t" x="380" y="130" text-anchor="middle">cudaMemcpy(…, HostToDevice)</text>
+<line class="oc-ln" x1="250.0" y1="140.0" x2="510.0" y2="140.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
+<text class="oc-s" x="236" y="144" text-anchor="end">hA, hB are sent</text>
+<text class="oc-s" x="524" y="144">dA, dB filled</text>
+<circle cx="262" cy="174" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="178" text-anchor="middle" style="fill:var(--surface)">3</text>
+<text class="oc-t" x="380" y="178" text-anchor="middle">add&lt;&lt;&lt;4, 256&gt;&gt;&gt;(…)</text>
+<line class="oc-ln" x1="250.0" y1="188.0" x2="510.0" y2="188.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="192" text-anchor="end">host continues at once (async)</text>
+<text class="oc-s" x="524" y="192">1024 threads: dC[i] = dA[i] + dB[i]</text>
+<circle cx="262" cy="222" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="226" text-anchor="middle" style="fill:var(--surface)">4</text>
+<text class="oc-t" x="380" y="226" text-anchor="middle">cudaMemcpy(…, DeviceToHost)</text>
+<line class="oc-ln" x1="510.0" y1="236.0" x2="250.0" y2="236.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
+<text class="oc-s" x="236" y="240" text-anchor="end">hC = result (after the kernel)</text>
+<text class="oc-s" x="524" y="240">dC is sent</text>
+<circle cx="262" cy="270" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="274" text-anchor="middle" style="fill:var(--surface)">5</text>
+<text class="oc-t" x="380" y="274" text-anchor="middle">cudaFree(dA) …</text>
+<line class="oc-ln" x1="250.0" y1="284.0" x2="510.0" y2="284.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="288" text-anchor="end"></text>
+<text class="oc-s" x="524" y="288">memory released</text>
+<line class="oc-ln" x1="290" y1="332" x2="330" y2="332" style="stroke-width:4"/><text class="oc-s" x="338" y="336">data copy (the slow path: PCIe)</text>
+<line class="oc-ln" x1="560" y1="332" x2="600" y2="332" style="stroke-dasharray:5 4"/><text class="oc-s" x="608" y="336">command only</text>
+</svg></div>
+<figcaption>Thick arrows are data copies and cross PCIe (expensive); dashed arrows are commands only. The kernel launch (3) is asynchronous: the host carries on without waiting, but the <code>cudaMemcpy</code> in step 4 waits for the kernel in the same stream to finish.</figcaption>
+</figure>
+
 <h2>Kernels and function qualifiers</h2>
 <p>A kernel specifies the code executed by all threads. <strong>SIMT</strong> (Single Instruction Multiple Threads): threads see the same instruction, but its parameters come from each thread's own registers, so different threads can do different work. <code>threadIdx</code> lets a thread distinguish itself and direct itself to its part of the data (predefined variables read from hardware registers).</p>
 <table class="simple">

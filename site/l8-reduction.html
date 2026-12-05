@@ -96,6 +96,206 @@ __global__ void ConvergentSumReductionKernel(float* input, float* output) {
 <li><strong>Memory divergence:</strong> basit kernelde komşu thread'ler 2, 4, 8… eleman aralıklı konumlara erişir ⇒ warp başına 2 istek, verinin yarısı/çeyreği boşa; tek aktif thread kalınca 31/32'si atılır. Convergent kernelde komşu thread'ler komşu adreslere erişir ⇒ her okuma/yazma <strong>coalesced</strong>, boş warp'lar hiç erişmez.</li>
 </ul>
 
+<figure class="memmap" role="img" aria-label="Basit ve convergent reduction ağaçlarının karşılaştırması">
+<p class="fig-label"><span>Şema</span> Parallel reduction ağacı: basit ve convergent kernel</p>
+<p class="fig-how">Yukarıdan aşağı adımlar; her kutu dizinin bir elemanı. Oklar: hangi iki değer toplanıp nereye yazılıyor.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 348" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrrd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="20" y="44">Basit kernel</text>
+<rect class="oc-blk" x="20.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="35.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-blk" x="54.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="69.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="88.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="103.0" y="74" text-anchor="middle">7</text>
+<rect class="oc-blk" x="122.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="137.0" y="74" text-anchor="middle">0</text>
+<rect class="oc-blk" x="156.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="171.0" y="74" text-anchor="middle">4</text>
+<rect class="oc-blk" x="190.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="205.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="224.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="239.0" y="74" text-anchor="middle">6</text>
+<rect class="oc-blk" x="258.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="273.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-run" x="20.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="35.0" y="148" text-anchor="middle">4</text>
+<rect class="oc-free" x="54.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="69.0" y="148" text-anchor="middle">1</text>
+<rect class="oc-run" x="88.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="103.0" y="148" text-anchor="middle">7</text>
+<rect class="oc-free" x="122.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="137.0" y="148" text-anchor="middle">0</text>
+<rect class="oc-run" x="156.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="171.0" y="148" text-anchor="middle">5</text>
+<rect class="oc-free" x="190.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="205.0" y="148" text-anchor="middle">1</text>
+<rect class="oc-run" x="224.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="239.0" y="148" text-anchor="middle">9</text>
+<rect class="oc-free" x="258.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="273.0" y="148" text-anchor="middle">3</text>
+<line class="oc-ln" x1="69.0" y1="84.0" x2="35.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="35.0" y1="84.0" x2="35.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="137.0" y1="84.0" x2="103.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="103.0" y1="84.0" x2="103.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="205.0" y1="84.0" x2="171.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="171.0" y1="84.0" x2="171.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="273.0" y1="84.0" x2="239.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="239.0" y1="84.0" x2="239.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="296" y="140" style="fill:var(--text)">stride 1</text>
+<text class="oc-s" x="296" y="154">aktif: t0–t3</text>
+<rect class="oc-run" x="20.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="35.0" y="222" text-anchor="middle">11</text>
+<rect class="oc-free" x="54.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="69.0" y="222" text-anchor="middle">1</text>
+<rect class="oc-free" x="88.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="103.0" y="222" text-anchor="middle">7</text>
+<rect class="oc-free" x="122.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="137.0" y="222" text-anchor="middle">0</text>
+<rect class="oc-run" x="156.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="171.0" y="222" text-anchor="middle">14</text>
+<rect class="oc-free" x="190.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="205.0" y="222" text-anchor="middle">1</text>
+<rect class="oc-free" x="224.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="239.0" y="222" text-anchor="middle">9</text>
+<rect class="oc-free" x="258.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="273.0" y="222" text-anchor="middle">3</text>
+<line class="oc-ln" x1="103.0" y1="158.0" x2="35.0" y2="202.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="35.0" y1="158.0" x2="35.0" y2="202.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="239.0" y1="158.0" x2="171.0" y2="202.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="171.0" y1="158.0" x2="171.0" y2="202.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="296" y="214" style="fill:var(--text)">stride 2</text>
+<text class="oc-s" x="296" y="228">aktif: t0, t2</text>
+<rect class="oc-run" x="20.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="35.0" y="296" text-anchor="middle">25</text>
+<rect class="oc-free" x="54.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="69.0" y="296" text-anchor="middle">1</text>
+<rect class="oc-free" x="88.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="103.0" y="296" text-anchor="middle">7</text>
+<rect class="oc-free" x="122.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="137.0" y="296" text-anchor="middle">0</text>
+<rect class="oc-free" x="156.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="171.0" y="296" text-anchor="middle">14</text>
+<rect class="oc-free" x="190.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="205.0" y="296" text-anchor="middle">1</text>
+<rect class="oc-free" x="224.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="239.0" y="296" text-anchor="middle">9</text>
+<rect class="oc-free" x="258.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="273.0" y="296" text-anchor="middle">3</text>
+<line class="oc-ln" x1="171.0" y1="232.0" x2="35.0" y2="276.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="35.0" y1="232.0" x2="35.0" y2="276.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="296" y="288" style="fill:var(--text)">stride 4</text>
+<text class="oc-s" x="296" y="302">aktif: t0</text>
+<text class="oc-t" x="390" y="44">Convergent kernel</text>
+<rect class="oc-blk" x="390.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="405.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-blk" x="424.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="439.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="458.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="473.0" y="74" text-anchor="middle">7</text>
+<rect class="oc-blk" x="492.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="74" text-anchor="middle">0</text>
+<rect class="oc-blk" x="526.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="541.0" y="74" text-anchor="middle">4</text>
+<rect class="oc-blk" x="560.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="575.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="594.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="609.0" y="74" text-anchor="middle">6</text>
+<rect class="oc-blk" x="628.0" y="56.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="643.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-run" x="390.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="405.0" y="148" text-anchor="middle">7</text>
+<rect class="oc-run" x="424.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="439.0" y="148" text-anchor="middle">2</text>
+<rect class="oc-run" x="458.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="473.0" y="148" text-anchor="middle">13</text>
+<rect class="oc-run" x="492.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="148" text-anchor="middle">3</text>
+<rect class="oc-free" x="526.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="541.0" y="148" text-anchor="middle">4</text>
+<rect class="oc-free" x="560.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="575.0" y="148" text-anchor="middle">1</text>
+<rect class="oc-free" x="594.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="609.0" y="148" text-anchor="middle">6</text>
+<rect class="oc-free" x="628.0" y="130.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="643.0" y="148" text-anchor="middle">3</text>
+<line class="oc-ln" x1="541.0" y1="84.0" x2="405.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="405.0" y1="84.0" x2="405.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="575.0" y1="84.0" x2="439.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="439.0" y1="84.0" x2="439.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="609.0" y1="84.0" x2="473.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="473.0" y1="84.0" x2="473.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="643.0" y1="84.0" x2="507.0" y2="128.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="507.0" y1="84.0" x2="507.0" y2="128.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="666" y="140" style="fill:var(--text)">stride 4</text>
+<text class="oc-s" x="666" y="154">aktif: t0–t3</text>
+<rect class="oc-run" x="390.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="405.0" y="222" text-anchor="middle">20</text>
+<rect class="oc-run" x="424.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="439.0" y="222" text-anchor="middle">5</text>
+<rect class="oc-free" x="458.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="473.0" y="222" text-anchor="middle">13</text>
+<rect class="oc-free" x="492.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="222" text-anchor="middle">3</text>
+<rect class="oc-free" x="526.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="541.0" y="222" text-anchor="middle">4</text>
+<rect class="oc-free" x="560.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="575.0" y="222" text-anchor="middle">1</text>
+<rect class="oc-free" x="594.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="609.0" y="222" text-anchor="middle">6</text>
+<rect class="oc-free" x="628.0" y="204.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="643.0" y="222" text-anchor="middle">3</text>
+<line class="oc-ln" x1="473.0" y1="158.0" x2="405.0" y2="202.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="405.0" y1="158.0" x2="405.0" y2="202.0" marker-end="url(#oc-arrrd)"/>
+<line class="oc-ln" x1="507.0" y1="158.0" x2="439.0" y2="202.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="439.0" y1="158.0" x2="439.0" y2="202.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="666" y="214" style="fill:var(--text)">stride 2</text>
+<text class="oc-s" x="666" y="228">aktif: t0, t1</text>
+<rect class="oc-run" x="390.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="405.0" y="296" text-anchor="middle">25</text>
+<rect class="oc-free" x="424.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="439.0" y="296" text-anchor="middle">5</text>
+<rect class="oc-free" x="458.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="473.0" y="296" text-anchor="middle">13</text>
+<rect class="oc-free" x="492.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="296" text-anchor="middle">3</text>
+<rect class="oc-free" x="526.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="541.0" y="296" text-anchor="middle">4</text>
+<rect class="oc-free" x="560.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="575.0" y="296" text-anchor="middle">1</text>
+<rect class="oc-free" x="594.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="609.0" y="296" text-anchor="middle">6</text>
+<rect class="oc-free" x="628.0" y="278.0" width="30.0" height="26.0" rx="3"/>
+<text class="oc-t" x="643.0" y="296" text-anchor="middle">3</text>
+<line class="oc-ln" x1="439.0" y1="232.0" x2="405.0" y2="276.0" marker-end="url(#oc-arrrd)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="405.0" y1="232.0" x2="405.0" y2="276.0" marker-end="url(#oc-arrrd)"/>
+<text class="oc-s" x="666" y="288" style="fill:var(--text)">stride 1</text>
+<text class="oc-s" x="666" y="302">aktif: t0</text>
+<text class="oc-r" x="40" y="346">Basit: aktifler aralıklı (t0, t2) ⇒ gerçek blokta her warp'ta birkaç aktif ⇒ divergence</text>
+<text class="oc-ok" x="40" y="364">Convergent: aktifler hep ardışık (t0–t3, t0–t1) ⇒ warp'lar ya tam dolu ya tam boş</text>
+</svg></div>
+<figcaption>Her adımda yeşil hücreler o adımda yazılır: siyah ok kendi değeri, turuncu ok eklenen değer. İki kernel de aynı toplamı (25) aynı adım sayısında bulur; fark, hangi thread'lerin çalıştığıdır. Basit kernel'de aktifler aralıklı olduğu için warp'lar diverge eder ve erişimler dağınıktır; convergent kernel aktifleri başta toplar.</figcaption>
+</figure>
+
 <h2>Shared memory ile global erişimi azaltmak</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: SharedMemorySumReductionKernel">
 __global__ void SharedMemorySumReductionKernel(float* input, float* output) {

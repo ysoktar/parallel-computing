@@ -51,6 +51,65 @@
   <p><strong>The compilation chain</strong> (on the board): <code>.cu</code> (C/C++) → nvcc front end → <strong>PTX</strong> (virtual ISA, text) → <strong>ptxas</strong> → <strong>SASS</strong> (real machine code for a specific <code>sm_XY</code>; inside the cubin). PTX is the portable intermediate language, SASS is architecture-specific. To see the intermediate files: <code>nvcc -keep</code> or <code>-ptx</code>; to see SASS: <code>cuobjdump -sass</code>; register count: <code>--ptxas-options=-v</code>.</p>
 </div>
 
+<figure class="memmap" role="img" aria-label="Diagram of the nvcc compilation chain">
+<p class="fig-label"><span>Diagram</span> The nvcc compilation chain</p>
+<p class="fig-how">Compilation steps run left to right. The top path is device code, the bottom path host code; they end up in one executable.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 264" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrnv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-blk" x="10.0" y="120.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="65.0" y="140" text-anchor="middle">app.cu</text>
+<text class="oc-s" x="65.0" y="157" text-anchor="middle">host + device</text>
+<rect class="oc-blk" x="160.0" y="120.0" width="100.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="210.0" y="140" text-anchor="middle">nvcc</text>
+<text class="oc-s" x="210.0" y="157" text-anchor="middle">splits</text>
+<line class="oc-ln" x1="122.0" y1="143.0" x2="158.0" y2="143.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="40.0" width="120.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="360.0" y="60" text-anchor="middle">PTX</text>
+<text class="oc-s" x="360.0" y="77" text-anchor="middle">virtual ISA, text</text>
+<rect class="oc-blk" x="460.0" y="40.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="515.0" y="60" text-anchor="middle">ptxas</text>
+<rect class="oc-blk" x="610.0" y="40.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="680.0" y="60" text-anchor="middle">SASS (cubin)</text>
+<text class="oc-s" x="680.0" y="77" text-anchor="middle">sm_XY</text>
+<line class="oc-ln" x1="262.0" y1="132.0" x2="298.0" y2="70.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="422.0" y1="63.0" x2="458.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="572.0" y1="63.0" x2="608.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="200.0" width="270.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="435.0" y="220" text-anchor="middle">host code: <<<…>>> → runtime calls</text>
+<text class="oc-s" x="435.0" y="237" text-anchor="middle">C++ compiler (gcc, MSVC)</text>
+<line class="oc-ln" x1="262.0" y1="154.0" x2="298.0" y2="220.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="610.0" y="200.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s7) 22%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="680.0" y="220" text-anchor="middle">executable</text>
+<text class="oc-s" x="680.0" y="237" text-anchor="middle">fatbinary</text>
+<line class="oc-ln" x1="572.0" y1="223.0" x2="608.0" y2="223.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="680.0" y1="88.0" x2="680.0" y2="198.0" marker-end="url(#oc-arrnv)"/>
+<text class="oc-s" x="688" y="140" style="fill:var(--text)">embedded</text>
+<path d="M360 88 C 360 150, 620 150, 640 198" marker-end="url(#oc-arrnv)" style="fill:none;stroke:var(--text-2);stroke-width:1.5;stroke-dasharray:4 3"/>
+<text class="oc-s" x="500" y="160" text-anchor="middle" style="fill:var(--text)">PTX can be embedded too → JIT</text>
+<text class="oc-s" x="10" y="280" style="fill:var(--text)">At run time: if there is SASS for the GPU it is loaded directly; otherwise the driver compiles the embedded PTX for that GPU (JIT).</text>
+</svg></div>
+<figcaption>PTX is an intermediate language not tied to one GPU; SASS is real machine code for one architecture (<code>sm_XY</code>). Because the fatbinary can carry both, the program loads fast on today's GPU and can still run, through JIT, on a GPU that did not exist when it was compiled.</figcaption>
+</figure>
+
 <h3>PTX and binary compatibility</h3>
 <ul>
   <li><strong>Binary (cubin) compatibility:</strong> a cubin is architecture-specific; <code>-code=sm_80</code> produces code for compute capability 8.0. A cubin for X.y runs only on X.z devices with z ≥ y: <strong>forward within the same major</strong>; not backward or across majors. (This rule is for desktop and server GPUs; it does not hold on NVIDIA's embedded Tegra chips.)</li>
