@@ -57,6 +57,118 @@ if (lane == 0) out[0] = v;
 <li>Shared memory sürümüyle farkı: dizi yok, adımlar arasında <code>__syncthreads()</code> yok (warp zaten birlikte yürür ve <code>_sync</code> lane'leri eşitler), bank conflict yok, adım başına tek komut.</li>
 </ul>
 
+<figure class="memmap" role="img" aria-label="Warp shuffle ile indirgeme şeması">
+<p class="fig-label"><span>Şema</span> Warp shuffle ile warp içi toplam</p>
+<p class="fig-how">Sütunlar lane'ler (warp'ın thread'leri), satırlar adımlar. Oklar register'dan register'a giden değerler.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 322" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrsh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-s" x="197.0" y="46" text-anchor="middle">lane 0</text>
+<text class="oc-s" x="259.0" y="46" text-anchor="middle">lane 1</text>
+<text class="oc-s" x="321.0" y="46" text-anchor="middle">lane 2</text>
+<text class="oc-s" x="383.0" y="46" text-anchor="middle">lane 3</text>
+<text class="oc-s" x="445.0" y="46" text-anchor="middle">lane 4</text>
+<text class="oc-s" x="507.0" y="46" text-anchor="middle">lane 5</text>
+<text class="oc-s" x="569.0" y="46" text-anchor="middle">lane 6</text>
+<text class="oc-s" x="631.0" y="46" text-anchor="middle">lane 7</text>
+<text class="oc-t" x="10" y="74">başta v = lane</text>
+<rect class="oc-blk" x="170.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="74" text-anchor="middle">0</text>
+<rect class="oc-blk" x="232.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="294.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="321.0" y="74" text-anchor="middle">2</text>
+<rect class="oc-blk" x="356.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="383.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-blk" x="418.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="445.0" y="74" text-anchor="middle">4</text>
+<rect class="oc-blk" x="480.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="74" text-anchor="middle">5</text>
+<rect class="oc-blk" x="542.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="569.0" y="74" text-anchor="middle">6</text>
+<rect class="oc-blk" x="604.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="631.0" y="74" text-anchor="middle">7</text>
+<text class="oc-t" x="10" y="146">offset 4</text>
+<rect class="oc-run" x="170.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="146" text-anchor="middle">4</text>
+<rect class="oc-run" x="232.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="146" text-anchor="middle">6</text>
+<rect class="oc-run" x="294.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="321.0" y="146" text-anchor="middle">8</text>
+<rect class="oc-run" x="356.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="383.0" y="146" text-anchor="middle">10</text>
+<rect class="oc-free" x="418.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="146" text-anchor="middle">8</text>
+<rect class="oc-free" x="480.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="146" text-anchor="middle">10</text>
+<rect class="oc-free" x="542.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="146" text-anchor="middle">12</text>
+<rect class="oc-free" x="604.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="146" text-anchor="middle">14</text>
+<line class="oc-ln" x1="445.0" y1="84.0" x2="197.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="507.0" y1="84.0" x2="259.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="569.0" y1="84.0" x2="321.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="631.0" y1="84.0" x2="383.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-t" x="10" y="218">offset 2</text>
+<rect class="oc-run" x="170.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="218" text-anchor="middle">12</text>
+<rect class="oc-run" x="232.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="218" text-anchor="middle">16</text>
+<rect class="oc-free" x="294.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="321.0" y="218" text-anchor="middle">16</text>
+<rect class="oc-free" x="356.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="383.0" y="218" text-anchor="middle">20</text>
+<rect class="oc-free" x="418.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="218" text-anchor="middle">20</text>
+<rect class="oc-free" x="480.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="218" text-anchor="middle">24</text>
+<rect class="oc-free" x="542.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="218" text-anchor="middle">24</text>
+<rect class="oc-free" x="604.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="218" text-anchor="middle">28</text>
+<line class="oc-ln" x1="321.0" y1="156.0" x2="197.0" y2="198.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="383.0" y1="156.0" x2="259.0" y2="198.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-t" x="10" y="290">offset 1</text>
+<rect class="oc-run" x="170.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="290" text-anchor="middle">28</text>
+<rect class="oc-free" x="232.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="259.0" y="290" text-anchor="middle">32</text>
+<rect class="oc-free" x="294.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="321.0" y="290" text-anchor="middle">36</text>
+<rect class="oc-free" x="356.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="383.0" y="290" text-anchor="middle">40</text>
+<rect class="oc-free" x="418.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="290" text-anchor="middle">44</text>
+<rect class="oc-free" x="480.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="290" text-anchor="middle">48</text>
+<rect class="oc-free" x="542.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="290" text-anchor="middle">52</text>
+<rect class="oc-free" x="604.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="290" text-anchor="middle">56</text>
+<line class="oc-ln" x1="259.0" y1="228.0" x2="197.0" y2="270.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-ok" x="170" y="340">lane 0 = 0 + 1 + … + 7 = 28</text>
+</svg></div>
+<figcaption>8 lane'lik slayt örneği, v = lane numarası. Her adımda lane i, i + offset'teki lane'in değerini register'dan doğrudan alır (shared memory yok, bariyer yok). Yeşil lane'ler işe yarar toplamı taşır; gri lane'ler de toplar ama sonuçları kullanılmaz (aralık dışından kendi değerini alırlar). Gerçek warp'ta 32 lane vardır ve offset 16, 8, 4, 2, 1 ile 5 adım sürer.</figcaption>
+</figure>
+
 <h2>Slayttaki blok reduction'ı</h2>
 <pre class="code" data-run="warp_shuffle.cu" data-title="Slayt: reduce_warpShuffle (N parametre olarak eklendi)">
 __global__ void reduce_warpShuffle(float *gdata, float *out, int N) {

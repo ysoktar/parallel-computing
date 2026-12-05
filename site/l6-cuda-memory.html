@@ -51,6 +51,65 @@
   <p><strong>Derleme zinciri</strong> (tahtada): <code>.cu</code> (C/C++) → nvcc ön ucu → <strong>PTX</strong> (sanal ISA, metin) → <strong>ptxas</strong> → <strong>SASS</strong> (gerçek makine kodu, belirli bir <code>sm_XY</code> için; cubin içinde). PTX taşınabilir ara dildir, SASS mimariye özeldir. Ara dosyaları görmek: <code>nvcc -keep</code> veya <code>-ptx</code>; SASS'i görmek: <code>cuobjdump -sass</code>; register sayısı: <code>--ptxas-options=-v</code>.</p>
 </div>
 
+<figure class="memmap" role="img" aria-label="nvcc derleme zinciri şeması">
+<p class="fig-label"><span>Şema</span> nvcc derleme zinciri</p>
+<p class="fig-how">Soldan sağa derleme adımları. Üst yol device kodu, alt yol host kodu; ikisi tek bir çalıştırılabilir dosyada birleşir.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 264" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrnv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-blk" x="10.0" y="120.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="65.0" y="140" text-anchor="middle">app.cu</text>
+<text class="oc-s" x="65.0" y="157" text-anchor="middle">host + device</text>
+<rect class="oc-blk" x="160.0" y="120.0" width="100.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="210.0" y="140" text-anchor="middle">nvcc</text>
+<text class="oc-s" x="210.0" y="157" text-anchor="middle">ayırır</text>
+<line class="oc-ln" x1="122.0" y1="143.0" x2="158.0" y2="143.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="40.0" width="120.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="360.0" y="60" text-anchor="middle">PTX</text>
+<text class="oc-s" x="360.0" y="77" text-anchor="middle">sanal ISA, metin</text>
+<rect class="oc-blk" x="460.0" y="40.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="515.0" y="60" text-anchor="middle">ptxas</text>
+<rect class="oc-blk" x="610.0" y="40.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="680.0" y="60" text-anchor="middle">SASS (cubin)</text>
+<text class="oc-s" x="680.0" y="77" text-anchor="middle">sm_XY</text>
+<line class="oc-ln" x1="262.0" y1="132.0" x2="298.0" y2="70.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="422.0" y1="63.0" x2="458.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="572.0" y1="63.0" x2="608.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="200.0" width="270.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="435.0" y="220" text-anchor="middle">host kodu: <<<…>>> → runtime çağrıları</text>
+<text class="oc-s" x="435.0" y="237" text-anchor="middle">C++ derleyicisi (gcc, MSVC)</text>
+<line class="oc-ln" x1="262.0" y1="154.0" x2="298.0" y2="220.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="610.0" y="200.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s7) 22%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="680.0" y="220" text-anchor="middle">çalıştırılabilir</text>
+<text class="oc-s" x="680.0" y="237" text-anchor="middle">fatbinary</text>
+<line class="oc-ln" x1="572.0" y1="223.0" x2="608.0" y2="223.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="680.0" y1="88.0" x2="680.0" y2="198.0" marker-end="url(#oc-arrnv)"/>
+<text class="oc-s" x="688" y="140" style="fill:var(--text)">gömülür</text>
+<path d="M360 88 C 360 150, 620 150, 640 198" marker-end="url(#oc-arrnv)" style="fill:none;stroke:var(--text-2);stroke-width:1.5;stroke-dasharray:4 3"/>
+<text class="oc-s" x="500" y="160" text-anchor="middle" style="fill:var(--text)">PTX de gömülebilir → JIT</text>
+<text class="oc-s" x="10" y="280" style="fill:var(--text)">Çalışırken: GPU'ya uyan SASS varsa doğrudan yüklenir; yoksa sürücü gömülü PTX'i o GPU için derler (JIT).</text>
+</svg></div>
+<figcaption>PTX, belirli bir GPU'ya bağlı olmayan ara dildir; SASS ise tek bir mimari (<code>sm_XY</code>) için gerçek makine kodudur. Fatbinary ikisini de taşıyabildiği için program hem bugünkü GPU'da hızlı yüklenir hem de derlendiğinde var olmayan bir GPU'da JIT ile çalışabilir.</figcaption>
+</figure>
+
 <h3>PTX ve ikili kod uyumluluğu</h3>
 <ul>
   <li><strong>İkili (cubin) uyumluluk:</strong> cubin mimariye özeldir; <code>-code=sm_80</code> compute capability 8.0 için kod üretir. X.y için üretilen cubin sadece X.z (z ≥ y) cihazlarda çalışır: <strong>aynı major içinde ileriye</strong> uyumlu; geriye veya major'lar arası değil. (Bu kural masaüstü ve sunucu GPU'ları içindir; NVIDIA'nın gömülü Tegra yongalarında geçerli değildir.)</li>

@@ -43,6 +43,660 @@
 </table>
 <p>Farklı warp'ların farklı yollara gitmesi divergence <strong>değildir</strong>; divergence bir warp'ın <em>içinde</em> olur. Bir örnek ve süre karşılaştırması: <a href="l4-cuda-intro.html">4.1, thread divergence</a>.</p>
 
+<figure class="memmap" role="img" aria-label="16×16 blokta warp eşlemesi ve divergence şeması">
+<p class="fig-label"><span>Şema</span> 16×16 blokta warp'lar ve bir if koşulunun warp'lara etkisi</p>
+<p class="fig-how">Her küçük kare bir thread; kalın çizgiler warp sınırı (2 satır = 1 warp). Yeşil: koşul true. Altta tek bir warp'ın iki geçişi.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 384" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrwd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="90" y="46">16×16 blok, koşul <tspan style="font-family:var(--mono,monospace)">threadIdx.x &lt; 8</tspan></text>
+<rect class="oc-run" x="90.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="90.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="102.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="114.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="126.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="138.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="150.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="162.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="174.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="186.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="198.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="210.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="222.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="234.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="246.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="258.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="270.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<line x1="86" y1="58" x2="286" y2="58" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="82" x2="286" y2="82" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="106" x2="286" y2="106" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="130" x2="286" y2="130" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="154" x2="286" y2="154" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="178" x2="286" y2="178" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="202" x2="286" y2="202" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="226" x2="286" y2="226" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="86" y1="250" x2="286" y2="250" style="stroke:var(--text);stroke-width:1.6"/>
+<text class="oc-s" x="82" y="74" text-anchor="end">w0</text>
+<text class="oc-s" x="82" y="98" text-anchor="end">w1</text>
+<text class="oc-s" x="82" y="122" text-anchor="end">w2</text>
+<text class="oc-s" x="82" y="146" text-anchor="end">w3</text>
+<text class="oc-s" x="82" y="170" text-anchor="end">w4</text>
+<text class="oc-s" x="82" y="194" text-anchor="end">w5</text>
+<text class="oc-s" x="82" y="218" text-anchor="end">w6</text>
+<text class="oc-s" x="82" y="242" text-anchor="end">w7</text>
+<text class="oc-r" x="186.0" y="270" text-anchor="middle">8 warp'ın hepsi diverge</text>
+<text class="oc-t" x="420" y="46">16×16 blok, koşul <tspan style="font-family:var(--mono,monospace)">threadIdx.y &lt; 8</tspan></text>
+<rect class="oc-run" x="420.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="58.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="70.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="82.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="94.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="106.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="118.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="130.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="420.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="432.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="444.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="456.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="468.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="480.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="492.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="504.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="516.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="528.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="540.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="552.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="564.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="576.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="588.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-run" x="600.0" y="142.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="154.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="166.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="178.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="190.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="202.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="214.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="226.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="420.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="432.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="444.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="456.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="468.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="480.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="492.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="504.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="516.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="528.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="540.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="552.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="564.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="576.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="588.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<rect class="oc-free" x="600.0" y="238.0" width="12.0" height="12.0" rx="0" style="stroke-width:0.5"/>
+<line x1="416" y1="58" x2="616" y2="58" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="82" x2="616" y2="82" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="106" x2="616" y2="106" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="130" x2="616" y2="130" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="154" x2="616" y2="154" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="178" x2="616" y2="178" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="202" x2="616" y2="202" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="226" x2="616" y2="226" style="stroke:var(--text);stroke-width:1.6"/>
+<line x1="416" y1="250" x2="616" y2="250" style="stroke:var(--text);stroke-width:1.6"/>
+<text class="oc-s" x="412" y="74" text-anchor="end">w0</text>
+<text class="oc-s" x="412" y="98" text-anchor="end">w1</text>
+<text class="oc-s" x="412" y="122" text-anchor="end">w2</text>
+<text class="oc-s" x="412" y="146" text-anchor="end">w3</text>
+<text class="oc-s" x="412" y="170" text-anchor="end">w4</text>
+<text class="oc-s" x="412" y="194" text-anchor="end">w5</text>
+<text class="oc-s" x="412" y="218" text-anchor="end">w6</text>
+<text class="oc-s" x="412" y="242" text-anchor="end">w7</text>
+<text class="oc-ok" x="516.0" y="270" text-anchor="middle">diverge eden warp yok</text>
+<text class="oc-s" x="302" y="120">Bir warp =</text>
+<text class="oc-s" x="302" y="136">2 satır (16×2)</text>
+<text class="oc-s" x="302" y="160">yeşil: true</text>
+<text class="oc-s" x="302" y="176">gri: false</text>
+<text class="oc-t" x="10" y="314">128 thread'lik blokta warp 1 (t = 32…63), koşul t &lt; 40: aynı warp iki kez geçer</text>
+<text class="oc-t" x="10" y="341">geçiş 1: if kolu</text>
+<rect class="oc-run" x="150.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="165.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="180.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="195.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="210.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="225.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="240.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="255.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="270.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="285.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="300.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="315.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="330.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="345.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="360.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="375.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="390.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="405.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="420.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="435.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="450.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="465.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="480.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="495.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="510.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="525.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="540.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="555.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="570.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="585.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="600.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="615.0" y="326.0" width="13.0" height="20.0" rx="2"/>
+<text class="oc-s" x="636" y="341">8 aktif, 24 bekler</text>
+<text class="oc-t" x="10" y="371">geçiş 2: else kolu</text>
+<rect class="oc-free" x="150.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="165.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="180.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="195.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="210.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="225.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="240.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-free" x="255.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="270.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="285.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="300.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="315.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="330.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="345.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="360.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="375.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="390.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="405.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="420.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="435.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="450.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="465.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="480.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="495.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="510.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="525.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="540.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="555.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="570.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="585.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="600.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<rect class="oc-run" x="615.0" y="356.0" width="13.0" height="20.0" rx="2"/>
+<text class="oc-s" x="636" y="371">24 aktif, 8 bekler</text>
+<text class="oc-s" x="150" y="400">t = 32</text>
+<text class="oc-s" x="270" y="400" text-anchor="middle">40</text>
+<text class="oc-s" x="615" y="400">63</text>
+</svg></div>
+<figcaption>Warp'lar lineer id ile kesilir (x en hızlı değişir), bu yüzden 16×16 blokta her warp iki satırdır. <code>x &lt; 8</code> her satırı ikiye böler, her warp'ta hem true hem false vardır, yani hepsi diverge eder. <code>y &lt; 8</code> ise warp sınırlarıyla çakışır, her warp tek yola gider. Diverge eden warp iki kolu sırayla yürütür: süre iki kolun toplamıdır.</figcaption>
+</figure>
+
 <h2>Branch predication ve branch prediction</h2>
 <p>İsimleri benzer ama farklı şeyler: <strong>predication ≠ prediction</strong>.</p>
 <div class="two-col">

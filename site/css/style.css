@@ -1368,6 +1368,11 @@ pre.learning-code code { min-width:0; width:100%; white-space:pre-wrap; }
 /* ---------- memory map (L6) ---------- */
 figure.memmap { margin: 1rem 0 1.5rem; max-width: 780px; }
 figure.memmap figcaption { font-size: 0.86rem; color: var(--text-2); margin-top: 6px; }
+figure.memmap .oc-scroll { overflow-x: auto; }
+figure.memmap .oc-scroll svg { display: block; min-width: 620px; }
+figure.memmap .fig-label { margin: 0 0 2px; font-weight: 700; font-size: 1rem; }
+figure.memmap .fig-label span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.75rem; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
+figure.memmap .fig-how { margin: 0 0 8px; color: var(--text-2); font-size: 0.88rem; }
 
 /* ---------- glossary page ---------- */
 .gloss-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0.5rem 0 1rem; }
