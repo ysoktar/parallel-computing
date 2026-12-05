@@ -891,6 +891,14 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 <h2>5 · Fitting on the hardware: SMs, occupancy, resources</h2>
 <ul>
 <li>A GPU consists of units called <strong>SMs</strong> (Streaming Multiprocessors). Blocks are assigned to SMs <em>block by block</em>; a block runs on one SM. An SM can host several blocks at once; a finished block is replaced by the next one.</li>
+</ul>
+<div class="callout note" data-label="Blocks and SMs: don't mix up the two directions">
+<p><strong>One block → one SM.</strong> All threads of a block go to the same SM; a block is never split across two SMs and stays on that SM until it finishes. Why: the threads of a block share shared memory and wait for each other with <code>__syncthreads()</code>; both happen inside the SM.</p>
+<p><strong>One SM → several blocks at once.</strong> As many blocks as the SM's resources (threads, warps, block slots, registers, shared) allow sit on the same SM together. If there are more blocks than fit, the rest wait; when a block finishes, a new one takes its place.</p>
+<p><strong>Analogy:</strong> an SM is a classroom, a block is a study group. A group is never split across two classrooms, but a big classroom can hold several groups side by side. How many groups fit is decided by the scarcest resource: desks, boards, sockets (the resource calculation below).</p>
+<p><strong>On the slides:</strong> Lecture 4 p. 38 (“a group of threads that execute on the same SM”) and p. 51 (“Each thread block executes on one SM. Can't control which CTA goes to which SM”); Lecture 5 p. 45 (when one thread of a block is assigned to an SM, all other threads of the block go to the same SM, “as a unit”), p. 47 (“Up to 8 blocks can be assigned to each SM in the GT200 design as long as there are enough resources”) and p. 48 (1024 threads per SM: 4 blocks × 256 or 8 blocks × 128); Lecture 6 p. 31 (“Each SM can accommodate up to 8 blocks”, the shared memory limit).</p>
+</div>
+<ul>
 <li><strong>Latency hiding:</strong> while a warp waits for global memory (hundreds of clock cycles), the SM immediately runs another ready warp; switching is free. This needs many warps on the SM. It is why a GPU can spend its silicon on compute units instead of big caches.</li>
 <li>An SM's resources are limited: max threads, warps, blocks, registers and shared memory. The more a block asks for, the fewer blocks fit on an SM.</li>
 </ul>
