@@ -36,6 +36,7 @@
 row = blockIdx.y*blockDim.y + threadIdx.y
 A[row*W + col]   if(row&lt;H &amp;&amp; col&lt;W)
 grid = ((W+bx-1)/bx, (H+by-1)/by)
+her eksen ceil(veri/blok): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
 id = tx + ty*bdx + tz*bdx*bdy (blok içi)
 warp = id/32   lane = id%32
 x en hızlı: 16x16 blokta warp = 2 satır

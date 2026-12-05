@@ -43,6 +43,7 @@ id2D = threadIdx.y * blockDim.x + threadIdx.x
 warp = id2D/32 ; lane = id2D%32
 id3D = tz*bdx*bdy + ty*bdx + tx
 grid = ((W+bx-1)/bx, (H+by-1)/by)
+per axis ceil(data/block): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
 warp=32 threads ; block&lt;=1024 threads</pre>
 <p>H=rows, W=columns; tx=threadIdx.x, ty=threadIdx.y, bx=blockDim.x, by=blockDim.y; blockIdx=block coordinates, blockDim=threads per block; warp=32 consecutive local IDs, lane=position (0–31). Integer division; guard edges.</p>
 </section>

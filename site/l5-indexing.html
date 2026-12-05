@@ -69,6 +69,20 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 row = blockIdx.y · blockDim.y + threadIdx.y
 if (row &lt; height &amp;&amp; col &lt; width)  A[row·width + col] = …</div>
 <p><strong>Neden sınır kontrolü?</strong> Grid blok sayısı yukarı yuvarlanır: 1000 elemana 256'lık bloklarla <code>(1000 + 255)/256 = 4</code> blok = 1024 thread başlar. Son 24 thread'in elemanı yok; <code>if</code> olmazsa dizinin dışına yazarlar.</p>
+<div class="callout key" data-label="Kaç blok? 1D, 2D, 3D aynı kural">
+<p>Grid boyutu <strong>her eksende ayrı</strong> hesaplanır: o eksendeki veri uzunluğu ÷ bloğun o eksendeki boyu, <strong>yukarı yuvarlanmış</strong>. Tamsayı bölmede ⌈a/b⌉ = <code>(a + b − 1) / b</code>: b − 1 eklemek, kalan varsa bir blok daha çıkarır.</p>
+<div class="formula-box">1D: dim3 block(256);         dim3 grid((n + 255) / 256);
+2D: dim3 block(bx, by);      dim3 grid((W + bx - 1) / bx, (H + by - 1) / by);
+3D: dim3 block(bx, by, bz);  dim3 grid((W + bx - 1) / bx, (H + by - 1) / by, (D + bz - 1) / bz);
+W = 1000, bx = 16: (1000 + 15) / 16 = 63 blok (62,5 → 63);  1000 / 16 = 62 olsaydı son 8 sütun işlenmezdi</div>
+<p>Bazı örnekler farklı görünür ama kural aynı; payda her zaman <strong>bir bloğun kapsadığı eleman sayısı</strong>:</p>
+<ul>
+<li><code>width / TILE_WIDTH</code> (matris çarpımı): veri blok boyuna <strong>tam bölünüyor</strong> varsayılır (width 16'nın katı), yuvarlamaya gerek yok. Bölünmezse kenarlar işlenmez; o zaman yukarı yuvarla + sınır kontrolü.</li>
+<li><code>&lt;&lt;&lt;1, N&gt;&gt;&gt;</code>, <code>gridDim(1, 1)</code>: bütün veri tek bloğa sığıyor (≤ 1024 thread), grid tek blok.</li>
+<li><code>n / (2 · BLOCK_DIM)</code> (reduction): her thread 2 eleman toplar, yani bir blok 2 · 512 = 1024 elemanı kapsar; payda blok başına thread değil, blok başına eleman.</li>
+<li><code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code> (warp shuffle): sabit grid + grid-stride döngüsü; thread sayısı veriden bağımsız, her thread <code>i += gridDim.x · blockDim.x</code> ile birden çok eleman işler.</li>
+</ul>
+</div>
 <figure class="memmap" role="img" aria-label="Grid ve blok içinde 2D indeks hesabı şeması">
 <p class="fig-label"><span>Şema</span> 2D grid'de bir thread'in hangi elemanı işlediği</p>
 <p class="fig-how">Büyük dikdörtgen bütün veri (96 satır × 24 sütun); her kutu bir blok (8 × 32 thread). Sağda indeks hesabı.</p>
