@@ -119,7 +119,7 @@ if shared/block = 0 there is no shared limit; skip that term</div>
 2 stages:  T ≈ max( k · (h + d),  h + k · c + d )        (single copy engine or kernel is the bottleneck)
 no streams: T = k · (h + c + d)
 (h, c, d = one chunk's H2D, kernel, D2H time)</div>
-<p><strong>Question.</strong> There are 4 chunks. Case A: per chunk, H2D 5 ms, kernel 10 ms, D2H 5 ms. Case B: all three 5 ms. In each case <strong>draw the timeline</strong> without streams, with a 2-stage and with a 3-stage pipeline, and find the time. In which case does the 3rd stage (the second copy engine) really make a difference?</p>
+<p><strong>Question.</strong> There are 4 chunks. The question <strong>gave case A as an example, already drawn</strong> as a 2-stage pipeline (per chunk H2D 5 ms, kernel 10 ms, D2H 5 ms); the A drawings below show that example and the other options. Then case B was asked: H2D, kernel and D2H all 5 ms. For B, <strong>draw the timeline</strong> without streams, with a 2-stage and with a 3-stage pipeline, and find the time. In which case do 2 stages make sense, and in which 3?</p>
 <div class="hint">
 <p><strong>How to draw it:</strong> one row per engine (3 stages: H2D, kernel, D2H; 2 stages: a single "copy" row and the kernel), time on the horizontal axis. Start each chunk's box once its own previous stage has finished <em>and</em> that engine is free. Below, 1 character = 1 ms; Hi/Ki/Di = chunk i's H2D, kernel, D2H.</p>
 <p><strong>A (5, 10, 5):</strong> without streams 4 · 20 = <strong>80 ms</strong>. Each chunk starts when the previous one's D2H has finished; only one of the three engines works at any time.</p>
@@ -132,7 +132,7 @@ D2H                   [D0·]               [D1·]               [D2·]          
 H2D    [H0·][H1·][H2·][H3·]
 kernel      [K0······][K1······][K2······][K3······]
 D2H                   [D0·]     [D1·]     [D2·]     [D3·]</div>
-<p>2 stages (one copy engine): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. The two copies take 10 ms together, as long as the kernel: the copy engine keeps up. <strong>2 stages are enough</strong>; a second copy engine gains nothing.</p>
+<p><strong>This was the example drawing given in the question.</strong> 2 stages (one copy engine): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. The two copies take 10 ms together, as long as the kernel: the copy engine keeps up. <strong>2 stages are enough</strong>; a second copy engine gains nothing.</p>
 <div class="formula-box">ms     0         10        20        30        40        50
 copy   [H0·][H1·][H2·][D0·][H3·][D1·]     [D2·]     [D3·]
 kernel      [K0······][K1······][K2······][K3······]</div>
