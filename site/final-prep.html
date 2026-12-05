@@ -10,6 +10,37 @@
 <script src="js/theme-init.js"></script>
 <script type="module" src="js/layout.js"></script>
 <style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; } body[data-page="final-prep"] .fig-label { margin: 0 0 2px; font-weight: 700; font-size: 1rem; } body[data-page="final-prep"] .fig-label span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.75rem; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; } body[data-page="final-prep"] .fig-how { margin: 0 0 8px; color: var(--text-2); font-size: 0.88rem; }</style>
+<style>
+body[data-page="final-prep"] .mx { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Cambria, Georgia, serif; font-size: 1.08em; }
+body[data-page="final-prep"] .mx .v { font-style: italic; }
+body[data-page="final-prep"] .mx sub { font-size: 0.68em; font-style: normal; vertical-align: -0.35em; }
+body[data-page="final-prep"] .mx code { font-size: 0.82em; }
+.mf { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; }
+.mf > span { padding: 0 3px; line-height: 1.35; white-space: nowrap; }
+.mf > span:first-child { border-bottom: 1.4px solid currentColor; }
+.mfl, .mce { display: inline-flex; align-items: center; vertical-align: middle; position: relative; padding: 0 5px; margin: 0 2px; border-left: 1.6px solid currentColor; border-right: 1.6px solid currentColor; }
+.mfl::before, .mfl::after, .mce::before, .mce::after { content: ""; position: absolute; width: 7px; border-top: 1.6px solid currentColor; }
+.mfl::before { left: 0; bottom: 0; } .mfl::after { right: 0; bottom: 0; }
+.mce::before { left: 0; top: 0; } .mce::after { right: 0; top: 0; }
+.mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; }
+.mrow .eqs { color: var(--text-2); font-family: var(--font); font-size: 0.86rem; }
+.mbox { margin: 1rem 0 1.4rem; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); max-width: 46rem; }
+.mbox h4 { margin: 0 0 4px; font-size: 0.95rem; }
+.mbox .ex { color: var(--s3); font-weight: 600; }
+.mflow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 1rem 0 0.4rem; max-width: 46rem; }
+.mflow > .arrow { justify-self: center; font-size: 1.4rem; line-height: 1; color: var(--text-2); }
+.mcard { border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface); min-width: 0; }
+.mcard.c1 { border-color: var(--s1); background: color-mix(in srgb, var(--s1) 6%, var(--surface)); }
+.mcard.c2 { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.mcard.c3 { border-color: var(--s3); background: color-mix(in srgb, var(--s3) 7%, var(--surface)); }
+.mcard .step { display: inline-block; font: 700 0.72rem var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); margin-bottom: 2px; }
+.mcard h4 { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.3; }
+.mres { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; }
+.mres .lab { font: 600 0.8rem var(--font); color: var(--text-2); }
+.mres .ex, .mcard .ex { color: var(--s3); font-weight: 600; font-family: var(--font); font-size: 0.86rem; white-space: nowrap; }
+.mmin { margin-top: 10px; padding-top: 8px; border-top: 1.5px dashed var(--border-strong); }
+.mcard .cols { display: flex; flex-wrap: wrap; gap: 4px 36px; } .mres .lab { min-width: 6.5rem; }
+</style>
 </head>
 <body data-page="final-prep">
 <main><div class="content">
@@ -125,11 +156,16 @@ cudaFree(dA);                                         // 5) serbest bırak</div>
 <tr><td><code>blockDim</code></td><td>blok boyutu (blok başına thread, her eksende)</td></tr>
 <tr><td><code>gridDim</code></td><td>grid boyutu (grid başına blok, her eksende)</td></tr>
 </tbody></table>
-<div class="formula-box">1D:  i   = blockIdx.x * blockDim.x + threadIdx.x
-2D:  col = blockIdx.x * blockDim.x + threadIdx.x     (x → sütun)
-     row = blockIdx.y * blockDim.y + threadIdx.y     (y → satır)
-     A[row][col]  →  A[row * W + col]                (satır satır saklanır: row-major)
-grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&amp; col &lt; W)</div>
+<div class="mbox">
+<div class="mrow"><span class="eqs">1D</span><span class="mx"><span class="v">i</span> = <code>blockIdx.x</code> · <code>blockDim.x</code> + <code>threadIdx.x</code></span></div>
+<div class="mrow"><span class="eqs">2D</span><span class="mx"><span class="v">col</span> = <code>blockIdx.x</code> · <code>blockDim.x</code> + <code>threadIdx.x</code></span><span class="eqs">x → sütun</span></div>
+<div class="mrow"><span class="eqs">&#160;&#160;&#160;&#160;</span><span class="mx"><span class="v">row</span> = <code>blockIdx.y</code> · <code>blockDim.y</code> + <code>threadIdx.y</code></span><span class="eqs">y → satır</span></div>
+<div class="mrow"><span class="mx"><span class="v">A</span>[<span class="v">row</span>][<span class="v">col</span>] → <span class="v">A</span>[<span class="v">row</span> · <span class="v">W</span> + <span class="v">col</span>]</span><span class="eqs">satır satır saklanır (row-major), W = satır uzunluğu</span></div>
+<div class="mrow"><span class="mx">grid = ( <span class="mce"><span class="mf"><span><span class="v">W</span></span><span><span class="v">bx</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">H</span></span><span><span class="v">by</span></span></span></span> )</span><span class="eqs">kodda: (W + bx − 1) / bx; içeride if (row &lt; H &amp;&amp; col &lt; W)</span></div>
+<div class="mrow"><span class="eqs">3D</span><span class="mx"><span class="v">dep</span> = <code>blockIdx.z</code> · <code>blockDim.z</code> + <code>threadIdx.z</code></span><span class="eqs">z → derinlik (katman); col ve row 2D ile aynı</span></div>
+<div class="mrow"><span class="mx"><span class="v">A</span>[<span class="v">dep</span>][<span class="v">row</span>][<span class="v">col</span>] → <span class="v">A</span>[(<span class="v">dep</span> · <span class="v">H</span> + <span class="v">row</span>) · <span class="v">W</span> + <span class="v">col</span>]</span><span class="eqs">3D: önce katman (H × W eleman), sonra satır, sonra sütun</span></div>
+<div class="mrow"><span class="mx">grid<sub>3D</sub> = ( <span class="mce"><span class="mf"><span><span class="v">W</span></span><span><span class="v">bx</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">H</span></span><span><span class="v">by</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">D</span></span><span><span class="v">bz</span></span></span></span> )</span><span class="eqs">W × H × D veri; içeride if (col &lt; W &amp;&amp; row &lt; H &amp;&amp; dep &lt; D)</span></div>
+</div>
 <p><strong>Sezgi:</strong> her sayfasında 10 satır olan bir kitapta 3. sayfanın 7. satırı baştan 3·10 + 7 = 37. satırdır. Sayfa = blok, satır = thread.</p>
 <p><strong>Çözümlü örnek</strong> (2. vize sorusu): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. Blok 8·32 = 256 thread, 9 blok = 2304 thread. Kapsanan alan 3·32 = 96 satır × 3·8 = 24 sütun. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Grid ve blok içinde 2D indeks hesabı şeması">
@@ -215,8 +251,10 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
 
 <h2>4 · Warp: 32 thread birlikte</h2>
 <p>Donanım bir bloğu 32'şer thread'lik gruplar hâlinde çalıştırır: <strong>warp</strong>. Bir warp'ın 32 thread'i aynı anda <em>aynı komutu</em> yürütür. Warp'lar her zaman tek bir bloğun içindedir; hangi thread'in hangi warp'ta olduğu <strong>lineer id</strong> ile belirlenir (x en hızlı değişir):</p>
-<div class="formula-box">id   = threadIdx.x + threadIdx.y · blockDim.x + threadIdx.z · blockDim.x · blockDim.y
-warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉</div>
+<div class="mbox">
+<div class="mrow"><span class="mx"><span class="v">id</span> = <span class="v">x</span> + <span class="v">y</span> · <span class="v">B</span><sub>x</sub> + <span class="v">z</span> · <span class="v">B</span><sub>x</sub> · <span class="v">B</span><sub>y</sub></span><span class="eqs">lineer id; (x, y, z) = <code>threadIdx</code>, (B<sub>x</sub>, B<sub>y</sub>) = <code>blockDim</code></span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span> = <span class="mfl"><span class="mf"><span><span class="v">id</span></span><span>32</span></span></span></span><span class="mx">&#160;&#160; <span class="v">lane</span> = <span class="v">id</span> mod 32</span><span class="mx">&#160;&#160; <span class="v">warp</span><sub>blok</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>blok</sub></span><span>32</span></span></span></span></div>
+</div>
 <ul>
 <li>Ör. blok (16, 8, 2), <code>threadIdx = (5, 3, 1)</code> ⇒ id = 5 + 3·16 + 1·128 = 181 ⇒ warp 5, lane 21.</li>
 <li>16×16 blokta bir warp = 2 satır (y = 2w ve 2w+1); 8×32 blokta bir warp = 4 satır × 8 sütun; 32×8 blokta bir warp = tam bir satır.</li>
@@ -1028,12 +1066,24 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 </svg></div>
 <figcaption>Warp 0 bellek beklerken SM boş durmaz, hazır olan warp 1'i çalıştırır; warp'lar arası geçiş bedavadır (her warp'ın register'ları SM'de hazır durur). Alttaki şerit hiç boşalmıyorsa gecikme gizlenmiştir. Bunun için SM'de yeterince warp olmalı; occupancy'nin önemi bu.</figcaption>
 </figure>
-<div class="formula-box">GRID (başlattığın):  thread/blok = bx·by·bz   warp/blok = ⌈thread/blok ÷ 32⌉
-                     toplam blok = gx·gy·gz   toplam warp = toplam blok · warp/blok
-SM (aynı anda sığan): blok/SM = min( ⌊thread/SM ÷ thread/blok⌋, ⌊warp/SM ÷ warp/blok⌋,
-                                    ⌊register/SM ÷ (register/thread · thread/blok)⌋,
-                                    ⌊shared/SM ÷ shared/blok⌋, blok/SM sınırı )
-occupancy = blok/SM · warp/blok ÷ warp/SM</div>
+<div class="mfig"><p class="fig-label"><span>Şema</span> Kaynak hesabı: formüller adım adım</p><p class="fig-how">Yukarıdan aşağı üç adım. Yeşil sayılar aşağıdaki çözümlü örnek: blok 256 thread, 32 register/thread, 12 KB shared; SM 2048 thread, 64 warp, 32 blok, 65.536 register, 96 KB shared. ⌊ ⌋ aşağı yuvarla, ⌈ ⌉ yukarı yuvarla demek.</p><div class="mflow"><div class="mcard c1"><span class="step">Adım 1</span>
+<h4>Bloğu tanı (başlattığın)</h4>
+<div class="cols"><div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">bir blok</span>
+<div class="mrow"><span class="mx"><span class="v">thread</span><sub>blok</sub> = <span class="v">bx</span> · <span class="v">by</span> · <span class="v">bz</span></span><span class="ex">= 256</span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span><sub>blok</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>blok</sub></span><span>32</span></span></span></span><span class="ex">= ⌈256/32⌉ = 8</span></div></div>
+<div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">bütün grid</span>
+<div class="mrow"><span class="mx"><span class="v">blok</span><sub>toplam</sub> = <span class="v">gx</span> · <span class="v">gy</span> · <span class="v">gz</span></span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span><sub>toplam</sub> = <span class="v">blok</span><sub>toplam</sub> · <span class="v">warp</span><sub>blok</sub></span></div></div></div>
+</div><div class="arrow">↓</div><div class="mcard c2"><span class="step">Adım 2</span>
+<h4>Her kaynak için: SM'ye bu bloktan kaç tane sığar?</h4>
+<div class="mres"><span class="lab">thread</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">thread</span><sub>SM</sub></span><span><span class="v">thread</span><sub>blok</sub></span></span></span></span> <span class="ex">= ⌊2048/256⌋ = 8</span></span><span class="lab">warp</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">warp</span><sub>SM</sub></span><span><span class="v">warp</span><sub>blok</sub></span></span></span></span> <span class="ex">= ⌊64/8⌋ = 8</span></span><span class="lab">register</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">reg</span><sub>SM</sub></span><span><span class="v">reg</span><sub>thread</sub> · <span class="v">thread</span><sub>blok</sub></span></span></span></span> <span class="ex">= ⌊65536/(32·256)⌋ = 8</span></span><span class="lab">shared</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">shared</span><sub>SM</sub></span><span><span class="v">shared</span><sub>blok</sub></span></span></span></span> <span class="ex">= ⌊96/12⌋ = 8</span></span><span class="lab">blok sınırı</span><span><span class="mx"><span class="v">blok</span><sub>SM,maks</sub></span> <span class="ex">= 32</span></span></div>
+<div class="mmin"><div class="mrow"><span class="mx"><span class="v">blok</span><sub>SM</sub> = min( … )</span><span class="eqs">beşinin en küçüğü (darboğaz)</span><span class="ex">= 8</span></div></div>
+</div><div class="arrow">↓</div><div class="mcard c3"><span class="step">Adım 3</span>
+<h4>Occupancy</h4>
+<div class="mrow"><span class="mx">occupancy = <span class="mf"><span><span class="v">blok</span><sub>SM</sub> · <span class="v">warp</span><sub>blok</sub></span><span><span class="v">warp</span><sub>SM</sub></span></span></span></div>
+<div class="mrow"><span class="ex">8 · 8 / 64 = %100</span></div>
+<p class="fig-how" style="margin:8px 0 0">SM'nin tutabildiği warp'ların ne kadarı dolu.</p>
+</div></div></div>
 <p><strong>Çözümlü örnek:</strong> blok 256 thread (8 warp), 32 register/thread, 12 KB shared. SM: 2048 thread, 64 warp, 32 blok, 65.536 register, 96 KB shared. Thread ⇒ 8, warp ⇒ 8, register 256·32 = 8192 ⇒ 8, shared 96/12 = 8 ⇒ <strong>8 blok</strong>, 64 warp, %100. Shared 16 KB olsaydı 6 blok ⇒ 48 warp ⇒ %75.</p>
 <p><strong>Adım 0: blok geçerli mi?</strong> Blok başına en fazla <strong>1024 thread</strong> (slayttaki sınır; G80'de 512). 256 ≤ 1024 ✓. Bu sınır aşılırsa “daha az blok sığar” değil, kernel <strong>hiç başlamaz</strong> (launch hatası).</p>
 <p><strong>Adım 1: her kaynak için “bu SM'ye bu bloktan kaç tane sığar?”</strong> SM'deki toplam ÷ bir bloğun istediği, aşağı yuvarla:</p>
@@ -1135,11 +1185,10 @@ occupancy = blok/SM · warp/blok ÷ warp/SM</div>
 
 <h2>7 · Global bellek ve coalescing</h2>
 <p>Bir warp'ın 32 thread'i global belleğe aynı anda gider. Donanım bu 32 adresi <strong>32/64/128 baytlık, boyutuna hizalı segmentlere</strong> toplar. Adresler yan yanaysa tek büyük okuma yeter; dağınıksa her biri ayrı segment taşır ve verinin çoğu boşa gider.</p>
-<div class="formula-box">verim = istenen bayt ÷ taşınan bayt
-a[i]       (32 float, hizalı)  → 128 B, %100
-a[i + 1]   (bir kayık)          → bir segment fazla
-a[2·i]     (stride 2)           → %50
-a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
+<div class="mbox">
+<div class="mrow"><span class="mx">verim = <span class="mf"><span>istenen bayt</span><span>taşınan bayt</span></span></span><span class="eqs">bir warp, 32 × 4 B = 128 B ister</span></div>
+<div class="mres" style="margin-top:6px"><span class="lab"><code>a[i]</code> <span style="font-weight:400">(32 float, hizalı)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>128</span></span></span> <span class="ex">= %100</span></span><span class="lab"><code>a[i + 1]</code> <span style="font-weight:400">(bir kayık)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>128 + 32</span></span></span> <span class="ex">= %80 (bir 32 B segment fazla)</span></span><span class="lab"><code>a[2·i]</code> <span style="font-weight:400">(stride 2)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>256</span></span></span> <span class="ex">= %50</span></span><span class="lab"><code>a[i·W]</code> <span style="font-weight:400">(sütun)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>32 · 32</span></span></span> <span class="ex">= %12,5 (32 ayrı segment)</span></span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Coalescing: üç erişim deseni ve taşınan segmentler">
 <p class="fig-label"><span>Şema</span> Bir warp'ın global bellek okumaları ve taşınan segmentler (coalescing)</p>
 <p class="fig-how">Her desende üst sıra warp'ın 32 thread'i, alt sıra bellek. Çizgi: hangi thread hangi adresi okuyor; çerçeve: donanımın taşıdığı segment.</p>
@@ -1509,8 +1558,12 @@ a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
     __syncthreads();                                  // (1) karolar doldu
     for (k = 0; k &lt; T; k++) sum += Ms[ty][k] * Ns[k][tx];
     __syncthreads();                                  // (2) herkes kullanmayı bitirdi
-}
-T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·BY/(BX+BY)</div>
+}</div>
+<div class="mbox">
+<div class="mrow"><span class="mx">CGMA = <span class="mf"><span>kayan noktalı işlem</span><span>global erişim</span></span></span><span class="eqs">naive matmul: 2 okuma, 2 işlem ⇒ 1</span></div>
+<div class="mrow"><span class="eqs">T×T karo:</span><span class="mx"><span class="mf"><span>naive okuma</span><span>tiled okuma</span></span> = <span class="v">T</span></span><span class="eqs">(CGMA = T)</span></div>
+<div class="mrow"><span class="eqs">BX×BY blok:</span><span class="mx">azalma = <span class="mf"><span>2 · <span class="v">BX</span> · <span class="v">BY</span></span><span><span class="v">BX</span> + <span class="v">BY</span></span></span></span><span class="eqs">kare karoda (BX = BY = T) yine T</span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Tiled matris çarpımı şeması">
 <p class="fig-label"><span>Şema</span> Tiled matris çarpımında bir bloğun kullandığı karolar</p>
 <p class="fig-how">P = M × N, matrisler 4×4 karoya bölünmüş. Kırmızı: bu bloğun hesapladığı P karosu; açık mavi: ihtiyaç duyduğu şeritler; yeşil: şu anki fazda shared'a yüklenen karolar.</p>
@@ -1583,6 +1636,11 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
 <p><strong>Bir kernel'i shared ile yeniden yazma tarifi</strong> (soru tipi): (1) bloktaki thread'lerin tekrar tekrar okuduğu global veriyi bul; (2) o bölgeyi (gerekirse kenarlarındaki <strong>halo</strong> ile) işbirliğiyle shared'a bir kez yükle, sınır dışına 0; (3) <code>__syncthreads()</code>; (4) hesabı shared'dan yap; (5) karo döngüde yeniden yükleniyorsa hesaptan sonra ikinci bariyer; (6) avantajı sayıyla göster. Ör. yarıçapı 3 olan 1D stencil: naive çıktı başına 7 global okuma; shared'da blok başına 256 + 6 = 262 okuma ⇒ çıktı başına ≈ 1,02 (≈ 6,8 kat az).</p>
 
 <h3>Bank conflict'ler</h3>
+<div class="mbox">
+<div class="mrow"><span class="mx">bank = <span class="mfl"><span class="mf"><span>bayt adresi</span><span>4</span></span></span> mod 32</span><span class="eqs">ardışık 4 baytlık kelimeler ardışık bank'larda</span></div>
+<div class="mrow"><code>s[k * threadIdx.x]</code>:<span class="mx">derece = EBOB( <span class="v">k</span> , 32)</span><span class="ex">k = 1, 3 → 1 ; k = 2 → 2 ; k = 32 → 32</span></div>
+<div class="mrow"><code>tile[r][c]</code>:<span class="mx">[32][32] → bank = <span class="v">c</span></span><span class="eqs">sütun okuma: hepsi aynı bank</span><span class="mx">&#160;&#160;[32][33] → bank = (<span class="v">r</span> + <span class="v">c</span>) mod 32</span><span class="eqs">hepsi farklı</span></div>
+</div>
 <ul>
 <li>Shared memory aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür: ardışık 4 baytlık kelimeler ardışık bank'lara düşer, bank = (bayt adresi / 4) % 32.</li>
 <li>Bir warp'ın istekleri 32 farklı bank'a düşerse tek turda biter. Aynı bank'a <em>farklı</em> kelimeler düşerse <strong>bank conflict</strong>: istek sıralanır (n-yollu ⇒ n kat yavaş). Aynı kelimeyi okuyanlar sorun değil (yayın).</li>
@@ -2163,6 +2221,10 @@ T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·B
 
 <h2>10 · Parallel reduction (Lecture 8)</h2>
 <p><strong>Reduction</strong>, bir diziyi tek değere indirmektir (toplam, maksimum). Operatör birleşmeli ve değişmeli olmalı, birim elemanı olmalı. Seri hâli N adımdır. Paralel hâli bir <strong>ağaç</strong>tır: ilk adımda N/2 çift aynı anda toplanır, sonra N/4… ⇒ <strong>log<sub>2</sub>N adım</strong>, toplam <strong>N − 1 işlem</strong> (seriyle aynı iş). 8 eleman: 3 adım (hızlanma 8/3). N = 1024: 10 adım, ortalama paralellik 1023/10 ≈ 102, tepe 512.</p>
+<div class="mbox">
+<div class="mrow"><span class="eqs">adım sayısı:</span><span class="mx">log<sub>2</sub> <span class="v">N</span></span><span class="eqs">işlem sayısı:</span><span class="mx"><span class="v">N</span> − 1</span><span class="eqs">(seriyle aynı iş)</span><span class="ex">N = 8 → 3 adım, 7 toplama</span></div>
+<div class="mrow"><span class="eqs">tek blok:</span><span class="mx"><span class="v">N</span> ≤ 2 · <code>blockDim.x</code></span><span class="eqs">her thread başta 2 elemanı toplar</span><span class="ex">1024 thread → 2048</span></div>
+</div>
 <p><strong>Basit kernel</strong> (tek blok, N/2 thread): thread t, 2t konumunun sahibi; <code>stride = 1, 2, 4, …</code>; sadece <code>t % stride == 0</code> olanlar toplar. Sorun: aktif thread'ler adım adım dağılır ⇒ neredeyse her adımda bütün warp'lar diverge eder (N = 256, 4 warp: stride 2–32'de 4 warp, 64'te 2, 128'de 1 ⇒ 23 diverge eden warp-adımı) ve komşu thread'ler uzak adreslere erişir (coalesce olmaz).</p>
 <p><strong>Convergent kernel:</strong> thread t ilk yarının t konumunun sahibi; <code>stride = blockDim.x, /2, …</code>; <code>t &lt; stride</code> olanlar toplar. Aktifler hep ardışık ⇒ warp'lar ya tamamen aktif ya tamamen boş; divergence sadece son 5 adımda (stride &lt; 32) tek warp'ta; erişimler coalesced.</p>
 <figure class="memmap" role="img" aria-label="Basit ve convergent reduction ağaçlarının karşılaştırması">
@@ -2506,10 +2568,12 @@ for (i = 0; i &lt; 4; i++) {                                // parça i, stream 
     kernel&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;(d + off, chunk);       // 4. parametre: stream
     cudaMemcpyAsync(h + off, d + off, cb, cudaMemcpyDeviceToHost, s[i]);
 }
-cudaDeviceSynchronize();         // ya da her stream için cudaStreamSynchronize(s[i])
-
-süre: örtüşmesiz T = H + K + D
-      k parça, h = H/k, c = K/k, d = D/k:  T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
+cudaDeviceSynchronize();         // ya da her stream için cudaStreamSynchronize(s[i])</div>
+<div class="mbox">
+<div class="mrow"><span class="eqs">örtüşmesiz:</span><span class="mx"><span class="v">T</span> = <span class="v">H</span> + <span class="v">K</span> + <span class="v">D</span></span></div>
+<div class="mrow"><span class="eqs">k parça:</span><span class="mx"><span class="v">T</span> ≈ <span class="mf"><span><span class="v">H</span></span><span><span class="v">k</span></span></span> + <span class="mf"><span><span class="v">K</span></span><span><span class="v">k</span></span></span> + <span class="mf"><span><span class="v">D</span></span><span><span class="v">k</span></span></span> + (<span class="v">k</span> − 1) · max( <span class="mf"><span><span class="v">H</span></span><span><span class="v">k</span></span></span> , <span class="mf"><span><span class="v">K</span></span><span><span class="v">k</span></span></span> , <span class="mf"><span><span class="v">D</span></span><span><span class="v">k</span></span></span> )</span></div>
+<div class="mrow"><span class="ex">H = 8, K = 12, D = 8, k = 4:  2 + 3 + 2 + 3 · 3 = 16 ms  (28 ms yerine)</span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Stream zaman çizelgesi: sıralı ve örtüşmeli">
 <p class="fig-label"><span>Şema</span> Kopyaların ve kernel'in zaman çizelgesi: tek stream ve 4 stream</p>
 <p class="fig-how">Satırlar GPU'nun üç işi (H→D kopya, kernel, D→H kopya), soldan sağa zaman (ms).</p>

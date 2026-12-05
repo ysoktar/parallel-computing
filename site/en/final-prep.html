@@ -10,6 +10,37 @@
 <script src="../js/theme-init.js"></script>
 <script type="module" src="../js/layout.js"></script>
 <style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; } body[data-page="final-prep"] .oc-scroll { overflow-x: auto; } body[data-page="final-prep"] .oc-scroll svg { display: block; min-width: 620px; } body[data-page="final-prep"] .fig-label { margin: 0 0 2px; font-weight: 700; font-size: 1rem; } body[data-page="final-prep"] .fig-label span { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 0.75rem; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; } body[data-page="final-prep"] .fig-how { margin: 0 0 8px; color: var(--text-2); font-size: 0.88rem; }</style>
+<style>
+body[data-page="final-prep"] .mx { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Cambria, Georgia, serif; font-size: 1.08em; }
+body[data-page="final-prep"] .mx .v { font-style: italic; }
+body[data-page="final-prep"] .mx sub { font-size: 0.68em; font-style: normal; vertical-align: -0.35em; }
+body[data-page="final-prep"] .mx code { font-size: 0.82em; }
+.mf { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; }
+.mf > span { padding: 0 3px; line-height: 1.35; white-space: nowrap; }
+.mf > span:first-child { border-bottom: 1.4px solid currentColor; }
+.mfl, .mce { display: inline-flex; align-items: center; vertical-align: middle; position: relative; padding: 0 5px; margin: 0 2px; border-left: 1.6px solid currentColor; border-right: 1.6px solid currentColor; }
+.mfl::before, .mfl::after, .mce::before, .mce::after { content: ""; position: absolute; width: 7px; border-top: 1.6px solid currentColor; }
+.mfl::before { left: 0; bottom: 0; } .mfl::after { right: 0; bottom: 0; }
+.mce::before { left: 0; top: 0; } .mce::after { right: 0; top: 0; }
+.mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; }
+.mrow .eqs { color: var(--text-2); font-family: var(--font); font-size: 0.86rem; }
+.mbox { margin: 1rem 0 1.4rem; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); max-width: 46rem; }
+.mbox h4 { margin: 0 0 4px; font-size: 0.95rem; }
+.mbox .ex { color: var(--s3); font-weight: 600; }
+.mflow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 1rem 0 0.4rem; max-width: 46rem; }
+.mflow > .arrow { justify-self: center; font-size: 1.4rem; line-height: 1; color: var(--text-2); }
+.mcard { border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface); min-width: 0; }
+.mcard.c1 { border-color: var(--s1); background: color-mix(in srgb, var(--s1) 6%, var(--surface)); }
+.mcard.c2 { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.mcard.c3 { border-color: var(--s3); background: color-mix(in srgb, var(--s3) 7%, var(--surface)); }
+.mcard .step { display: inline-block; font: 700 0.72rem var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); margin-bottom: 2px; }
+.mcard h4 { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.3; }
+.mres { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; }
+.mres .lab { font: 600 0.8rem var(--font); color: var(--text-2); }
+.mres .ex, .mcard .ex { color: var(--s3); font-weight: 600; font-family: var(--font); font-size: 0.86rem; white-space: nowrap; }
+.mmin { margin-top: 10px; padding-top: 8px; border-top: 1.5px dashed var(--border-strong); }
+.mcard .cols { display: flex; flex-wrap: wrap; gap: 4px 36px; } .mres .lab { min-width: 6.5rem; }
+</style>
 </head>
 <body data-page="final-prep">
 <main><div class="content">
@@ -125,11 +156,16 @@ cudaFree(dA);                                         // 5) free</div>
 <tr><td><code>blockDim</code></td><td>the block size (threads per block, per axis)</td></tr>
 <tr><td><code>gridDim</code></td><td>the grid size (blocks per grid, per axis)</td></tr>
 </tbody></table>
-<div class="formula-box">1D:  i   = blockIdx.x * blockDim.x + threadIdx.x
-2D:  col = blockIdx.x * blockDim.x + threadIdx.x     (x → column)
-     row = blockIdx.y * blockDim.y + threadIdx.y     (y → row)
-     A[row][col]  →  A[row * W + col]                (stored row by row: row-major)
-grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&amp; col &lt; W)</div>
+<div class="mbox">
+<div class="mrow"><span class="eqs">1D</span><span class="mx"><span class="v">i</span> = <code>blockIdx.x</code> · <code>blockDim.x</code> + <code>threadIdx.x</code></span></div>
+<div class="mrow"><span class="eqs">2D</span><span class="mx"><span class="v">col</span> = <code>blockIdx.x</code> · <code>blockDim.x</code> + <code>threadIdx.x</code></span><span class="eqs">x → column</span></div>
+<div class="mrow"><span class="eqs">&#160;&#160;&#160;&#160;</span><span class="mx"><span class="v">row</span> = <code>blockIdx.y</code> · <code>blockDim.y</code> + <code>threadIdx.y</code></span><span class="eqs">y → row</span></div>
+<div class="mrow"><span class="mx"><span class="v">A</span>[<span class="v">row</span>][<span class="v">col</span>] → <span class="v">A</span>[<span class="v">row</span> · <span class="v">W</span> + <span class="v">col</span>]</span><span class="eqs">stored row by row (row-major), W = row length</span></div>
+<div class="mrow"><span class="mx">grid = ( <span class="mce"><span class="mf"><span><span class="v">W</span></span><span><span class="v">bx</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">H</span></span><span><span class="v">by</span></span></span></span> )</span><span class="eqs">in code: (W + bx − 1) / bx; inside: if (row &lt; H &amp;&amp; col &lt; W)</span></div>
+<div class="mrow"><span class="eqs">3D</span><span class="mx"><span class="v">dep</span> = <code>blockIdx.z</code> · <code>blockDim.z</code> + <code>threadIdx.z</code></span><span class="eqs">z → depth (layer); col and row as in 2D</span></div>
+<div class="mrow"><span class="mx"><span class="v">A</span>[<span class="v">dep</span>][<span class="v">row</span>][<span class="v">col</span>] → <span class="v">A</span>[(<span class="v">dep</span> · <span class="v">H</span> + <span class="v">row</span>) · <span class="v">W</span> + <span class="v">col</span>]</span><span class="eqs">3D: first the layer (H × W elements), then the row, then the column</span></div>
+<div class="mrow"><span class="mx">grid<sub>3D</sub> = ( <span class="mce"><span class="mf"><span><span class="v">W</span></span><span><span class="v">bx</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">H</span></span><span><span class="v">by</span></span></span></span> , <span class="mce"><span class="mf"><span><span class="v">D</span></span><span><span class="v">bz</span></span></span></span> )</span><span class="eqs">W × H × D data; inside: if (col &lt; W &amp;&amp; row &lt; H &amp;&amp; dep &lt; D)</span></div>
+</div>
 <p><strong>Intuition:</strong> in a book with 10 lines per page, line 7 of page 3 is line 3·10 + 7 = 37 from the start. Page = block, line = thread.</p>
 <p><strong>Worked example</strong> (a midterm 2 question): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. A block has 8·32 = 256 threads, 9 blocks = 2304 threads. The covered area is 3·32 = 96 rows × 3·8 = 24 columns. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Diagram of the 2D index calculation in the grid and block">
@@ -215,8 +251,10 @@ grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&am
 
 <h2>4 · The warp: 32 threads together</h2>
 <p>The hardware runs a block in groups of 32 threads: a <strong>warp</strong>. The 32 threads of a warp execute <em>the same instruction</em> at the same time. Warps always lie inside one block; which warp a thread belongs to is decided by its <strong>linear id</strong> (x varies fastest):</p>
-<div class="formula-box">id   = threadIdx.x + threadIdx.y · blockDim.x + threadIdx.z · blockDim.x · blockDim.y
-warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32⌉</div>
+<div class="mbox">
+<div class="mrow"><span class="mx"><span class="v">id</span> = <span class="v">x</span> + <span class="v">y</span> · <span class="v">B</span><sub>x</sub> + <span class="v">z</span> · <span class="v">B</span><sub>x</sub> · <span class="v">B</span><sub>y</sub></span><span class="eqs">linear id; (x, y, z) = <code>threadIdx</code>, (B<sub>x</sub>, B<sub>y</sub>) = <code>blockDim</code></span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span> = <span class="mfl"><span class="mf"><span><span class="v">id</span></span><span>32</span></span></span></span><span class="mx">&#160;&#160; <span class="v">lane</span> = <span class="v">id</span> mod 32</span><span class="mx">&#160;&#160; <span class="v">warp</span><sub>block</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>block</sub></span><span>32</span></span></span></span></div>
+</div>
 <ul>
 <li>E.g. block (16, 8, 2), <code>threadIdx = (5, 3, 1)</code> ⇒ id = 5 + 3·16 + 1·128 = 181 ⇒ warp 5, lane 21.</li>
 <li>In a 16×16 block a warp = 2 rows (y = 2w and 2w+1); in an 8×32 block a warp = 4 rows × 8 columns; in a 32×8 block a warp = one full row.</li>
@@ -1028,12 +1066,24 @@ warp = id / 32        lane = id % 32        warps/block = ⌈threads/block ÷ 32
 </svg></div>
 <figcaption>While warp 0 waits for memory the SM does not idle; it runs warp 1, which is ready. Switching warps is free (every warp's registers stay on the SM). If the bottom lane never empties, the latency is hidden. That needs enough warps on the SM, which is why occupancy matters.</figcaption>
 </figure>
-<div class="formula-box">GRID (what you launch): threads/block = bx·by·bz   warps/block = ⌈threads/block ÷ 32⌉
-                        total blocks = gx·gy·gz    total warps = total blocks · warps/block
-SM (fits at once):      blocks/SM = min( ⌊threads/SM ÷ threads/block⌋, ⌊warps/SM ÷ warps/block⌋,
-                                         ⌊registers/SM ÷ (registers/thread · threads/block)⌋,
-                                         ⌊shared/SM ÷ shared/block⌋, blocks/SM limit )
-occupancy = blocks/SM · warps/block ÷ warps/SM</div>
+<div class="mfig"><p class="fig-label"><span>Diagram</span> Resource calculation: the formulas step by step</p><p class="fig-how">Three steps, top to bottom. The green numbers are the worked example below: a block of 256 threads, 32 registers/thread, 12 KB shared; an SM with 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. ⌊ ⌋ means round down, ⌈ ⌉ round up.</p><div class="mflow"><div class="mcard c1"><span class="step">Step 1</span>
+<h4>Know the block (what you launch)</h4>
+<div class="cols"><div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">one block</span>
+<div class="mrow"><span class="mx"><span class="v">thread</span><sub>block</sub> = <span class="v">bx</span> · <span class="v">by</span> · <span class="v">bz</span></span><span class="ex">= 256</span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span><sub>block</sub> = <span class="mce"><span class="mf"><span><span class="v">thread</span><sub>block</sub></span><span>32</span></span></span></span><span class="ex">= ⌈256/32⌉ = 8</span></div></div>
+<div><span class="lab" style="font:600 .8rem var(--font);color:var(--text-2)">the whole grid</span>
+<div class="mrow"><span class="mx"><span class="v">block</span><sub>total</sub> = <span class="v">gx</span> · <span class="v">gy</span> · <span class="v">gz</span></span></div>
+<div class="mrow"><span class="mx"><span class="v">warp</span><sub>total</sub> = <span class="v">block</span><sub>total</sub> · <span class="v">warp</span><sub>block</sub></span></div></div></div>
+</div><div class="arrow">↓</div><div class="mcard c2"><span class="step">Step 2</span>
+<h4>For each resource: how many of these blocks fit on the SM?</h4>
+<div class="mres"><span class="lab">thread</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">thread</span><sub>SM</sub></span><span><span class="v">thread</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊2048/256⌋ = 8</span></span><span class="lab">warp</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">warp</span><sub>SM</sub></span><span><span class="v">warp</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊64/8⌋ = 8</span></span><span class="lab">register</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">reg</span><sub>SM</sub></span><span><span class="v">reg</span><sub>thread</sub> · <span class="v">thread</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊65536/(32·256)⌋ = 8</span></span><span class="lab">shared</span><span><span class="mx"><span class="mfl"><span class="mf"><span><span class="v">shared</span><sub>SM</sub></span><span><span class="v">shared</span><sub>block</sub></span></span></span></span> <span class="ex">= ⌊96/12⌋ = 8</span></span><span class="lab">block limit</span><span><span class="mx"><span class="v">block</span><sub>SM,max</sub></span> <span class="ex">= 32</span></span></div>
+<div class="mmin"><div class="mrow"><span class="mx"><span class="v">block</span><sub>SM</sub> = min( … )</span><span class="eqs">the smallest of the five (the bottleneck)</span><span class="ex">= 8</span></div></div>
+</div><div class="arrow">↓</div><div class="mcard c3"><span class="step">Step 3</span>
+<h4>Occupancy</h4>
+<div class="mrow"><span class="mx">occupancy = <span class="mf"><span><span class="v">block</span><sub>SM</sub> · <span class="v">warp</span><sub>block</sub></span><span><span class="v">warp</span><sub>SM</sub></span></span></span></div>
+<div class="mrow"><span class="ex">8 · 8 / 64 = 100%</span></div>
+<p class="fig-how" style="margin:8px 0 0">How much of the SM's warp capacity is filled.</p>
+</div></div></div>
 <p><strong>Worked example:</strong> blocks of 256 threads (8 warps), 32 registers/thread, 12 KB shared. SM: 2048 threads, 64 warps, 32 blocks, 65,536 registers, 96 KB shared. Threads ⇒ 8, warps ⇒ 8, registers 256·32 = 8192 ⇒ 8, shared 96/12 = 8 ⇒ <strong>8 blocks</strong>, 64 warps, 100%. With 16 KB shared: 6 blocks ⇒ 48 warps ⇒ 75%.</p>
 <p><strong>Step 0: is the block valid?</strong> At most <strong>1024 threads per block</strong> (the limit on the slides; 512 on G80). 256 ≤ 1024 ✓. Exceeding this limit does not mean “fewer blocks fit”: the kernel <strong>does not launch at all</strong> (launch error).</p>
 <p><strong>Step 1: for each resource, “how many of these blocks fit on this SM?”</strong> The SM's total ÷ what one block needs, rounded down:</p>
@@ -1135,11 +1185,10 @@ occupancy = blocks/SM · warps/block ÷ warps/SM</div>
 
 <h2>7 · Global memory and coalescing</h2>
 <p>The 32 threads of a warp go to global memory at the same time. The hardware gathers those 32 addresses into <strong>32/64/128-byte segments aligned to their size</strong>. Adjacent addresses ⇒ one big read; scattered ones ⇒ each moves its own segment and most of the data is wasted.</p>
-<div class="formula-box">efficiency = requested bytes ÷ moved bytes
-a[i]       (32 floats, aligned)  → 128 B, 100%
-a[i + 1]   (one off)             → one extra segment
-a[2·i]     (stride 2)            → 50%
-a[i · W]   (a column)            → 32 separate segments, 12.5%</div>
+<div class="mbox">
+<div class="mrow"><span class="mx">efficiency = <span class="mf"><span>requested bytes</span><span>moved bytes</span></span></span><span class="eqs">one warp requests 32 × 4 B = 128 B</span></div>
+<div class="mres" style="margin-top:6px"><span class="lab"><code>a[i]</code> <span style="font-weight:400">(32 floats, aligned)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>128</span></span></span> <span class="ex">= 100%</span></span><span class="lab"><code>a[i + 1]</code> <span style="font-weight:400">(one off)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>128 + 32</span></span></span> <span class="ex">= 80% (one extra 32 B segment)</span></span><span class="lab"><code>a[2·i]</code> <span style="font-weight:400">(stride 2)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>256</span></span></span> <span class="ex">= 50%</span></span><span class="lab"><code>a[i·W]</code> <span style="font-weight:400">(a column)</span></span><span><span class="mx"><span class="mf"><span>128</span><span>32 · 32</span></span></span> <span class="ex">= 12.5% (32 separate segments)</span></span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Coalescing: three access patterns and the segments moved">
 <p class="fig-label"><span>Diagram</span> A warp's global memory reads and the segments moved (coalescing)</p>
 <p class="fig-how">In each pattern the top row is the warp's 32 threads, the bottom row is memory. Line: which thread reads which address; frame: a segment the hardware moves.</p>
@@ -1509,8 +1558,12 @@ a[i · W]   (a column)            → 32 separate segments, 12.5%</div>
     __syncthreads();                                  // (1) the tiles are full
     for (k = 0; k &lt; T; k++) sum += Ms[ty][k] * Ns[k][tx];
     __syncthreads();                                  // (2) everyone has finished using them
-}
-T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reduction 2·BX·BY/(BX+BY)</div>
+}</div>
+<div class="mbox">
+<div class="mrow"><span class="mx">CGMA = <span class="mf"><span>floating-point ops</span><span>global accesses</span></span></span><span class="eqs">naive matmul: 2 reads, 2 ops ⇒ 1</span></div>
+<div class="mrow"><span class="eqs">T×T tile:</span><span class="mx"><span class="mf"><span>naive reads</span><span>tiled reads</span></span> = <span class="v">T</span></span><span class="eqs">(CGMA = T)</span></div>
+<div class="mrow"><span class="eqs">BX×BY block:</span><span class="mx">reduction = <span class="mf"><span>2 · <span class="v">BX</span> · <span class="v">BY</span></span><span><span class="v">BX</span> + <span class="v">BY</span></span></span></span><span class="eqs">for a square tile (BX = BY = T) this is again T</span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Tiled matrix multiplication diagram">
 <p class="fig-label"><span>Diagram</span> The tiles one block uses in tiled matrix multiplication</p>
 <p class="fig-how">P = M × N, the matrices split into 4×4 tiles. Red: the P tile this block computes; light blue: the strips it needs; green: the tiles loaded into shared in the current phase.</p>
@@ -1583,6 +1636,11 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
 <p><strong>Recipe for rewriting a kernel with shared memory</strong> (a question type): (1) find the global data the block's threads read again and again; (2) load that region (with its <strong>halo</strong> if needed) cooperatively into shared memory once, 0 outside the bounds; (3) <code>__syncthreads()</code>; (4) compute from shared memory; (5) if the tile is reloaded in a loop, a second barrier after the computation; (6) show the benefit with numbers. E.g. a 1D stencil of radius 3: naive 7 global reads per output; with shared memory 256 + 6 = 262 reads per block ⇒ ≈ 1.02 per output (≈ 6.8 times fewer).</p>
 
 <h3>Bank conflicts</h3>
+<div class="mbox">
+<div class="mrow"><span class="mx">bank = <span class="mfl"><span class="mf"><span>byte address</span><span>4</span></span></span> mod 32</span><span class="eqs">consecutive 4-byte words go to consecutive banks</span></div>
+<div class="mrow"><code>s[k * threadIdx.x]</code>:<span class="mx">degree = gcd( <span class="v">k</span> , 32)</span><span class="ex">k = 1, 3 → 1 ; k = 2 → 2 ; k = 32 → 32</span></div>
+<div class="mrow"><code>tile[r][c]</code>:<span class="mx">[32][32] → bank = <span class="v">c</span></span><span class="eqs">reading a column: all the same bank</span><span class="mx">&#160;&#160;[32][33] → bank = (<span class="v">r</span> + <span class="v">c</span>) mod 32</span><span class="eqs">all different</span></div>
+</div>
 <ul>
 <li>Shared memory is split into <strong>32 banks</strong> that can be accessed at once: consecutive 4-byte words go to consecutive banks, bank = (byte address / 4) % 32.</li>
 <li>If a warp's requests fall into 32 different banks they finish in one round. If <em>different</em> words fall into one bank: a <strong>bank conflict</strong>, the request is serialised (n-way ⇒ n times slower). Threads reading the same word are fine (broadcast).</li>
@@ -2163,6 +2221,10 @@ T×T tiles ⇒ T times fewer global reads (CGMA = T);  BX×BY block ⇒ reductio
 
 <h2>10 · Parallel reduction (Lecture 8)</h2>
 <p>A <strong>reduction</strong> turns an array into one value (sum, maximum). The operator must be associative and commutative and have an identity. The serial version takes N steps. The parallel version is a <strong>tree</strong>: N/2 pairs are added at once in the first step, then N/4… ⇒ <strong>log<sub>2</sub>N steps</strong>, <strong>N − 1 operations</strong> in total (the same work as serial). 8 elements: 3 steps (speedup 8/3). N = 1024: 10 steps, average parallelism 1023/10 ≈ 102, peak 512.</p>
+<div class="mbox">
+<div class="mrow"><span class="eqs">steps:</span><span class="mx">log<sub>2</sub> <span class="v">N</span></span><span class="eqs">operations:</span><span class="mx"><span class="v">N</span> − 1</span><span class="eqs">(the same work as serial)</span><span class="ex">N = 8 → 3 steps, 7 additions</span></div>
+<div class="mrow"><span class="eqs">one block:</span><span class="mx"><span class="v">N</span> ≤ 2 · <code>blockDim.x</code></span><span class="eqs">each thread first adds 2 elements</span><span class="ex">1024 threads → 2048</span></div>
+</div>
 <p><strong>The simple kernel</strong> (one block, N/2 threads): thread t owns position 2t; <code>stride = 1, 2, 4, …</code>; only threads with <code>t % stride == 0</code> add. Problem: the active threads spread out step by step ⇒ almost every step makes every warp diverge (N = 256, 4 warps: 4 warps at strides 2–32, 2 at 64, 1 at 128 ⇒ 23 diverging warp-steps), and neighbouring threads access distant addresses (no coalescing).</p>
 <p><strong>The convergent kernel:</strong> thread t owns position t of the first half; <code>stride = blockDim.x, /2, …</code>; threads with <code>t &lt; stride</code> add. The active threads stay consecutive ⇒ warps are fully active or fully idle; divergence only in the last 5 steps (stride &lt; 32) and in one warp; accesses coalesce.</p>
 <figure class="memmap" role="img" aria-label="Comparison of the simple and convergent reduction trees">
@@ -2506,10 +2568,12 @@ for (i = 0; i &lt; 4; i++) {                                // chunk i, stream i
     kernel&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;(d + off, chunk);       // 4th parameter: the stream
     cudaMemcpyAsync(h + off, d + off, cb, cudaMemcpyDeviceToHost, s[i]);
 }
-cudaDeviceSynchronize();         // or cudaStreamSynchronize(s[i]) for every stream
-
-time: no overlap T = H + K + D
-      k chunks, h = H/k, c = K/k, d = D/k:  T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
+cudaDeviceSynchronize();         // or cudaStreamSynchronize(s[i]) for every stream</div>
+<div class="mbox">
+<div class="mrow"><span class="eqs">no overlap:</span><span class="mx"><span class="v">T</span> = <span class="v">H</span> + <span class="v">K</span> + <span class="v">D</span></span></div>
+<div class="mrow"><span class="eqs">k chunks:</span><span class="mx"><span class="v">T</span> ≈ <span class="mf"><span><span class="v">H</span></span><span><span class="v">k</span></span></span> + <span class="mf"><span><span class="v">K</span></span><span><span class="v">k</span></span></span> + <span class="mf"><span><span class="v">D</span></span><span><span class="v">k</span></span></span> + (<span class="v">k</span> − 1) · max( <span class="mf"><span><span class="v">H</span></span><span><span class="v">k</span></span></span> , <span class="mf"><span><span class="v">K</span></span><span><span class="v">k</span></span></span> , <span class="mf"><span><span class="v">D</span></span><span><span class="v">k</span></span></span> )</span></div>
+<div class="mrow"><span class="ex">H = 8, K = 12, D = 8, k = 4:  2 + 3 + 2 + 3 · 3 = 16 ms  (instead of 28 ms)</span></div>
+</div>
 <figure class="memmap" role="img" aria-label="Stream timeline: sequential and overlapped">
 <p class="fig-label"><span>Diagram</span> Timeline of copies and the kernel: one stream vs 4 streams</p>
 <p class="fig-how">Rows are the GPU's three jobs (H→D copy, kernel, D→H copy), time runs left to right (ms).</p>
