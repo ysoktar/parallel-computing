@@ -451,4 +451,32 @@ function buildPageNav(content, id) {
   spy();
 }
 
+// App mode: register the service worker (installable, offline) and wire the install box on the home page.
+function appMode() {
+  let prompt = null;
+  const btn = document.getElementById("install-app");
+  const status = document.getElementById("offline-status");
+  const zip = document.getElementById("zip-link");
+  if (zip) zip.href = zip.dataset.file;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    prompt = e;
+    if (btn) btn.hidden = false;
+  });
+  btn?.addEventListener("click", async () => {
+    if (!prompt) return;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+    prompt = null;
+    btn.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { if (btn) btn.hidden = true; });
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.register(EN ? "../sw.js" : "sw.js", { scope: EN ? "../" : "./" })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { if (status) status.textContent = EN ? "✓ Saved for offline use on this device." : "✓ Bu cihazda çevrimdışı kullanım için kaydedildi."; })
+    .catch(() => { /* offline mode unavailable (e.g. private window); the site still works online */ });
+}
+
 init();
+appMode();
