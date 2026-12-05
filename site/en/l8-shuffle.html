@@ -171,6 +171,12 @@ if (lane == 0) out[0] = v;
 
 <h2>The slides' block reduction</h2>
 <pre class="code" data-run="warp_shuffle.cu" data-title="Slide: reduce_warpShuffle (N added as a parameter)">
+// Host: the code that launches the kernel
+dim3 grid(64);    // gridDim  = (64, 1, 1)
+dim3 block(256);  // blockDim = (256, 1, 1): 8 warps
+reduce_warpShuffle&lt;&lt;&lt;grid, block&gt;&gt;&gt;(dv, dout, N);
+
+// Kernel (device):
 __global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
     __shared__ float sdata[32];                  // at most 32 warps per block
     int tid = threadIdx.x;

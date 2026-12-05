@@ -39,11 +39,21 @@ warp  = index / 32</div>
   <p><code>dim3 block(16, 8, 2)</code>: 256 thread, 8 warp. <code>threadIdx = (5, 3, 1)</code> → index = 1·16·8 + 3·16 + 5 = 128 + 48 + 5 = <strong>181</strong> → warp 181/32 = <strong>5</strong>.</p>
 </div>
 <pre class="code" data-run="simple_add.cu" data-title="Basit örnekler">
-__global__ void VecAdd(float* A, float* B, float* C) {   // <<<1, N>>>: 1 blok, N thread
+// Host: kernel'i başlatan kod
+dim3 numBlocks(1);           // gridDim  = (1, 1, 1): 1 blok
+dim3 threadsPerBlock(N);     // blockDim = (N, 1, 1): N thread
+VecAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// MatAdd: aynı tek blok, ama 2D (N × N thread)
+dim3 threadsPerBlock(N, N);  // blockDim = (N, N, 1): N·N thread
+MatAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// Kernel (device):
+__global__ void VecAdd(float* A, float* B, float* C) {
     int i = threadIdx.x;
     C[i] = A[i] + B[i];
 }
-__global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
+__global__ void MatAdd(float* A, float* B, float* C) {
     const int i = threadIdx.y * blockDim.x + threadIdx.x;
     C[i] = A[i] + B[i];
 }

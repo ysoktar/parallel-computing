@@ -45,6 +45,12 @@ average parallelism = (N − 1) / log2(N)</div>
 
 <h2>The simple kernel and control divergence</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: SimpleSumReductionKernel (one block, N/2 threads)">
+// Host: the code that launches the kernel
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): one block, 1024 elements
+SimpleSumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SimpleSumReductionKernel(float* input, float* output) {
     unsigned int i = 2 * threadIdx.x;                // thread t owns position 2t
     for (unsigned int stride = 1; stride &lt;= blockDim.x; stride *= 2) {
@@ -77,6 +83,12 @@ __global__ void SimpleSumReductionKernel(float* input, float* output) {
 
 <h2>The convergent kernel: a shrinking stride</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: ConvergentSumReductionKernel">
+// Host: the code that launches the kernel
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): one block, 1024 elements
+ConvergentSumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void ConvergentSumReductionKernel(float* input, float* output) {
     unsigned int i = threadIdx.x;                    // thread t owns position t in the first half
     for (unsigned int stride = blockDim.x; stride &gt;= 1; stride /= 2) {
@@ -298,6 +310,12 @@ __global__ void ConvergentSumReductionKernel(float* input, float* output) {
 
 <h2>Fewer global accesses with shared memory</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: SharedMemorySumReductionKernel">
+// Host: the code that launches the kernel
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): one block, 1024 elements
+SharedMemorySumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SharedMemorySumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int t = threadIdx.x;
@@ -322,6 +340,12 @@ __global__ void SharedMemorySumReductionKernel(float* input, float* output) {
 
 <h2>Any length: segments + atomicAdd</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: SegmentedSumReductionKernel">
+// Host: the code that launches the kernel
+dim3 block(BLOCK_DIM);              // blockDim = (512, 1, 1)
+dim3 segGrid(n / (2 * BLOCK_DIM));  // gridDim = n / 1024: one block per 1024-element segment
+SegmentedSumReductionKernel&lt;&lt;&lt;segGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SegmentedSumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int segment = 2 * blockDim.x * blockIdx.x;  // start of this block's segment
@@ -347,6 +371,12 @@ __global__ void SegmentedSumReductionKernel(float* input, float* output) {
 
 <h2>Thread coarsening</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slide: CoarsenedSumReductionKernel">
+// Host: the code that launches the kernel
+dim3 block(BLOCK_DIM);                                 // blockDim = (512, 1, 1)
+dim3 coarseGrid(n / (COARSE_FACTOR * 2 * BLOCK_DIM));  // gridDim = n / 2048: one block per 2048 elements
+CoarsenedSumReductionKernel&lt;&lt;&lt;coarseGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void CoarsenedSumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int segment = COARSE_FACTOR * 2 * blockDim.x * blockIdx.x;

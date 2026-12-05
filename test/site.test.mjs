@@ -103,3 +103,30 @@ test("every code block runs a program that contains it", () => {
     }
   }
 });
+
+// A kernel is only half the story: the reader also needs the launch configuration that sets gridDim and blockDim.
+// Every code block that defines a __global__ kernel shows how it is launched (dim3 grid/block + <<<grid, block>>>).
+// Exceptions: pseudocode, blocks that deliberately show only a kernel body, and the exam/quiz pages, which reproduce
+// the questions exactly as they were set (a launch line there could give the answer away).
+const KERNEL_ONLY = new Set(["final_tricky.cu", "texrotate.cu"]);
+const EXAM_PAGE = /^(?:exam-|quiz-)/;
+test("every kernel code block shows its launch configuration", () => {
+  for (const [dir, pages] of [[".", tr], ["en", en]]) for (const [p, src] of Object.entries(pages)) {
+    for (const m of src.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)) {
+      const file = (m[1].match(/data-run="([^"]+)"/) || [])[1];
+      if (/data-run-note=/.test(m[1]) || KERNEL_ONLY.has(file) || EXAM_PAGE.test(p)) continue;
+      const code = unescape(m[2]).split("\n").map(norm).join("\n");
+      if (!/__global__/.test(code)) continue;
+      assert.match(code, /\bdim3\s+\w+\(/, `${dir}/${p} (${file}): a kernel shown without the dim3 that configures it`);
+      assert.match(code, /<<<\s*\w+\s*,\s*\w+\s*>>>/, `${dir}/${p} (${file}): a kernel shown without its <<<grid, block>>> launch`);
+    }
+  }
+});
+
+// Raw "<<<name" in HTML can be parsed as a tag; launches inside code blocks are written escaped.
+test("kernel launches in code blocks are HTML-escaped", () => {
+  for (const [dir, pages] of [[".", tr], ["en", en]]) for (const [p, src] of Object.entries(pages)) {
+    for (const m of src.matchAll(/<pre class="code"[^>]*>([\s\S]*?)<\/pre>/g))
+      assert.doesNotMatch(m[1].replace(/\/\/.*$/gm, ""), /<<<[A-Za-z_]/, `${dir}/${p}: unescaped <<<identifier in a code block`);
+  }
+});

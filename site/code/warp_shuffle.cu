@@ -83,7 +83,9 @@ int main() {
     cudaMalloc((void**)&dout, sizeof(float));
     cudaMemcpy(dv, hv, N * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemset(dout, 0, sizeof(float));
-    reduce_warpShuffle<<<64, 256>>>(dv, dout, N);
+    dim3 grid(64);                   // gridDim  = (64, 1, 1)
+    dim3 block(256);                 // blockDim = (256, 1, 1): 8 warps
+    reduce_warpShuffle<<<grid, block>>>(dv, dout, N);
     cudaMemcpy(&sum, dout, sizeof(float), cudaMemcpyDeviceToHost);
     printf("reduce_warpShuffle: %g (expected %d)\n", sum, N);
     printf("(%s)\n", cudaGetErrorString(cudaGetLastError()));

@@ -101,6 +101,12 @@ __shared__ float tile[...];      // → shared/block
 <h2>4 · Rewriting a kernel with shared memory</h2>
 <p>Recipe: (1) find the global data that the block's threads read <em>again and again</em>; (2) load that region (with a halo if needed) cooperatively into shared memory <strong>once</strong>, 0 outside the bounds; (3) <code>__syncthreads()</code> (everyone must reach it, no early return); (4) compute from shared memory; (5) if the tile is reloaded in a loop, a second barrier after the computation. Show the benefit with numbers: global reads per output before and after.</p>
 <pre class="code" data-run="stencil1d.cu" data-title="1D stencil (R = 3): the shared-memory version">
+// Host: the code that launches the kernel
+dim3 block(BLOCK);                   // blockDim = (256, 1, 1)
+dim3 grid((n + BLOCK - 1) / BLOCK);  // gridDim  = (4, 1, 1) for n = 1000
+stencilShared&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out2, n);
+
+// Kernel (device):
 __global__ void stencilShared(const float* in, float* out, int n) {
     __shared__ float s[BLOCK + 2 * R];
     int g = blockIdx.x * blockDim.x + threadIdx.x;   // global index

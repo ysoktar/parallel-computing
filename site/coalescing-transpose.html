@@ -38,6 +38,11 @@
 
 <h3>1) Referans: copy</h3>
 <pre class="code" data-run="transpose.cu" data-title="copy: transpose'un hedefleyeceği hız (aynı erişimler, yer değiştirme yok)">
+// Host: kernel'i başlatan kod
+dim3 grid(N / TILE_DIM, N / TILE_DIM), block(TILE_DIM, BLOCK_ROWS);  // gridDim = (N/32, N/32, 1), blockDim = (32, 8, 1)
+copy&lt;&lt;&lt;grid, block&gt;&gt;&gt;(odata, idata);
+
+// Kernel (device):
 const int TILE_DIM = 32;
 const int BLOCK_ROWS = 8;
 
@@ -58,6 +63,11 @@ __global__ void copy(float* odata, const float* idata)
 
 <h3>2) Naive transpose</h3>
 <pre class="code" data-run="transpose.cu" data-title="transposeNaive: tek fark, yazma indeksinde x ile y'nin yer değiştirmesi">
+// Host: kernel'i başlatan kod
+dim3 grid(N / TILE_DIM, N / TILE_DIM), block(TILE_DIM, BLOCK_ROWS);  // gridDim = (N/32, N/32, 1), blockDim = (32, 8, 1)
+transposeNaive&lt;&lt;&lt;grid, block&gt;&gt;&gt;(odata, idata);
+
+// Kernel (device):
 __global__ void transposeNaive(float* odata, const float* idata)
 {
     int x = blockIdx.x * TILE_DIM + threadIdx.x;
@@ -78,6 +88,11 @@ __global__ void transposeNaive(float* odata, const float* idata)
 <h3>3) Shared memory ile coalesced transpose</h3>
 <p>Fikir: karoyu global bellekten <strong>satır satır</strong> (coalesced) okuyup shared memory'ye koy; yer değiştirmeyi shared memory içinde yap (orada dağınık erişim ucuz); sonra karonun <strong>sütununu</strong> çıktıda <strong>satır</strong> olarak (coalesced) yaz. Blok da transpoze edilmiş yere yazmalı.</p>
 <pre class="code" data-run="transpose.cu" data-title="transposeCoalesced">
+// Host: kernel'i başlatan kod
+dim3 grid(N / TILE_DIM, N / TILE_DIM), block(TILE_DIM, BLOCK_ROWS);  // gridDim = (N/32, N/32, 1), blockDim = (32, 8, 1)
+transposeCoalesced&lt;&lt;&lt;grid, block&gt;&gt;&gt;(odata, idata);
+
+// Kernel (device):
 __global__ void transposeCoalesced(float* odata, const float* idata)
 {
     __shared__ float tile[TILE_DIM][TILE_DIM];

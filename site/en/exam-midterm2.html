@@ -94,7 +94,7 @@ __global__ void MatMul(const float* M, const float* N, float* P, int K, int Pcol
         sum += M[row * K + k] * N[k * Pcols + col];
     P[row * Pcols + col] = sum;
 }
-// MatMul<<<dim3(3,3), dim3(8,32)>>>(Md, Nd, Pd, K, 24);
+// MatMul&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;(Md, Nd, Pd, K, 24);
 </pre>
 <ol>
   <li><strong>How many threads and warps?</strong> 8·32 = 256 threads per block (≤ 1024 ✓), 3·3 = 9 blocks → 2304 threads. 256/32 = 8 warps per block → 72 warps in total.</li>
@@ -192,7 +192,7 @@ __global__ void reverseBlock(int* d)
     __syncthreads();             // 2) has everyone loaded?
     d[base + t] = s[B - 1 - t];  // 3) read what ANOTHER thread loaded
 }
-// reverseBlock<<<n / B, B>>>(d);
+// reverseBlock&lt;&lt;&lt;n / B, B&gt;&gt;&gt;(d);
 </pre>
   </div>
 </div>

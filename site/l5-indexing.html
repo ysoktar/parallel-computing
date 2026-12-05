@@ -35,6 +35,12 @@
   <li>Girdi ve çıktı eşlemesi farklı olabilir: veriyi bir eşlemeyle okuyup başka bir eşlemeyle işleyip üçüncü bir eşlemeyle yazabilirsiniz (farklı girdi/çıktı oranları, shared memory hazırlığı, sınır koşulları).</li>
 </ul>
 <pre class="code" data-run="matmul_gpu.cu" data-title="Bloklu matmul (slayt 39): her thread P'nin bir elemanı">
+// Host: kernel'i başlatan kod
+dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);                 // blockDim = (16, 16, 1): 256 thread
+dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);  // gridDim  = (width/16, width/16, 1)
+MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
 __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     int row = blockIdx.y * TILE_WIDTH + threadIdx.y;

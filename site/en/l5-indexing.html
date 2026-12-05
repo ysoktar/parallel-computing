@@ -35,6 +35,12 @@
   <li>Input and output mappings can differ: read data with one mapping, process with another, write with a third (different input/output data rates, shared memory preparation, boundary conditions).</li>
 </ul>
 <pre class="code" data-run="matmul_gpu.cu" data-title="Matmul with blocks (slide 39): each thread one element of P">
+// Host: the code that launches the kernel
+dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);                 // blockDim = (16, 16, 1): 256 threads
+dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);  // gridDim  = (width/16, width/16, 1)
+MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
 __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     int row = blockIdx.y * TILE_WIDTH + threadIdx.y;

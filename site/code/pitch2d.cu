@@ -25,7 +25,9 @@ int main() {
     int width = 64, height = 64;
     float* devPtr; size_t pitch;
     cudaMallocPitch(&devPtr, &pitch, width * sizeof(float), height);   // width in BYTES; the pitch comes back
-    MyKernel<<<100, 512>>>(devPtr, pitch, width, height);
+    dim3 grid(100);                  // gridDim  = (100, 1, 1)
+    dim3 block(512);                 // blockDim = (512, 1, 1)
+    MyKernel<<<grid, block>>>(devPtr, pitch, width, height);
     printf("width = %zu bytes → pitch = %zu bytes\n", width * sizeof(float), pitch);
 
     // copying with cudaMemcpy2D
