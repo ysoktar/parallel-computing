@@ -4,385 +4,264 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deli gibi finale hazırlık · Paralel Hesaplama</title>
-<meta name="description" content="BİL 455/533 final hazırlığı: bütün dersin ayrıntılı özeti ve iki konuyu birleştiren zor sorular (hesap, kod okuma, tasarım, tuzak sorular), çözümleri gizli.">
+<meta name="description" content="BİL 455/533 final: CUDA konularının sıfırdan, sırayla anlatımı (indeks, warp, divergence, kaynak hesabı, bellek, coalescing, shared, bank, reduction, warp shuffle, stream) ve kazık sorular.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 <script type="module" src="js/layout.js"></script>
+<style>body[data-page="final-prep"] .formula-box { white-space: pre-wrap; overflow-wrap: anywhere; }</style>
 </head>
 <body data-page="final-prep">
 <main><div class="content">
 
 <h1>Deli gibi finale hazırlık</h1>
-<p class="lead">Hoca "çok zor soracağım" dedi. Bu sayfa bütün dönemi tek yerde toplar: önce Lecture 1–7'nin ayrıntılı özeti, sonra iki konuyu birleştiren hesap, kod okuma, tasarım ve tuzak soruları. Çözümler gizli; önce kendiniz çözün.</p>
+<p class="lead">Finalin bütün konularını (sadece CUDA: Lecture 4–8) hiç bilmeyen birine baştan sona, sırayla anlatır; her bölüm bir öncekinin üstüne kurulur. Sonda iki konuyu birleştiren kazık sorular var; çözümler gizli, önce kendiniz çözün.</p>
 
-<div class="callout note" data-label="Nasıl kullanılır?"><ul>
-<li>Önce <strong>ayrıntılı özeti</strong> okuyun; her maddenin ayrıntısı bağlantılı alt sayfada.</li>
-<li>Sonra soruları <strong>kâğıt kalemle, hesap makinesiz</strong> çözün; çözümü ancak bitirince açın. Sorular bilerek iki konuyu birleştirir: final böyle sorulacak.</li>
-<li>Takıldığınız soru tipini ilgili alt sayfanın "Kendini sına" bölümünde tekrar edin.</li>
-</ul></div>
 
-<h2>Bütün ders tek tabloda</h2>
-<table class="simple">
-<thead><tr><th>Konu</th><th>Bilinmesi gereken kural / formül</th><th>En sık tuzak</th></tr></thead>
-<tbody>
-<tr><td>Hızlanma (<a href="l1-performance.html">1.2</a>)</td><td>S = T<sub>seq</sub>/T<sub>par</sub>, E = S/N; Amdahl 1/((1−α)+α/N), tavan 1/(1−α); Gustafson (1−α)+αN</td><td>α'yı seri kısım sanmak; sabit problemde Gustafson kullanmak</td></tr>
-<tr><td>Tasarım (<a href="l2-design.html">2.1</a>, <a href="l2-patterns.html">2.2</a>)</td><td>PCAM; desenler; pipeline hızı = en yavaş aşama</td><td>Agglomeration'ı atlamak; task parallelism'i ölçeklenir sanmak</td></tr>
-<tr><td>Thread'ler (<a href="l3-threads.html">3.1</a>, <a href="l3-coordination.html">3.2</a>)</td><td>Oku-değiştir-yaz bölünmez olmalı; mutex/semafor/atomik/monitör; kilitleri hep aynı sırada al</td><td>Semaforu mutex yerine kullanmak; condition variable'da <code>if</code></td></tr>
-<tr><td>CUDA modeli (<a href="l4-cuda-intro.html">4.1</a>, <a href="l4-hierarchy.html">4.2</a>)</td><td>grid → blok → warp (32) → thread; lineer id = x + y·Bx + z·Bx·By; bloklar bağımsız</td><td>Farklı warp'ların farklı dallarını divergence saymak</td></tr>
-<tr><td>Kernel ve indeks (<a href="l5-cuda-kernels.html">5.1</a>, <a href="l5-indexing.html">5.2</a>)</td><td>col = bx·Bx + tx, row = by·By + ty; grid yukarı yuvarlanır, <code>if</code> ile sınır</td><td>x'i satır yapmak; cudaMalloc'a eleman sayısı vermek</td></tr>
-<tr><td>Tiling (<a href="l5-tiling.html">5.3</a>)</td><td>CGMA naive 1, T×T karoda T; dikdörtgende azalma 2·BX·BY/(BX+BY); iki bariyer</td><td>İkinci <code>__syncthreads()</code>'i unutmak</td></tr>
-<tr><td>Bellek (<a href="l6-memory-map.html">6.2</a>, <a href="l6-memory-types.html">6.3</a>, <a href="l6-texture.html">6.4</a>)</td><td>Register &lt; shared &lt; L2 &lt; DRAM; occupancy = en sıkı sınır; bank = kelime % 32, derece EBOB(stride, 32)</td><td>Local'i hızlı sanmak; constant'a ardışık adres okutmak</td></tr>
-<tr><td>Coalescing (<a href="coalescing.html">6.6</a>, <a href="coalescing-transpose.html">6.7</a>)</td><td>32/64/128 B hizalı segmentler; adreste <code>threadIdx.x</code> çarpansız ve en sağda</td><td>Coalescing (global) ile bank conflict'i (shared) karıştırmak</td></tr>
-<tr><td>Hata ve kontrol akışı (<a href="l7-cuda-control.html">7.1</a>, <a href="l7-branching.html">7.2</a>)</td><td>launch → <code>cudaGetLastError()</code> → <code>cudaDeviceSynchronize()</code>; predication ≠ prediction; unroll'un bedeli register</td><td>Hatayı “yanlış satırda” aramak; <code>unsigned</code> sayaçla geri saymak</td></tr>
+<h2>0 · Sınavda ne var?</h2>
+<ul>
+<li><strong>Sınav tamamen CUDA:</strong> Lecture 4–8. CPU thread'leri (Lecture 3) ve texture memory sorusu <strong>yok</strong>; CUDA stream'leri sorusu <strong>var</strong>.</li>
+<li>Hocanın söylediği soru tipleri: GPU kaynak hesabı, execution modeli ve değişken kapsamı, kernel'i shared memory ile yeniden yazma, warp divergence hesabı, stream'ler (ayrıca launch configuration, GPU'ya göre warp, warp shuffle).</li>
+<li>Bu sayfa konuları <strong>sıfırdan, sırayla</strong> anlatıyor: her bölüm bir öncekine dayanıyor. Sonda kazık sorular var. Kısa formül listesi: <a href="final-cheatsheet.html">final kopya kâğıdı</a>; soru tipine göre alıştırma: <a href="final-types.html">final soru tipleri</a>.</li>
+</ul>
+
+<h2>1 · GPU nedir, neden var?</h2>
+
+<h3>CPU ile GPU: az usta, çok çırak</h3>
+<p>Bir <strong>CPU</strong> birkaç güçlü çekirdekten oluşur. Silikonunun çoğu büyük önbelleklere ve karmaşık kontrol mantığına (dallanma tahmini, sıra dışı yürütme) gider; amacı <em>tek bir işi</em> olabildiğince çabuk bitirmektir (<strong>gecikme</strong> odaklı). Bir <strong>GPU</strong> ise binlerce basit çekirdekten oluşur; önbellekleri küçük, kontrolü basit, bellek yolu çok geniştir. Amacı <em>birim zamanda çok iş</em> bitirmektir (<strong>throughput</strong> odaklı).</p>
+<p>Ne zaman GPU? Aynı işlemi çok sayıda bağımsız veri elemanına uyguladığımızda (<strong>veri paralelliği</strong>): görüntünün her pikseli, matrisin her elemanı, dizinin her elemanı. Kural: düzenli indeksli iç içe <code>for</code> döngüleri gördüğünüzde büyük ihtimalle GPU'ya uygundur.</p>
+
+<h3>Host, device, kernel</h3>
+<ul>
+<li><strong>Host</strong> = CPU ve belleği; <strong>device</strong> = GPU ve belleği. İki ayrı bellek vardır: GPU, CPU'nun dizilerini doğrudan görmez; veriyi kopyalamak gerekir.</li>
+<li><strong>Kernel</strong> = GPU'da binlerce thread'in <em>aynı anda</em> çalıştırdığı fonksiyon. <code>__global__</code> ile tanımlanır, <code>void</code> döner, host'tan <code>&lt;&lt;&lt; &gt;&gt;&gt;</code> ile başlatılır.</li>
+<li>Diğer niteleyiciler: <code>__device__</code> (GPU'da çalışır, sadece GPU'dan çağrılır), <code>__host__</code> (normal CPU fonksiyonu, varsayılan).</li>
+<li><strong>SIMT</strong> (Single Instruction, Multiple Threads): bütün thread'ler aynı kodu çalıştırır ama her birinin kendi kimliği (indeksi) ve register'ları vardır; kimliğine bakarak verinin kendi parçasını seçer.</li>
+</ul>
+
+<h2>2 · İlk CUDA programı: host'un beş adımı</h2>
+<p>Bir döngüyü GPU'ya taşımanın kalıbı hep aynıdır. Örnek: <code>C[i] = A[i] + B[i]</code>, n eleman.</p>
+<div class="formula-box">__global__ void add(const float* A, const float* B, float* C, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   // bu thread'in elemanı
+    if (i &lt; n) C[i] = A[i] + B[i];                   // fazla thread'ler bir şey yapmaz
+}
+// host:
+cudaMalloc((void**)&amp;dA, n * sizeof(float));          // 1) GPU'da yer ayır (BAYT)
+cudaMemcpy(dA, hA, n * sizeof(float), cudaMemcpyHostToDevice);   // 2) girdiyi kopyala
+add&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(dA, dB, dC, n);       // 3) kernel'i başlat
+cudaMemcpy(hC, dC, n * sizeof(float), cudaMemcpyDeviceToHost);   // 4) sonucu geri kopyala
+cudaFree(dA);                                         // 5) serbest bırak</div>
+<ul>
+<li><code>cudaMalloc</code>'a <code>&amp;dA</code> verilir, çünkü ayırdığı adresi pointer değişkenine yazar. Boyutlar her zaman <strong>bayt</strong>.</li>
+<li><code>&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;</code>: 256 thread'lik bloklar, blok sayısı yukarı yuvarlanır ⇒ n = 1000 için 4 blok = 1024 thread, son 24'ü <code>if (i &lt; n)</code> ile durur.</li>
+<li><strong>Kernel başlatma asenkrondur:</strong> host hemen devam eder. Süre ölçerken ya da sonucu okumadan önce <code>cudaDeviceSynchronize()</code>. (<code>cudaMemcpy</code> senkrondur ve aynı stream'deki kernel'i zaten bekler.)</li>
+<li><strong>Hata kontrolü</strong> (Lecture 7): kernel başlatma hata kodu döndürmez. Kalıp: başlatmadan önce <code>cudaGetLastError()</code> ile temizle → başlat → <code>cudaGetLastError()</code> (konfigürasyon hatası: ör. blok başına 2048 thread) → <code>cudaDeviceSynchronize()</code>'ın dönüşü (çalışma hatası: ör. sınır dışı erişim). <code>cudaPeekAtLastError()</code> okur ama sıfırlamaz; <code>cudaGetLastError()</code> okur ve sıfırlar. Asenkron hata sonraki <em>ilgisiz</em> bir çağrıda görünür ve kalıcıdır.</li>
+</ul>
+
+<h2>3 · Thread'leri düzenlemek: grid, blok, thread</h2>
+<p>Bir kernel başlatıldığında bir <strong>grid</strong> oluşur; grid <strong>blok</strong>lardan, blok <strong>thread</strong>'lerden oluşur. Boyutlar <code>dim3</code> ile 1D, 2D ya da 3D verilir: <code>kernel&lt;&lt;&lt;dim3(gx, gy), dim3(bx, by)&gt;&gt;&gt;</code>.</p>
+<table class="simple"><thead><tr><th>Yerleşik değişken</th><th>Anlamı</th></tr></thead><tbody>
+<tr><td><code>threadIdx</code> (.x .y .z)</td><td>thread'in kendi bloğundaki koordinatı</td></tr>
+<tr><td><code>blockIdx</code></td><td>bloğun grid içindeki koordinatı</td></tr>
+<tr><td><code>blockDim</code></td><td>blok boyutu (blok başına thread, her eksende)</td></tr>
+<tr><td><code>gridDim</code></td><td>grid boyutu (grid başına blok, her eksende)</td></tr>
 </tbody></table>
-
-<h2>Lecture 1 · Neden paralel, ne kadar hızlanır</h2>
-
-<h3>Moore yasası, güç duvarı, çok çekirdek</h3>
+<div class="formula-box">1D:  i   = blockIdx.x * blockDim.x + threadIdx.x
+2D:  col = blockIdx.x * blockDim.x + threadIdx.x     (x → sütun)
+     row = blockIdx.y * blockDim.y + threadIdx.y     (y → satır)
+     A[row][col]  →  A[row * W + col]                (satır satır saklanır: row-major)
+grid = ((W + bx − 1) / bx, (H + by − 1) / by)        if (row &lt; H &amp;&amp; col &lt; W)</div>
+<p><strong>Sezgi:</strong> her sayfasında 10 satır olan bir kitapta 3. sayfanın 7. satırı baştan 3·10 + 7 = 37. satırdır. Sayfa = blok, satır = thread.</p>
+<p><strong>Çözümlü örnek</strong> (2. vize sorusu): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. Blok 8·32 = 256 thread, 9 blok = 2304 thread. Kapsanan alan 3·32 = 96 satır × 3·8 = 24 sütun. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <ul>
-<li><strong>Moore yasası:</strong> bir yongadaki transistör sayısı ~2 yılda iki katına çıkar. Frekans hakkında <em>değildir</em>; sınavda "Moore yasası frekansın iki katına çıktığını söyler" yanlıştır.</li>
-<li><strong>Güç duvarı:</strong> dinamik güç ≈ C·V²·f ve f yükselince V de yükselmek zorunda ⇒ güç ≈ f³. Voltaj (~1,29 V'a kadar) düşürüldü ama yetmedi; ~2004–2005'te frekans 2–4 GHz'de durdu. Ayrıca yüksek frekanslı saat sinyalini yonga boyunca bozulmadan dağıtmak zorlaştı.</li>
-<li><strong>Sonuç:</strong> artan transistörler daha çok çekirdeğe gitti (ilk çift çekirdekli tek yonga IBM Power 4, 2001). Performans artık kendiliğinden gelmiyor: <strong>paralel yazılım</strong> şart.</li>
-<li><strong>Frekans tek başına ölçüt değildir:</strong> işlemler farklı sayıda saat çevrimi sürer (x86-64'te int toplama 1, FP çarpma ~4 çevrim).</li>
-<li><strong>GPGPU:</strong> tek GPU çekirdeği zayıf ama binlerce çekirdek + yüksek bant genişliği; watt başına daha çok iş (sunucuda elektrik maliyeti işlemci fiyatını aşabilir).</li>
+<li>Sınırlar: blok başına en fazla <strong>1024 thread</strong> (x, y ≤ 1024, z ≤ 64). Blok sayısı pratikte sınırsız (grid x ≤ 2<sup>31</sup> − 1).</li>
+<li><strong>Bloklar bağımsızdır:</strong> herhangi bir sırada, istediği SM'de çalışabilir; blok 0'ın önce çalışacağı varsayılamaz. Bu sayede aynı program 2 SM'li GPU'da da 100 SM'li GPU'da da çalışır (ölçeklenebilirlik). Aynı bloktaki thread'ler işbirliği yapabilir (shared memory + bariyer); farklı bloklar kernel içinde birbirini bekleyemez.</li>
 </ul>
 
-<h3>Flynn taksonomisi ve bellek mimarileri</h3>
-<table class="simple"><thead><tr><th>Sınıf</th><th>Anlamı</th><th>Örnek</th></tr></thead><tbody>
-<tr><td>SISD</td><td>tek komut, tek veri</td><td>klasik tek çekirdek</td></tr>
-<tr><td>SIMD</td><td>tek komut, çok veri</td><td>vektör işlemci, SSE/AVX; bir GPU warp'ı (SIMT)</td></tr>
-<tr><td>MISD</td><td>çok komut, aynı veri</td><td>hata toleransı (aynı veri birden çok makinede, çoğunluk oyu)</td></tr>
-<tr><td>MIMD</td><td>her işlemci kendi komutu, kendi verisi</td><td>çok çekirdekli CPU, bütün GPU, kümeler</td></tr>
+<h3>Değişkenlerin kapsamı (execution modeli)</h3>
+<table class="simple"><thead><tr><th>Şey</th><th>Kaç farklı değer / kaç kopya?</th></tr></thead><tbody>
+<tr><td><code>threadIdx</code></td><td>blokta her thread'de farklı; aynı değerler her blokta tekrar eder</td></tr>
+<tr><td><code>blockIdx</code></td><td>bir bloğun thread'lerinde aynı, bloklar arasında farklı</td></tr>
+<tr><td><code>blockDim</code>, <code>gridDim</code></td><td>bütün kernel çağrısında tek değer</td></tr>
+<tr><td>kernel'deki yerel değişken (<code>int x;</code>)</td><td>thread başına bir kopya (register)</td></tr>
+<tr><td><code>__shared__ float s[64];</code></td><td>blok başına bir kopya</td></tr>
+<tr><td><code>__device__</code> değişken / <code>cudaMalloc</code> dizisi</td><td>tek kopya, herkes görür, kernel'ler arası kalır</td></tr>
 </tbody></table>
+<p>Ör. <code>&lt;&lt;&lt;dim3(4,2), dim3(16,8)&gt;&gt;&gt;</code>: blockIdx 8 farklı, threadIdx 128 farklı, threadIdx.x 16 farklı, blockDim ve gridDim 1; <code>int x</code> 1024 kopya, <code>__shared__</code> dizi 8 kopya, <code>__device__</code> değişken 1.</p>
+
+<h2>4 · Warp: 32 thread birlikte</h2>
+<p>Donanım bir bloğu 32'şer thread'lik gruplar hâlinde çalıştırır: <strong>warp</strong>. Bir warp'ın 32 thread'i aynı anda <em>aynı komutu</em> yürütür. Warp'lar her zaman tek bir bloğun içindedir; hangi thread'in hangi warp'ta olduğu <strong>lineer id</strong> ile belirlenir (x en hızlı değişir):</p>
+<div class="formula-box">id   = threadIdx.x + threadIdx.y · blockDim.x + threadIdx.z · blockDim.x · blockDim.y
+warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉</div>
 <ul>
-<li><strong>Paylaşımlı bellek MIMD:</strong> ortak adres uzayı; iletişim paylaşılan değişkenle (ucuz), ölçek sınırlı (bellek yolu, önbellek tutarlılığı). <strong>NUMA:</strong> bellek CPU'lara bölünmüş, yerel hızlı uzak yavaş ama adresleme ortak (hâlâ paylaşımlı!). <strong>SMP:</strong> bütün CPU'lar eşdeğer.</li>
-<li><strong>Dağıtık bellek (shared-nothing):</strong> her düğümün özel belleği; mesajlaşma (MPI); iletişim pahalı ama paylaşılan darboğaz yok ⇒ binlerce–milyonlarca çekirdeğe ölçeklenir; programlaması zor (veriyi açıkça dağıtmak).</li>
-<li><strong>CPU ↔ GPU:</strong> CPU büyük önbellek + karmaşık kontrol (dallanma tahmini, sıra dışı yürütme) ile <em>gecikme</em> için; GPU küçük önbellek + çok sayıda basit ALU + geniş bellek yolu ile <em>throughput</em> için tasarlanır.</li>
+<li>Ör. blok (16, 8, 2), <code>threadIdx = (5, 3, 1)</code> ⇒ id = 5 + 3·16 + 1·128 = 181 ⇒ warp 5, lane 21.</li>
+<li>16×16 blokta bir warp = 2 satır (y = 2w ve 2w+1); 8×32 blokta bir warp = 4 satır × 8 sütun; 32×8 blokta bir warp = tam bir satır.</li>
+<li>48 thread'lik blok = 2 warp: ikincisi yarı dolu ama tam bir warp yeri kaplar ⇒ blok boyutunu 32'nin katı seçin.</li>
 </ul>
 
-<h3>Ölçüm: speedup, verim, altın kurallar</h3>
-<div class="formula-box">S = T_seq / T_par
-E = S / N
-doğrusal speedup: S = N (E = %100)</div>
-<ul>
-<li><strong>Altın kural 1:</strong> seri ve paralel aynı donanım, derleyici, bayrak ve koşullarda ölçülür. <strong>Altın kural 2:</strong> T<sub>seq</sub>, problemin <em>bilinen en hızlı</em> seri çözümüdür (paralel kodu 1 thread'le çalıştırmak değil).</li>
-<li>Speedup girdiye göre değişir: birçok girdi üzerinde ortalama/min/maks raporlanır.</li>
-<li>GPU'da iki hızlanma ayrı raporlanır: <strong>kernel-only</strong> (sadece kernel süresi) ve <strong>uçtan uca</strong> (H2D + kernel + D2H). Örnek: CPU 80 ms, H2D 6, kernel 4, D2H 10 ⇒ kernel-only 20×, uçtan uca 80/20 = 4×.</li>
-<li><strong>Süperdoğrusal speedup</strong> (S &gt; N) mümkündür: çekirdek başına veri önbelleğe sığmaya başlar ya da seri taraf kötü seçilmiştir.</li>
-</ul>
-
-<h3>Amdahl, Gustafson, karınca–fil</h3>
-<div class="formula-box">Amdahl (sabit problem):
-S(N) = 1 / ((1−α) + α/N)
-S(∞) = 1/(1−α)
-Gustafson (sabit süre):
-S(N) = (1−α) + α·N
-Karınca–fil:
-S = 1 / ((1−α)·r + α·r/N)
-(r = pahalı CPU'nun hız oranı)</div>
-<ul>
-<li>α = <strong>paralelleştirilebilen</strong> oran (seri kısım 1−α). En sık hata ikisini karıştırmak.</li>
-<li><strong>Amdahl'ın sezgisi:</strong> çekirdek eklemek sadece paralel kısmı küçültür; seri kısım taban olur. α = 0,9: N = 10 ⇒ 5,26; N = 100 ⇒ 9,17; N = ∞ ⇒ 10. Verim hızla düşer.</li>
-<li><strong>Gustafson'ın sezgisi:</strong> gerçek hayatta çekirdek artınca problemi büyütürüz (daha ince ızgara); paralel kısım N ile büyür, seri kısım sabit kalır ⇒ S ≈ N. Süper bilgisayarların neden binlerce ucuz çekirdekten oluştuğunu açıklar.</li>
-<li>İkisinin de kusuru: iletişim maliyetini sıfır sayarlar. Pratikte %90 üzeri verim iyi bir başarıdır.</li>
-<li><strong>Karınca–fil:</strong> r ≥ 1/(1−α) ise ucuz CPU'lar kaç tane olursa olsun pahalı tek CPU'yu geçemez (sabit problemde).</li>
-<li><strong>Gecikme ↔ throughput:</strong> t = 0'da gelen iş: CPU ilk sonucu erken, GPU geç ama birim zamanda çok daha fazla sonuç verir.</li>
-</ul>
-
-<h2>Lecture 2 · Paralel program tasarımı</h2>
-
-<h3>Önce sor, sonra PCAM</h3>
-<ul>
-<li><strong>Önce sor:</strong> paralel gerçekten gerekli mi (seri yeterince hızlı mı)? Algoritma izin veriyor mu (bazıları doğası gereği seri: Newton yöntemi, çoğu sıkıştırma)? Zaman/mühendislik kaynağı var mı? GPU'da genelde algoritma baştan tasarlanır.</li>
-<li><strong>Hedefler:</strong> doğruluk (paralel programda komut sırası her çalıştırmada değişebilir) ve performans.</li>
-</ul>
-<table class="simple"><thead><tr><th>Adım</th><th>Ne yapılır</th><th>Pratik kural</th></tr></thead><tbody>
-<tr><td>Partitioning</td><td>işi olabildiğince küçük görevlere böl: fonksiyonel (adımlara göre) ya da veri (veriye göre) ayrıştırması</td><td>görev sayısı işlemci sayısının 10–100 katı</td></tr>
-<tr><td>Communication</td><td>görevler arası bağımlılık ve veri hacmini belirle → bağımlılık grafı (düğüm = görev, kenar = iletişim)</td><td>ideali bağımsız görevler</td></tr>
-<tr><td>Agglomeration</td><td>iletişimi azaltmak için görevleri grupla (grup içi iletişim bedava); bazen hesabı tekrarlamak iletmekten ucuzdur</td><td>grup sayısı işlemci sayısının ~10 katı</td></tr>
-<tr><td>Mapping</td><td>grupları işlemcilere ata: yük dengesi + yoğun iletişimli grupları aynı düğüme</td><td>genel hâli NP-complete → sezgisel</td></tr>
+<h3>Warp divergence ve nasıl hesaplanır</h3>
+<p>Bir warp'ın thread'leri bir <code>if</code>'te farklı yollara saparsa (bazıları true, bazıları false) warp iki yolu <strong>sırayla</strong> yürütür: önce if kolu (else'tekiler beklerken maskelenir), sonra else kolu. Süre iki kolun toplamıdır. Yanlış sonuç vermez, sadece yavaşlatır. <strong>Farklı warp'ların</strong> farklı yola gitmesi divergence <em>değildir</em>.</p>
+<p><strong>Hesap yöntemi:</strong> (1) her warp'ın id aralığını yaz (32w … 32w+31); (2) koşulu bu aralıkta değerlendir; (3) hem true hem false varsa o warp diverge eder; her geçişte o dalın thread'leri aktiftir.</p>
+<table class="simple"><thead><tr><th>Koşul (128 thread = 4 warp)</th><th>Diverge eden warp</th><th>Geçişlerde aktif (warp başına)</th></tr></thead><tbody>
+<tr><td><code>t % 2 == 0</code></td><td>4</td><td>16 ve 16</td></tr>
+<tr><td><code>t &lt; 40</code></td><td>1 (warp 1)</td><td>8 ve 24</td></tr>
+<tr><td><code>t / 32 == 1</code></td><td>0</td><td>tek geçiş, 32</td></tr>
+<tr><td><code>t % 32 &lt; 20</code></td><td>4</td><td>20 ve 12</td></tr>
 </tbody></table>
-<p><strong>Örnek, 2D konvolüsyon:</strong> P: çıktı pikseli başına görev; C: 8 komşunun girdisi; A: pikselleri karolara grupla, sadece kenar satırları (halo) dışarıdan gelir; M: eşit karolar. GPU'da karo = blok, halo shared'a yüklenir.</p>
+<p>16×16 blokta <code>threadIdx.x &lt; 8</code> ⇒ her warp'ın iki satırının yarısı ⇒ 8 warp'ın hepsi diverge; <code>threadIdx.y &lt; 8</code> ⇒ warp 0–3 tamamen true, 4–7 tamamen false ⇒ 0.</p>
+<p><strong>Predication</strong> (GPU): kısa dallarda derleyici zıplamak yerine komutları herkese verir, sadece koşulu tutan thread'lerde etkili olur (predicate'i false olan sonuç yazmaz). <strong>Prediction</strong> ise CPU'nun dal tahminidir; karıştırmayın.</p>
 
-<h3>Ayrıştırma desenleri</h3>
-<table class="simple"><thead><tr><th>Desen</th><th>Ne zaman</th><th>Dikkat</th></tr></thead><tbody>
-<tr><td>Task parallelism</td><td>az sayıda farklı modül (oyun döngüsü: girdi, çizim, ses, yapay zekâ)</td><td>ölçeklenmez: düğüm sayısı görev sayısını aşamaz</td></tr>
-<tr><td>Böl ve yönet</td><td>problem kendine benzer alt problemlere bölünür (merge sort, quicksort)</td><td>görevler dinamik; paralellik bağımlılık grafından okunur (8 elemanlı merge sort'ta en çok 4 eşzamanlı görev); ebeveyn bir alt problemi kendisi çözer (N − 1 yeni görev)</td></tr>
-<tr><td>Geometrik</td><td>düzenli ızgara/matris (görüntü filtresi, matris toplama/çarpma)</td><td>komşu bağımlılığı varsa sınırlarda halo; bağımlılık yoksa embarrassingly parallel</td></tr>
-<tr><td>Özyinelemeli veri</td><td>ağaç, liste, graf; prefix sum</td><td>seri algoritma dönüştürülür (2'li, 4'lü, 8'li grupların toplamları)</td></tr>
-<tr><td>Pipeline</td><td>veri sabit aşamalardan geçer (video çöz: oku → çöz → filtrele → göster)</td><td>aşamalar eşit sürmeli; throughput ≤ 1/en uzun aşama</td></tr>
-<tr><td>Olay tabanlı</td><td>etkileşimler çalışma zamanında belli (ayrık olay simülasyonu)</td><td>yürütme profili önceden bilinmez</td></tr>
+<h2>5 · Donanıma yerleşmek: SM, occupancy, kaynak hesabı</h2>
+<ul>
+<li>GPU, <strong>SM</strong> (Streaming Multiprocessor) denen birimlerden oluşur. Bloklar SM'lere <em>blok blok</em> atanır; bir blok tek bir SM'de çalışır. Bir SM aynı anda birkaç bloğu barındırabilir; biten bloğun yerine sıradaki gelir.</li>
+<li><strong>Latency hiding:</strong> bir warp global bellekten veri beklerken (yüzlerce saat çevrimi) SM, hazır olan başka bir warp'ı hemen çalıştırır; geçiş maliyetsizdir. Bunun için SM'de çok warp bulunmalıdır. GPU'nun büyük önbellek yerine çok hesap birimi koyabilmesinin nedeni budur.</li>
+<li>Bir SM'nin kaynakları sınırlıdır: en fazla thread, warp, blok, register ve shared memory. Bloğun istediği kaynak arttıkça SM'ye daha az blok sığar.</li>
+</ul>
+<div class="formula-box">GRID (başlattığın):  thread/blok = bx·by·bz   warp/blok = ⌈thread/blok ÷ 32⌉
+                     toplam blok = gx·gy·gz   toplam warp = toplam blok · warp/blok
+SM (aynı anda sığan): blok/SM = min( ⌊thread/SM ÷ thread/blok⌋, ⌊warp/SM ÷ warp/blok⌋,
+                                    ⌊register/SM ÷ (register/thread · thread/blok)⌋,
+                                    ⌊shared/SM ÷ shared/blok⌋, blok/SM sınırı )
+occupancy = blok/SM · warp/blok ÷ warp/SM</div>
+<p><strong>Çözümlü örnek:</strong> blok 256 thread (8 warp), 32 register/thread, 12 KB shared. SM: 2048 thread, 64 warp, 32 blok, 65.536 register, 96 KB shared. Thread ⇒ 8, warp ⇒ 8, register 256·32 = 8192 ⇒ 8, shared 96/12 = 8 ⇒ <strong>8 blok</strong>, 64 warp, %100. Shared 16 KB olsaydı 6 blok ⇒ 48 warp ⇒ %75.</p>
+<ul>
+<li><strong>Register spill:</strong> thread'in istediği register sığmazsa fazlası <em>local memory</em>'ye (DRAM) taşar; kernel çalışır ama yavaşlar. Yüksek occupancy tek başına hız garantisi değildir.</li>
+<li><strong>GPU'ya göre warp:</strong> warp her zaman 32 thread (<code>warpSize</code>); SM başına en fazla warp = SM başına thread ÷ 32 (G80 768 ⇒ 24, GT200 1024 ⇒ 32, 1536 ⇒ 48, 2048 ⇒ 64). Bu değerler <code>cudaGetDeviceProperties</code> ile okunur.</li>
+<li><strong>Launch configuration:</strong> <code>&lt;&lt;&lt;grid, block, sharedBytes, stream&gt;&gt;&gt;</code>. Blok boyutu 32'nin katı olsun ve SM'nin thread sınırını tam bölsün; çok küçük blok blok sınırına takılır (1536/SM, 16 blok/SM'de 64 thread'lik blok ⇒ sadece 16 blok = 32 warp), çok büyük blok bölünmez (1024'lük blok ⇒ 1 blok = 32 warp).</li>
+</ul>
+
+<h2>6 · Bellek türleri: tek harita</h2>
+<p>Her belleği üç soruyla yerleştirin: <strong>nerede</strong> (yongada mı, DRAM'de mi), <strong>kim görür</strong>, <strong>hızlı olması için warp nasıl erişmeli</strong>.</p>
+<table class="simple"><thead><tr><th>Bellek</th><th>Nerede</th><th>Kim görür</th><th>Hız kuralı</th></tr></thead><tbody>
+<tr><td>Register</td><td>yonga (SM)</td><td>tek thread</td><td>~1 çevrim; sınırı aşma (spill)</td></tr>
+<tr><td>Shared (<code>__shared__</code>)</td><td>yonga (SM)</td><td>blok</td><td>birkaç çevrim; farklı bank'lar</td></tr>
+<tr><td>Local</td><td><strong>DRAM</strong></td><td>tek thread</td><td>global kadar yavaş; dinamik indeksli diziler ve spill buraya</td></tr>
+<tr><td>Global (<code>cudaMalloc</code>, <code>__device__</code>)</td><td>DRAM</td><td>bütün grid + host</td><td>400–600 çevrim; coalescing</td></tr>
+<tr><td>Constant (<code>__constant__</code>)</td><td>DRAM + önbellek</td><td>grid, sadece okur</td><td>herkes aynı adres ⇒ yayın; farklı adres ⇒ sıra</td></tr>
 </tbody></table>
-<div class="formula-box">Pipeline: ilk çıktı = Σ aşama süresi
-n öğe ≈ Σ aşama + (n − 1) · max aşama</div>
+<p>Texture memory finalde yok. Yerleştirme sırası: tek thread kullanıyorsa register; bloktaki thread'ler tekrar tekrar kullanıyorsa shared; salt okunur ve herkes aynı değeri okuyorsa constant; gerisi global (coalesced).</p>
 
-<h3>Program yapısı desenleri</h3>
+<h2>7 · Global bellek ve coalescing</h2>
+<p>Bir warp'ın 32 thread'i global belleğe aynı anda gider. Donanım bu 32 adresi <strong>32/64/128 baytlık, boyutuna hizalı segmentlere</strong> toplar. Adresler yan yanaysa tek büyük okuma yeter; dağınıksa her biri ayrı segment taşır ve verinin çoğu boşa gider.</p>
+<div class="formula-box">verim = istenen bayt ÷ taşınan bayt
+a[i]       (32 float, hizalı)  → 128 B, %100
+a[i + 1]   (bir kayık)          → bir segment fazla
+a[2·i]     (stride 2)           → %50
+a[i · W]   (sütun)              → 32 ayrı segment, %12,5</div>
 <ul>
-<li><strong>GPLS</strong> (globally parallel, locally sequential): birçok görev eş zamanlı, her biri kendi içinde seri. <strong>SPMD:</strong> herkes aynı program, kimliğine göre farklı veri (CUDA kernel'i, MPI). <strong>MPMD:</strong> farklı programlar (heterojen platform). <strong>Master-worker:</strong> master dağıtır/toplar, işçiler çalışır; boşta kalana iş verildiği için örtük yük dengesi; tek master darboğaz olabilir. <strong>Map-reduce:</strong> bağımsız verilere map, kısmi sonuçlara reduce.</li>
-<li><strong>GSLP</strong> (globally sequential, locally parallel): program seri, istenen kısım paralel. <strong>Fork/join:</strong> görevler dinamik oluşturulur, ebeveyn devam etmeden biterler. <strong>Loop parallelism:</strong> mevcut kodun zaman alan döngülerini paralelleştir (OpenMP); az emek, genelde az kazanç.</li>
-<li>Platform deseni dayatır: MPI → SPMD/MPMD, OpenMP → loop parallelism, CUDA → SPMD.</li>
+<li><strong>Hızlı kontrol:</strong> adreste <code>threadIdx.x</code> (ya da ondan gelen <code>col</code>) çarpansız ve <strong>en sağda</strong> mı? <code>A[row*W + col]</code> ✓; <code>A[col*W + row]</code> ✗ (x'i satır yapmak).</li>
+<li><strong>Hizalama:</strong> tek komutla okunmak için tip 1/2/4/8/16 bayt ve doğal hizalı olmalı; struct'lar için <code>__align__(8)</code>/<code>__align__(16)</code>.</li>
+<li><strong>Pitch:</strong> 2D dizide satır başları hizalı olsun diye <code>cudaMallocPitch</code> satırları doldurur; pitch <strong>bayt</strong> cinsindendir: satır r = <code>(char*)p + r * pitch</code>. 256 B hizalamada 700 B'lık satır ⇒ pitch 768.</li>
+<li><strong>Transpose</strong> (Lecture 6): naive sürümde okuma coalesced ama yazma <code>out[x * H + y]</code> stride'lı. Çözüm: karoyu shared'a satır satır oku, <code>__syncthreads()</code>, karonun sütununu çıktıya satır olarak yaz (blok konumu da bx ↔ by). Böylece global okuma ve yazma ikisi de coalesced; dağınık erişim ucuz olan shared'da kalır.</li>
 </ul>
 
-<h2>Lecture 3 · Thread'ler ve senkronizasyon</h2>
-
-<h3>Process, thread, yarışlar</h3>
+<h2>8 · Shared memory, bariyer, tiling</h2>
+<p><strong>Kütüphane benzetmesi:</strong> 256 öğrenci aynı kitapların farklı sayfalarına ihtiyaç duyuyor; kitaplar uzaktaki kütüphanede (global bellek). Herkes her sayfa için gitmek yerine işi bölüşüp sayfaları bir kez ortak masaya (shared memory) kopyalar, herkes masadan okur. "Herkes kopyaladı mı?" diye beklemek <code>__syncthreads()</code>'tir.</p>
 <ul>
-<li><strong>Process:</strong> kendi adres uzayı, açık dosyaları, PID'si (fork pahalı). <strong>Thread:</strong> process içinde ayrı yürütme akışı; program sayacı, stack, register'lar thread'e özel; <strong>adres uzayı (heap, global) ortak</strong>. Oluşturma ve geçiş ucuz.</li>
-<li>Thread'ler ne için: performans, arka plan işleri, asenkron (bloklamayan) işlem, program yapısı. C++11'den beri <code>std::thread</code> (öncesi pThreads).</li>
-<li><strong>Data race:</strong> aynı konuma eş zamanlı erişim, en az biri yazma, senkronizasyon yok ⇒ C/C++'ta tanımsız davranış. Sadece okuma sorun değildir.</li>
-<li><strong>Race condition:</strong> olayların sırası yüzünden yanlış sonuç. Her data race bir race condition doğurmaz (şans eseri doğru çıkabilir); her race condition da data race'ten gelmez (atomiklerle data race'i kaldırsanız da sıra farklı sonuç verebilir).</li>
-<li><strong>counter++</strong> = load, add, store. İki thread 5'i okur, ikisi de 6 yazar ⇒ bir güncelleme kaybolur. 4 thread × 1000 kez korumasız ⇒ sonuç ≤ 4000, genelde daha az, teorik alt sınır çok küçük (2'ye kadar).</li>
-<li>x86'da hizalı 8 baytlık load/store atomik olsa da buna güvenilmez: derleyici yeniden sıralayabilir, tipler büyüyebilir.</li>
+<li><code>__shared__</code> değişken blok başına bir kopyadır, yongadadır, blok bitince yok olur. Başka blok göremez.</li>
+<li><strong><code>__syncthreads()</code></strong>: bloğun her thread'i oraya gelene kadar bekler. Bir thread başka thread'in shared'a yazdığını okuyacaksa arada bariyer şart. <strong>Bloğun bütün thread'leri</strong> ulaşmalı: <code>if</code> içinde, erken <code>return</code>'den sonra ya da tur sayısı thread'e bağlı bir döngüde bariyer <strong>tanımsız davranış</strong>tır. Bariyer yarışı (aynı yere aynı anda yazmayı) önlemez; onun için <code>atomicAdd</code>.</li>
+<li><strong>CGMA</strong> = global erişim başına kayan noktalı işlem. Naive matmul'de her adımda 2 okuma, 2 işlem ⇒ CGMA 1 ⇒ G80'de tepe hızın ~%6'sı.</li>
+</ul>
+<div class="formula-box">for (m = 0; m &lt; W / T; m++) {                       // faz m
+    Ms[ty][tx] = M[Row * W + m * T + tx];             // herkes bir eleman yükler (coalesced)
+    Ns[ty][tx] = N[(m * T + ty) * W + Col];
+    __syncthreads();                                  // (1) karolar doldu
+    for (k = 0; k &lt; T; k++) sum += Ms[ty][k] * Ns[k][tx];
+    __syncthreads();                                  // (2) herkes kullanmayı bitirdi
+}
+T×T karo ⇒ global okuma T kat az (CGMA = T);  BX×BY blok ⇒ azalma 2·BX·BY/(BX+BY)</div>
+<p><strong>Bir kernel'i shared ile yeniden yazma tarifi</strong> (soru tipi): (1) bloktaki thread'lerin tekrar tekrar okuduğu global veriyi bul; (2) o bölgeyi (gerekirse kenarlarındaki <strong>halo</strong> ile) işbirliğiyle shared'a bir kez yükle, sınır dışına 0; (3) <code>__syncthreads()</code>; (4) hesabı shared'dan yap; (5) karo döngüde yeniden yükleniyorsa hesaptan sonra ikinci bariyer; (6) avantajı sayıyla göster. Ör. yarıçapı 3 olan 1D stencil: naive çıktı başına 7 global okuma; shared'da blok başına 256 + 6 = 262 okuma ⇒ çıktı başına ≈ 1,02 (≈ 6,8 kat az).</p>
+
+<h3>Bank conflict'ler</h3>
+<ul>
+<li>Shared memory aynı anda erişilebilen <strong>32 bank</strong>'a bölünmüştür: ardışık 4 baytlık kelimeler ardışık bank'lara düşer, bank = (bayt adresi / 4) % 32.</li>
+<li>Bir warp'ın istekleri 32 farklı bank'a düşerse tek turda biter. Aynı bank'a <em>farklı</em> kelimeler düşerse <strong>bank conflict</strong>: istek sıralanır (n-yollu ⇒ n kat yavaş). Aynı kelimeyi okuyanlar sorun değil (yayın).</li>
+<li><code>s[k * threadIdx.x]</code> için derece = EBOB(k, 32): k = 1, 3 ⇒ yok; 2 ⇒ 2-yollu; 32 ⇒ 32-yollu.</li>
+<li><code>tile[32][32]</code>'de <code>tile[r][c]</code>'nin bankı c ⇒ bir sütunu okumak 32-yollu conflict (transpose'un yazma aşaması). Çözüm: <code>tile[32][33]</code> (padding) ⇒ bank (r + c) % 32 ⇒ conflict yok.</li>
+<li>Coalescing <em>global</em> bellekle, bank conflict <em>shared</em> bellekle ilgilidir; karıştırmayın.</li>
 </ul>
 
-<h3>Araçlar: mutex, semafor, atomik, monitör</h3>
-<table class="simple"><thead><tr><th>İhtiyaç</th><th>Araç</th><th>Not</th></tr></thead><tbody>
-<tr><td>Bir veri yapısını aynı anda tek thread değiştirsin</td><td>mutex + <code>lock_guard</code></td><td>sahiplik: alan bırakır; recursive mutex aynı thread'in tekrar almasına izin verir</td></tr>
-<tr><td>Tek bir sayı/bayrak</td><td><code>std::atomic</code></td><td>donanım komutu (CAS: x86 CMPXCHG; LL/SC: ARM)</td></tr>
-<tr><td>En fazla N thread bir kaynağı kullansın</td><td>counting semafor</td><td>N izin; içerideki N thread birbirine karşı korunmaz!</td></tr>
-<tr><td>Bir koşul olana kadar bekle</td><td>condition variable (monitör)</td><td><code>wait</code> kilidi bırakıp uyur; koşul <code>while</code> ile (sahte uyanma); sinyal saklanmaz</td></tr>
-<tr><td>Bir olay bir kez sinyallensin</td><td>binary semafor / <code>future</code></td><td>semafor sinyali saklar (condition variable'dan farkı)</td></tr>
-<tr><td>Herkes bir noktaya gelmeden devam yok</td><td>bariyer</td><td>GPU'da <code>__syncthreads()</code> (sadece blok içi)</td></tr>
-</tbody></table>
+<h2>9 · Döngüler ve derleme</h2>
 <ul>
-<li><strong>Strong semafor:</strong> bekleyenler FIFO; <strong>weak:</strong> değil (starvation olabilir). Donanımda atomik destek olmadan gerçek paralel programlama imkânsızdır: bütün kilitler atomik komutlar üzerine kurulur.</li>
-<li><strong>Spin lock:</strong> <code>atomic&lt;bool&gt;</code> + CAS döngüsü; kısa kritik bölgelerde iyi, uzun beklemede CPU yakar.</li>
-<li><strong>Monitör:</strong> metotları karşılıklı dışlamayla çalışan nesne; semaforlara göre mantık tek yerde, hata yapmak zor.</li>
-<li><strong>Bellek sıralaması:</strong> <code>seq_cst</code> (varsayılan, herkes aynı sırayı görür) · acquire/release (yazan release, okuyan acquire; ARM/PowerPC gibi zayıf sıralı işlemcilerde fark eder) · relaxed (garanti yok, emin değilseniz kullanmayın).</li>
+<li><strong>Loop unrolling:</strong> döngü gövdesini kopyalayıp tur sayısını azaltmak ⇒ daha az sayaç/karşılaştırma/dallanma, bağımsız komutlar art arda (ILP). Bedeli: daha çok register ve kod ⇒ spill ya da düşük occupancy. <code>#pragma unroll</code> döngünün hemen önüne: sayısız ⇒ sabit tur sayısını tamamen açar; <code>N</code> ⇒ N kat; <code>1</code> ⇒ açmaz.</li>
+<li><strong>Sayaç <code>int</code> olsun:</strong> signed taşma tanımsız olduğu için derleyici daha çok optimize eder; <code>unsigned</code> ile geri sayan <code>i &gt;= 0</code> döngüsü hiç bitmez.</li>
+<li><strong>Derleme:</strong> .cu → PTX (sanal komut seti) → ptxas → SASS (gerçek makine kodu, cubin). X.y için derlenmiş ikili sadece X.z (z ≥ y) üzerinde çalışır; yeni GPU'lar için PTX gömülürse sürücü JIT ile derler. Register sayısını görmek: <code>--ptxas-options=-v</code>.</li>
 </ul>
 
-<h3>Ters gidenler ve producer-consumer</h3>
+<h2>10 · Parallel reduction (Lecture 8)</h2>
+<p><strong>Reduction</strong>, bir diziyi tek değere indirmektir (toplam, maksimum). Operatör birleşmeli ve değişmeli olmalı, birim elemanı olmalı. Seri hâli N adımdır. Paralel hâli bir <strong>ağaç</strong>tır: ilk adımda N/2 çift aynı anda toplanır, sonra N/4… ⇒ <strong>log<sub>2</sub>N adım</strong>, toplam <strong>N − 1 işlem</strong> (seriyle aynı iş). 8 eleman: 3 adım (hızlanma 8/3). N = 1024: 10 adım, ortalama paralellik 1023/10 ≈ 102, tepe 512.</p>
+<p><strong>Basit kernel</strong> (tek blok, N/2 thread): thread t, 2t konumunun sahibi; <code>stride = 1, 2, 4, …</code>; sadece <code>t % stride == 0</code> olanlar toplar. Sorun: aktif thread'ler adım adım dağılır ⇒ neredeyse her adımda bütün warp'lar diverge eder (N = 256, 4 warp: stride 2–32'de 4 warp, 64'te 2, 128'de 1 ⇒ 23 diverge eden warp-adımı) ve komşu thread'ler uzak adreslere erişir (coalesce olmaz).</p>
+<p><strong>Convergent kernel:</strong> thread t ilk yarının t konumunun sahibi; <code>stride = blockDim.x, /2, …</code>; <code>t &lt; stride</code> olanlar toplar. Aktifler hep ardışık ⇒ warp'lar ya tamamen aktif ya tamamen boş; divergence sadece son 5 adımda (stride &lt; 32) tek warp'ta; erişimler coalesced.</p>
+<p><strong>Shared memory kernel:</strong> ilk toplama global'den (<code>input_s[t] = in[t] + in[t + BLOCK_DIM]</code>), kalan adımlar shared'da, her adımın başında <code>__syncthreads()</code> ⇒ global trafik ≈ 2N okuma + N yazmadan N okuma + 1 yazmaya iner.</p>
+<p><strong>Her uzunluk:</strong> tek blok 2048 elemanla sınırlı ve bloklar arası bariyer yok ⇒ her blok kendi <code>2·blockDim.x</code>'lik segmentini indirger, thread 0 sonucu <code>atomicAdd(output, …)</code> ile ekler (çıktı önce 0). <strong>Thread coarsening:</strong> her thread önce COARSE_FACTOR·2 elemanı seri toplar (divergence ve bariyer yok), sonra ağaç; blok sayısı azalır, donanımın zaten sıraya koyacağı iş verimli yapılır. Faktör çok büyürse paralellik kaybolur.</p>
+
+<h2>11 · Warp shuffle (Lecture 8)</h2>
+<p>Ağacın son 5 adımı tek bir warp'ta geçer; her adımda shared'a yazıp bariyerle beklemek pahalı. <strong>Warp shuffle</strong>, bir warp'ın lane'lerinin (lane = warp içindeki sıra, 0–31) <strong>register değerlerini doğrudan</strong> değiştirmesini sağlar: shared memory yok, bariyer yok, tek komut. Mask katılan lane'leri gösterir: hepsi için <code>0xffffffff</code>; kaynak lane de katılmalı.</p>
+<div class="formula-box">__shfl_sync(mask, v, src)        lane i, src lane'in v'sini alır    (yayın: src = 0)
+__shfl_up_sync(mask, v, d)       lane i − d'den   (i − d &lt; 0 ⇒ kendi değeri)
+__shfl_down_sync(mask, v, d)     lane i + d'den   (i + d ≥ 32 ⇒ kendi değeri)
+__shfl_xor_sync(mask, v, x)      lane i ^ x'ten
+for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 adım, toplam lane 0'da</div>
 <ul>
-<li><strong>Deadlock:</strong> karşılıklı dışlama + tut ve bekle + elden alınamama + döngüsel bekleme, dördü birlikte. Thread'ler uyur, CPU boşta. En pratik önlem: kilitleri <strong>hep aynı sırada</strong> al ya da <code>std::scoped_lock(m1, m2)</code>.</li>
-<li><strong>Livelock:</strong> thread'ler bloklu değil ama birbirine tepki vermekle meşgul (koridorda aynı yöne kaçan iki kişi); CPU yüksek, ilerleme yok.</li>
-<li><strong>Starvation:</strong> devam edebilecek bir thread adaletsiz zamanlama/öncelik yüzünden hiç sıra alamaz; deadlock yoktur.</li>
-<li><strong>Producer-consumer:</strong> tampon (BUFFSIZE), <code>slotsAvail</code> = BUFFSIZE (boş yer), <code>resAvail</code> = 0 (dolu yer), mutex <code>l</code> indeksler için. Üretici: slotsAvail.acquire → l → yaz, in++ → l bırak → resAvail.release. Tüketici simetrik. <strong>Sıra:</strong> önce semafor, sonra mutex; tersi (mutex'i tutarken semaforda uyumak) deadlock.</li>
-<li>Sonlandırma: paylaşılan sayaç ya da "poison pill" mesajı. Senkronizasyonsuz hatalar: dolu tampona yazma, boştan okuma, aynı indeksi iki thread'in kullanması.</li>
-<li><strong>Thread havuzu:</strong> görev başına thread oluşturma maliyeti yok, thread sayısı işe göre (G/Ç ağırlıklıda çok, CPU ağırlıklıda çekirdek başına bir); bağımlı görevlerde deadlock riski. <code>std::async</code> + <code>future</code> ile asenkron sonuç.</li>
+<li>Slayt örneği (8 lane, hepsi 1): offset 4 ⇒ lane 0–3 = 2; offset 2 ⇒ lane 0–1 = 4; offset 1 ⇒ lane 0 = 8.</li>
+<li>Tuzak: aralık dışı lane 0 almaz, <strong>kendi değerini</strong> alır (v = lane iken offset 16'dan sonra lane 20 = 40). xor ile her lane eşiyle toplar, sonunda <strong>herkeste</strong> toplam olur.</li>
+<li><strong>Blok toplamı</strong> (slayt): her thread grid-stride döngüsüyle kendi toplamını alır → warp içinde shuffle → her warp'ın lane 0'ı <code>sdata[warpID]</code>'ye yazar → <code>__syncthreads()</code> (farklı warp'lar arası veri) → warp 0 bu değerleri yine shuffle ile toplar → thread 0 <code>atomicAdd</code>.</li>
+<li>Diğerleri: <code>__ballot_sync</code> (predicate'i doğru lane'lerin maskesi), <code>__activemask()</code>, <code>__syncwarp()</code> (warp içi bariyer).</li>
 </ul>
 
-<h2>Lecture 4 · GPU ve CUDA'ya giriş</h2>
-
-<h3>GPU, CUDA, SIMT</h3>
+<h2>12 · CUDA stream'leri (sınavda soru var)</h2>
+<p>Şimdiye kadar akış hep sıralıydı: bütün veriyi kopyala → kernel → bütün sonucu geri kopyala. Kopyalar sürerken GPU'nun hesap birimleri, kernel sürerken PCIe yolu boş durur. Çözüm: veriyi <strong>parçalara</strong> bölmek ve her parçayı ayrı bir <strong>stream</strong>'e vermek; bir parça kopyalanırken diğeri hesaplanır, üçüncüsü geri kopyalanır.</p>
 <ul>
-<li>GPU grafik için tasarlandı; oyun pazarı sayesinde ucuz ve çok yüksek FP throughput + bant genişliği. CUDA öncesi genel hesap, veriyi OpenGL dokularına sarıp çizim işlemi gibi yaptırarak yapılırdı.</li>
-<li><strong>CUDA:</strong> GPU'yu programlanabilir yapan donanım + yazılım; C/C++'a küçük bir uzantı. <strong>SM</strong> (Streaming Multiprocessor): GPU'nun yapı taşı; SP'ler (CUDA çekirdekleri), register dosyası, shared memory, önbellekler. Bir blok tek bir SM'de çalışır.</li>
-<li><strong>SIMD ↔ SIMT:</strong> SIMD tek komutu vektör elemanlarına uygular; SIMT'de her thread'in kendi register'ı ve kimliği vardır, farklı işler yapabilir, ama bir warp aynı anda tek komut yürüttüğü için farklı yollar sırayla çalışır (divergence).</li>
-<li>Aritmetik yoğunluk (bellek erişimi başına hesap) yüksekse bellek gecikmesi büyük önbellek yerine başka warp'ların hesabıyla gizlenir.</li>
+<li><strong>Stream</strong> = GPU işlerinin sıralı kuyruğu. Aynı stream'deki işler sırayla yürür; farklı stream'lerdeki işler aynı anda yürüyebilir. Varsayılan stream (stream belirtmeyince) diğerleriyle senkronize olur.</li>
+<li><strong>Pinned bellek:</strong> <code>cudaMallocHost</code>/<code>cudaHostAlloc</code> ile ayrılan host belleği diske taşınmaz, GPU doğrudan okuyabilir. <code>cudaMemcpyAsync</code>'in örtüşmesi için host tamponu pinned olmalı; serbest bırakma <code>cudaFreeHost</code>.</li>
 </ul>
+<div class="formula-box">cudaMallocHost((void**)&amp;h, bytes);                     // pinned
+cudaStream_t s[4];  for (i …) cudaStreamCreate(&amp;s[i]);
+for (i = 0; i &lt; 4; i++) {                                // parça i, stream i
+    off = i * chunk;
+    cudaMemcpyAsync(d + off, h + off, cb, cudaMemcpyHostToDevice, s[i]);
+    kernel&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;(d + off, chunk);       // 4. parametre: stream
+    cudaMemcpyAsync(h + off, d + off, cb, cudaMemcpyDeviceToHost, s[i]);
+}
+cudaDeviceSynchronize();         // ya da her stream için cudaStreamSynchronize(s[i])
 
-<h3>Genel CUDA yaklaşımı ve terimler</h3>
-<ol>
-<li>Profil çıkar: zamanı alan, hesap/bant genişliği yoğun kısımları bul (disk, ağ beklemesi değil).</li>
-<li>Veri paralel kısımları seç.</li>
-<li>Girdileri CPU'dan GPU'ya kopyala (PCIe; istisna: zero-copy, ortak DRAM).</li>
-<li>Kernel'leri yaz: iyi bir thread → veri eşlemesi.</li>
-<li>Sonuçları geri kopyala; CPU sonucu ile tolerans içinde karşılaştır (FP toplama birleşmeli değil: (a+b)+c ≠ a+(b+c) olabilir).</li>
-<li>Teorik tepe GFLOPS ve GB/s'ye ne kadar yakınız? Optimize et, tekrarla.</li>
-</ol>
-<p><strong>Terimler:</strong> host = CPU + belleği (hazırlar, başlatır); device = GPU + belleği (yürütür). Kernel = <code>__global__</code> fonksiyon, <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> ile başlatılır. Blok (CTA) = aynı SM'de çalışan, shared memory paylaşan thread grubu. Warp = birlikte zamanlanan 32 thread.</p>
-
-<h3>Thread hiyerarşisi, warp'lar, divergence</h3>
-<div class="formula-box">blok içi lineer id = tx + ty·Bx + tz·Bx·By
-warp = id / 32
-lane = id % 32
-global x = bx·Bx + tx
-global y = by·By + ty
-(x sütun, y satır; x en hızlı değişir)</div>
+süre: örtüşmesiz T = H + K + D
+      k parça, h = H/k, c = K/k, d = D/k:  T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
 <ul>
-<li>Blok başına en fazla 1024 thread (eski 1.x: 512). Grid ve blok 1D/2D/3D olabilir (<code>dim3</code>). Thread boyutunu veri boyutuna uydurun.</li>
-<li><strong>Warp'lar her zaman tek bloğun içindedir;</strong> 48 thread'lik blok = 2 warp (ikincisi yarı dolu, ama tam warp slotu kaplar). Blok boyutunu 32'nin katı seçin.</li>
-<li>Örnek: <code>dim3 block(16, 8, 2)</code>, <code>threadIdx = (5, 3, 1)</code> ⇒ id = 5 + 3·16 + 1·128 = 181 ⇒ warp 5, lane 21.</li>
-<li><strong>Divergence:</strong> sadece bir warp'ın <em>içinde</em> olur; iki yol sırayla, süre toplamı. Yanlış sonuç vermez, yavaşlatır. Koşulu <code>id / 32</code>'ye hizalayın. 2D blokta warp, x boyunca Bx·(32/Bx) satır kaplar: 16×16 blokta warp = 2 satır.</li>
-<li><strong>Thread block cluster</strong> (compute 9.0): blok → cluster; cluster'ın blokları aynı GPC'de birlikte zamanlanır, <code>cluster.sync()</code> ve distributed shared memory.</li>
-</ul>
-
-<h3>Bloklar, ölçeklenebilirlik, bellek, compute capability</h3>
-<ul>
-<li>Bloklar <strong>bağımsız</strong> çalışmak zorunda: herhangi bir sırada, paralel ya da seri. Hangi bloğun hangi SM'de çalışacağını kontrol edemezsiniz ⇒ aynı program 2 SM'de de 100 SM'de de çalışır. Blok 0'ın önce başlayacağı varsayılamaz.</li>
-<li>Tasarım: problemi bloklarda bağımsız çözülebilen kaba parçalara, sonra bloktaki thread'lerin işbirliğiyle çözeceği ince parçalara böl. Blok içi işbirliği: shared memory + <code>__syncthreads()</code>; bloklar arası: kernel sınırı (ya da atomikler).</li>
-<li><strong>Bellek:</strong> thread başına register/local, blok başına shared (blok yaşadıkça), herkese global; salt okunur constant ve texture. Global, constant ve texture kernel'ler arası kalıcıdır.</li>
-<li><strong>Compute capability</strong> major.minor: aynı major = aynı mimari (1 Tesla, 2 Fermi, 3 Kepler, 5 Maxwell, 6 Pascal, 7 Volta/Turing, 8 Ampere/Ada, 9 Hopper); CUDA toolkit sürümü değildir.</li>
-</ul>
-
-<h2>Lecture 5 · Kernel, indeksleme, tiling</h2>
-
-<h3>Döngüden kernel'e ve host'un beş adımı</h3>
-<ul>
-<li>Düzenli indeksli iç içe döngüler ⇒ büyük ihtimalle paralelleştirilebilir. Çıktıdan başlayın: bir çıktı elemanı = bir thread; dış döngüler thread'lere dönüşür, iç çarpım döngüsü (k) thread'in içinde kalır.</li>
-<li><strong>Beş adım:</strong> <code>cudaMalloc((void**)&amp;d, bytes)</code> → <code>cudaMemcpy(d, h, bytes, cudaMemcpyHostToDevice)</code> → <code>kernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(…)</code> → <code>cudaMemcpy(h, d, bytes, cudaMemcpyDeviceToHost)</code> → <code>cudaFree(d)</code>. Boyutlar <strong>bayt</strong>. <code>cudaMemcpy</code> senkron, kernel başlatma asenkron.</li>
-<li><code>cudaMalloc</code>'a <code>&amp;d</code> verilir, çünkü fonksiyon ayırdığı adresi pointer değişkenine yazar.</li>
-<li><strong>Niteleyiciler:</strong> <code>__global__</code> (host'tan çağrılır, device'ta çalışır, void döner), <code>__device__</code> (device'tan çağrılır), <code>__host__</code> (varsayılan); <code>__host__ __device__</code> ikisi birden.</li>
-<li>Tuzak: <code>float* Md, Nd, Pd;</code> sadece Md'yi pointer yapar; doğrusu <code>float *Md, *Nd, *Pd;</code>.</li>
-<li>Tek bloklu ilk matmul: matris en fazla 32×32 (1024 thread); blockIdx kullanılmazsa farklı bloklar aynı elemanı hesaplar.</li>
-</ul>
-
-<h3>İndeksleme, sınır kontrolü, örnek <<<(3,3),(8,32)>>></h3>
-<div class="formula-box">grid = ⌈N / B⌉ = (N + B − 1) / B
-if (i &lt; N) …
-A[row][col] → A[row·W + col]</div>
-<ul>
-<li>1000 elemana 256'lık bloklar ⇒ 4 blok = 1024 thread, son 24 thread'in elemanı yok ⇒ <code>if</code> şart.</li>
-<li><code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>: blok 256 thread = 8 warp, 9 blok = 2304 thread, 72 warp. Kapsanan alan 96 satır × 24 sütun. <code>blockIdx=(2,1), threadIdx=(5,10)</code> ⇒ row = 1·32 + 10 = 42, col = 2·8 + 5 = 21, P[42·24 + 21] = P[1029]; lineer id 10·8 + 5 = 85 ⇒ warp 2.</li>
-<li>Bu blokta warp = 4 satır × 8 sütun: <code>N[k·24 + col]</code> okuması 4 satırda aynı 8 float ⇒ 1 segment; <code>P</code> yazması 4 ayrı 32 B segment; <code>M[row·K + k]</code> 4 farklı adres. Blok genişliğinin 32'nin katı olması bu yüzden önerilir.</li>
-<li>Girdi ve çıktı eşlemesi farklı olabilir (transpose, shared hazırlığı).</li>
-</ul>
-
-<h3>Senkronizasyon, blok atama, latency hiding</h3>
-<ul>
-<li><code>__syncthreads()</code>: bloğun her thread'i oraya gelene kadar bekler; bir sonraki faza geçmeden herkes önceki fazı bitirmiş olur. Bütün thread'ler çağırmalı: if/else içinde (koşul bloğun tamamı için aynı değilse), erken return'den sonra, thread'e bağlı tur sayılı döngüde <strong>tanımsız</strong>.</li>
-<li>Bloklar arası senkronizasyon kernel içinde yok (CUDA 9 cooperative groups özel başlatma ister); kernel'i bölmek en basit yol.</li>
-<li>Bloklar SM'lere blok blok atanır; SM başına blok ve thread sınırı var (GT200: SM başına 8 blok, 1024 thread; 30 SM ⇒ 240 blok, 30.720 thread aynı anda).</li>
-<li><strong>Latency hiding:</strong> uzun gecikmeli işlem bekleyen warp seçilmez, hazır warp çalışır; geçiş maliyetsiz. "CUDA yazmak için warp'ı bilmeniz gerekmez, hızlı CUDA yazmak için gerekir."</li>
-<li><strong>GT200 blok seçimi:</strong> 8×8 ⇒ 8 blok × 64 = 512 thread (yarı boş); 16×16 ⇒ 4 blok = 1024 ✓; 32×32 = 1024 &gt; 512 thread/blok ✗.</li>
-</ul>
-
-<h3>CGMA, bellek türleri, tiling</h3>
-<div class="formula-box">CGMA = FP işlem / global bellek erişimi
-tavan ≈ BW/4 · CGMA   (float)
-naive matmul: 2 okuma, 2 FLOP ⇒ CGMA 1
-G80: 86,4/4 = 21,6 GFLOPS (tepe 367'nin ~%6'sı)
-T×T tiling: thread başına okuma 2·W/T ⇒ CGMA = T
-BX×BY blok: azalma = 2·BX·BY/(BX + BY)</div>
-<ul>
-<li><strong>Bellek türleri:</strong> otomatik skaler → register; otomatik dizi → local (global'de, yavaş; sabit indeksliyse register'a konabilir); <code>__shared__</code> → blok; <code>__device__</code>/cudaMalloc → global; <code>__constant__</code> (fonksiyon dışında, ~64 KB, salt okunur).</li>
-<li><strong>Tiling fikri:</strong> blok içindeki thread'ler aynı satırı/sütunu tekrar tekrar okur (2×2 örneğinde her eleman iki kez). Karoyu bir kez shared'a yükle, T kez kullan.</li>
-<li><strong>Faz m:</strong> thread (tx, ty) <code>M[Row][m·T + tx]</code> ve <code>N[m·T + ty][Col]</code>'i yükler (ikisi de warp içinde coalesced), bariyer, T çarp-topla, bariyer. Faz sayısı W/T (W, T'nin katı değilse ⌈W/T⌉ ve dışarısı 0).</li>
-<li><strong>İki bariyer:</strong> (1) yüklemeden sonra (read-after-write: başkasının yüklediğini okuyacaksın), (2) hesaptan sonra (write-after-read: sonraki faz üzerine yazmasın).</li>
-<li><strong>Kaynak hesabı (G80):</strong> 16×16 karo ⇒ Mds + Nds = 2 KB/blok ⇒ shared'a göre 8 blok; ama 768/256 = 3 blok (thread sınırı) ⇒ sadece 6 KB kullanılır.</li>
-<li><strong>Kare olmayan blok (8×32):</strong> Mds[32][8], Nds[8][8]; Nds'yi sadece ty &lt; 8 yükler, bariyerler if'in dışında.</li>
-</ul>
-
-<h2>Lecture 6 · Derleme, bellek, coalescing</h2>
-
-<h3>API, nvcc, uyumluluk, başlatma</h3>
-<ul>
-<li><strong>Runtime API</strong> (<code>cuda*</code>): context ve modülü örtük yönetir, kısa kod. <strong>Driver API</strong> (<code>cu*</code>): context (cihaz için process'in karşılığı) ve modül (dinamik kütüphanenin karşılığı) açık; daha çok kontrol. Primary context: process başına cihaz başına bir tane; bir eklentinin <code>cudaDeviceReset()</code>'i hepsini bozar.</li>
-<li><strong>Derleme zinciri:</strong> .cu → nvcc ön ucu → PTX (sanal ISA, metin) → ptxas → SASS (belirli sm_XY için makine kodu, cubin içinde). <code>nvcc -keep</code>/<code>-ptx</code>, <code>cuobjdump -sass</code>, <code>--ptxas-options=-v</code> (register/lmem).</li>
-<li><strong>İkili uyumluluk:</strong> X.y cubin'i sadece X.z (z ≥ y) üzerinde çalışır: aynı major içinde ileri, major'lar arası değil. <strong>PTX uyumluluğu:</strong> X için PTX, X ve üstü her ikiliye derlenebilir (eski PTX yeni özellikleri kullanamaz). Gelecek GPU'lar için PTX gömülmeli ⇒ JIT (sonuç compute cache'te).</li>
-<li><code>-gencode arch=compute_70,code=sm_70</code> sadece SASS; <code>code="compute_70,sm_70"</code> PTX'i de gömer. <code>__CUDA_ARCH__</code> sadece device kodunda tanımlı (compute_80 ⇒ 800).</li>
-<li><strong>Başlatma:</strong> CUDA 12'den beri <code>cudaInitDevice</code>/<code>cudaSetDevice</code>; yoksa ilk çağrı yavaştır. <strong>Zaman ölçümü:</strong> GPU ısınmış olmalı, kernel'den sonra <code>cudaDeviceSynchronize()</code> (ya da event'ler).</li>
-</ul>
-
-<h3>Bellek haritası ve sınırlar (occupancy)</h3>
-<table class="simple"><thead><tr><th>Bellek</th><th>Nerede</th><th>Kim görür / ömür</th><th>Hız için kural</th></tr></thead><tbody>
-<tr><td>Register</td><td>SM</td><td>thread / thread</td><td>sınırı aşma (spill)</td></tr>
-<tr><td>Shared</td><td>SM</td><td>blok / blok</td><td>farklı bank'lar ya da aynı kelime</td></tr>
-<tr><td>Global</td><td>DRAM (L2 üzerinden)</td><td>grid + host / uygulama</td><td>ardışık ve hizalı (coalescing)</td></tr>
-<tr><td>Local</td><td>DRAM</td><td>thread / thread</td><td>herkes aynı göreli indeks</td></tr>
-<tr><td>Constant</td><td>DRAM + constant cache</td><td>grid / uygulama</td><td>herkes aynı adres (yayın)</td></tr>
-<tr><td>Texture</td><td>DRAM + texture cache</td><td>grid / uygulama</td><td>2D'de yakın adresler</td></tr>
-</tbody></table>
-<div class="formula-box">SM başına blok = min( ⌊Tmax/Bt⌋, ⌊Wmax/Bw⌋, ⌊Reg/(Bt·r)⌋, ⌊Shm/Bs⌋, Bmax )
-occupancy = yerleşik warp / Wmax</div>
-<ul>
-<li>G80: SM başına 8192 register, 768 thread ⇒ thread başına ≈ 10 register. 16 KB shared, 8 blok ⇒ blok başına ≤ 2 KB ile 8 blok.</li>
-<li>Register spill: fazlası local'e (DRAM) gider, kernel çalışır ama yavaşlar. Yüksek occupancy hız garantisi değildir.</li>
-<li>Veriyi yerleştirme sırası: tek thread → register (büyükse local, küçültün); blokça tekrar kullanım → shared; salt okunur ve herkes aynı değer → constant; salt okunur, 2D yerel, kesirli koordinat → texture; diğerleri → global (coalesced, pitch).</li>
-</ul>
-
-<h3>Shared memory bank'ları</h3>
-<div class="formula-box">bank = (bayt adresi / 4) % 32
-s[k·t] (t = threadIdx.x) için derece = EBOB(k, 32)
-tile[32][32]: tile[r][c] bankı = c   ⇒ sütun okuma 32-yollu
-tile[32][33]: bank = (r + c) % 32</div>
-<ul>
-<li>Aynı bankta <em>farklı</em> kelimeler ⇒ istek sıralanır (n-yollu ⇒ throughput / n). Aynı kelime ⇒ yayın, conflict yok. Global'den farklı olarak shared beklerken başka warp'a geçilmez: conflict doğrudan yavaşlatır.</li>
-<li>Örnekler: k = 1, 3, 33 ⇒ yok; k = 2 ⇒ 2-yollu; k = 4 ⇒ 4; k = 16 ⇒ 16; k = 32 ⇒ 32; <code>s[t % 16]</code> ⇒ yok (çiftler aynı kelime); <code>tile[t][t]</code> ⇒ yok (köşegen); <code>tile[t/2][t%2]</code> ⇒ 16-yollu.</li>
-<li>Padding'in bedeli: 32 float (128 B). Ama padding başka bir deseni bozabilir: [32][33]'te köşegen 2-yollu olur.</li>
-</ul>
-
-<h3>Local, constant, texture, L2</h3>
-<ul>
-<li><strong>Local:</strong> sabit indeksli olduğu belirlenemeyen diziler, çok büyük struct/diziler, spill. PTX'te <code>.local</code>, <code>ld.local</code>. Ardışık 32-bit kelimeler ardışık thread'lere düşecek şekilde düzenlenir: herkes aynı göreli indekse erişirse tam coalesced. 5.x'ten beri L2'de önbelleklenir.</li>
-<li><strong>Constant:</strong> <code>__constant__</code> fonksiyon dışında, host <code>cudaMemcpyToSymbol</code> ile yazar. Warp isteği farklı adres sayısı kadar parçaya bölünür: herkes aynı adres ⇒ tek istek; ardışık adresler ⇒ 32 istek (global'in tersi!).</li>
-<li><strong>Texture:</strong> salt okunur (surface yazılabilir); 2D uzaysal yerellik için önbellek (hit DRAM trafiğini azaltır, gecikmeyi değil); bedava bilineer filtre, sınır modları (clamp varsayılan, border, wrap, mirror; wrap/mirror sadece normalize koordinatla), normalize koordinat [0,1), 8/16-bit → [0,1]/[−1,1] float dönüşümü. Bedeli: veriyi CUDA array'e kopyalamak. Host adımları: CUDA array ayır → kopyala → resDesc → texDesc → texture object.</li>
-<li><strong>L2 kontrolü</strong> (CC 8.0+): L2'nin bir kısmı tekrar tekrar erişilen (persisting) veriye ayrılabilir.</li>
-</ul>
-
-<h3>Coalescing, hizalama, pitch</h3>
-<div class="formula-box">verim = istenen bayt / taşınan bayt
-stride k ⇒ ≈ 1/k
-sütun (stride W) ⇒ 4/32 = %12,5
-pitch: satır başı = (char*)p + r·pitch
-(pitch BAYT; 256 B hizalama: 5/50/250 → 256, 500 → 512, 700 → 768)</div>
-<ul>
-<li>Global bellek 32/64/128 B'lık, boyutuna hizalı transaction'larla okunur; "11 bayt" okunmaz, 32 okunur. Rastgele 32 adres ⇒ 32 × 32 B = 1024 B; ardışık hizalı ⇒ 128 B ⇒ 8 kat fark.</li>
-<li>Tek komut şartı: tip 1/2/4/8/16 B ve doğal hizalı. Struct'lar için <code>__align__(8/16)</code>; 12 baytlık struct üç 4 B okumaya bölünür. <code>cudaMalloc</code> adresleri ≥ 256 B hizalı; tek blokta birden çok dizi saklamak hizayı bozabilir (float'tan sonra float2 8 B'ye hizalı olmayabilir ⇒ yanlış sonuç).</li>
-<li>Hızlı kontrol: adreste <code>threadIdx.x</code> (ya da ondan türeyen col) çarpansız ve en sağda mı? <code>A[row·W + col]</code> ✓, <code>A[col·W + row]</code> ✗, <code>A[2·col]</code> yarı verim, <code>a[i + 1]</code> bir fazla segment.</li>
-<li>2D'de tam coalescing için blok genişliği ve dizi genişliği 32'nin katı olmalı ⇒ <code>cudaMallocPitch</code>/<code>cudaMalloc3D</code>, kopyalama <code>cudaMemcpy2D</code>/<code>3D</code>. Pitch'i eleman sayısı sanmak klasik hata.</li>
-</ul>
-
-<h3>Transpose ve loop unrolling</h3>
-<ul>
-<li><strong>Transpose serisi:</strong> copy (tavan ve indeks testi; "önce hesap yapmadan kopyala") → naive (okuma coalesced, yazma stride W ⇒ 32 segment) → shared karo ile coalesced (karoyu satır satır oku, bariyer, sütununu satır olarak yaz; blok konumu da bx ↔ by) → <code>[32][33]</code> padding ile bank conflict'siz.</li>
-<li>Blok 32×8 = 256 thread, karo 32×32: her thread 4 eleman (y, y+8, y+16, y+24) ⇒ indeks maliyeti paylaşılır, warp'ın ardışıklığı bozulmaz.</li>
-<li>İndeks takibi örneği (N = 1024): blockIdx (1,2), threadIdx (5,3) ⇒ yüklerken x = 37, y = 67 (satır 67, 75, 83, 91); yazarken x = 69, y = 35.</li>
-<li>Ölçümler: global coalescing en kritik etken; bariyer ve shared maliyeti küçük; padding coalesced transpose'u copy hızına yaklaştırır.</li>
-<li><strong>Loop unrolling:</strong> gövdeyi kopyala, tur sayısını azalt ⇒ daha az sayaç/karşılaştırma/dallanma, sabit indeksler, bağımsız load'lar art arda (ILP). Bedeli: kod büyür, canlı değişken ve register artar ⇒ spill / düşük occupancy. Sabit tur sayılı döngüleri derleyici zaten açar; <code>width/T</code> gibi çalışma zamanı değerleri tam açılamaz.</li>
-</ul>
-
-<h2>Lecture 7 · Hata kontrolü ve kontrol akışı</h2>
-
-<h3>Hata kontrolü</h3>
-<ul>
-<li>Bütün runtime fonksiyonları <code>cudaError_t</code> döndürür; asenkron fonksiyon cihaz işi bitmeden döner, bu yüzden sonradan olacak hatayı bildiremez. Kernel başlatma hiç döndürmez.</li>
-<li>Asenkron hata sonraki <em>ilgisiz</em> bir çağrıda görünür ("yanlış satırda"). Yürütme hataları kalıcıdır (sticky): sonraki bütün çağrılar başarısız olur.</li>
-<li>Host thread'i başına bir hata değişkeni: <code>cudaPeekAtLastError()</code> okur, <code>cudaGetLastError()</code> okur ve <code>cudaSuccess</code>'a sıfırlar.</li>
-<li><strong>Önerilen desen:</strong> <code>cudaGetLastError();</code> (temizle) → <code>k&lt;&lt;&lt;…&gt;&gt;&gt;(…);</code> → <code>launchErr = cudaGetLastError();</code> (konfigürasyon: 2048 thread/blok, çok shared, geçersiz argüman) → <code>runErr = cudaDeviceSynchronize();</code> (yürütme: sınır dışı, null pointer).</li>
-</ul>
-
-<h3>Dallanma, predication, döngüler</h3>
-<ul>
-<li>Her akış kontrolü (if, switch, for, while, do) warp'ı diverge ettirebilir; farklı yollar seri, sonra converge. Koşulu thread ID'sine bağlıysa warp sınırına hizalayın (warp dağılımı deterministik).</li>
-<li>128 thread (4 warp): <code>t % 2 == 0</code> ⇒ 4; <code>t &lt; 64</code> ⇒ 0; <code>t &lt; 70</code> ⇒ 1 (warp 2); <code>t / 32 == 1</code> ⇒ 0. 16×16 blokta <code>threadIdx.y % 2 == 0</code> ⇒ 8 (hepsi).</li>
-<li><strong>Prediction</strong> (CPU): dalı tahmin et, spekülatif yürüt, yanlışsa at. <strong>Predication</strong> (GPU): komutlar atlanmaz, thread başına predicate; false olanlar sonuç yazmaz, adres hesaplamaz, operand okumaz. Kısa dallarda zıplama ve divergence yok.</li>
-<li>Dallanma optimizasyonu pipelining yüzünden gerekli: dal, sonraki komut belli olana kadar boru hattını bekletir.</li>
-<li><code>#pragma unroll</code> döngünün hemen önüne, sadece o döngüye: sayısız ⇒ sabit tur sayısında tam açar (değilse açmaz); <code>N</code> ⇒ N kat (artan turlar için kod eklenir, n &lt; N'de de doğru); <code>1</code> ⇒ açmaz.</li>
-<li><strong>Signed sayaç:</strong> signed taşma tanımsız ⇒ derleyici "i taşmaz" varsayıp <code>offset + stride·i</code>'yi pointer artırımına çevirebilir. unsigned taşma tanımlı (2<sup>32</sup>'de sarar) ⇒ bu dönüşümler yapılamaz; ayrıca <code>for (unsigned i = n−1; i &gt;= 0; i--)</code> hiç bitmez.</li>
+<li>Ör. H = 8, K = 12, D = 8 ms: örtüşmesiz 28 ms; 4 parça ⇒ 2 + 3 + 2 + 3·3 = 16 ms. En uzun aşama darboğazdır: kopyalar uzunsa kernel'i hızlandırmak az kazandırır.</li>
+<li><strong>Örtüşme olmamasının nedenleri:</strong> pageable (<code>malloc</code>) bellek; <code>cudaMemcpy</code> (senkron) kullanmak; kernel'e stream vermemek (varsayılan stream); her parçadan sonra senkronize etmek; GPU'da tek kopya motoru.</li>
+<li><code>cudaLaunchHostFunc(stream, fonk, veri)</code>: bir CPU fonksiyonunu stream'in sırasına koyar; önceki işler (ör. geri kopya) bitince çalışır ⇒ GPU üretici, CPU tüketici. Callback içinden CUDA çağrılmaz; ana thread bu arada başka iş yapar, sonuç gerekince <code>cudaStreamSynchronize</code>.</li>
+<li><code>cudaMallocManaged</code>: CPU'da da GPU'da da geçerli tek pointer, açık kopya yok; CPU okumadan önce <code>cudaDeviceSynchronize()</code>. Pascal ve sonrası: GPU belleğinden büyük ayırma (oversubscription) mümkün.</li>
 </ul>
 
 <h2>Kazık sorular 1 · Hesap</h2>
 <p>Hepsi hesap makinesiz yapılabilir. Her soruda iki ayrı konu birleşiyor; önce hangi formüllerin gerektiğini yazın.</p>
 
-<h3>H1 · Amdahl, tersten</h3>
-<p>Bir programın %95'i paralelleştirilebiliyor. (a) 16 çekirdekte speedup ve verim? (b) Speedup 15 için en az kaç çekirdek gerekir? (c) Speedup 20'ye ulaşılabilir mi? (d) Aynı program Gustafson'a göre 16 çekirdekte ne verir, ve hoca hangisini sorarsa hangisini kullanırsınız?</p>
-<div class="hint"><p>(a) 1/(0,05 + 0,95/16) = 1/(0,05 + 0,059375) = 1/0,109375 ≈ <strong>9,14</strong>; verim 9,14/16 ≈ <strong>%57</strong>. (b) 1/(0,05 + 0,95/N) ≥ 15 ⇒ 0,05 + 0,95/N ≤ 1/15 ≈ 0,0667 ⇒ 0,95/N ≤ 0,0167 ⇒ N ≥ 57. (c) Hayır: tavan 1/0,05 = 20, ancak N → ∞ iken yaklaşılır, ulaşılmaz. (d) 0,05 + 0,95·16 = <strong>15,25</strong>. Problem boyutu sabitse (aynı işi daha hızlı) Amdahl, süre sabit ve problem N ile büyüyorsa Gustafson.</p></div>
-
-<h3>H2 · Karınca ordusu mu, fil mi?</h3>
-<p>Pahalı bir CPU, ucuz bir CPU'dan r = 4 kat hızlı. Programın α = 0,8'i paralel. (a) Kaç ucuz CPU pahalı tek CPU'yu geçer? (b) r = 5 olsaydı? (c) Bu sonuç neden Top500'deki makinelerin yapısıyla çelişiyor gibi görünür?</p>
-<div class="hint"><p>Pahalı CPU'ya göre hızlanma 1/((1−α)r + αr/N). (a) 0,2·4 + 3,2/N &lt; 1 ⇒ 3,2/N &lt; 0,2 ⇒ N &gt; 16 ⇒ <strong>17</strong> ucuz CPU. (b) (1−α)r = 0,2·5 = 1: payda her zaman &gt; 1, <strong>hiçbir N yetmez</strong> (r ≥ 1/(1−α) = 5). (c) Bu hesap problemi sabit tutar (Amdahl). Süper bilgisayarlar daha büyük problemler çözer: paralel kısım N ile büyür (Gustafson), bu yüzden çok sayıda ucuz çekirdek kazanır.</p></div>
-
-<h3>H3 · Pipeline ve kopya aşama</h3>
-<p>4 aşamalı pipeline: 3, 7, 2, 4 ms. (a) 50 öğe ne kadar sürer? (b) 7 ms'lik aşamayı iki kopya hâlinde çalıştırırsak? (c) Neden yine 2 ms'ye inmez?</p>
-<div class="hint"><p>(a) İlk öğe 3+7+2+4 = 16 ms'de çıkar, sonra her 7 ms'de bir: 16 + 49·7 = <strong>359 ms</strong>. (b) İki kopya ⇒ o aşama etkin olarak 3,5 ms'de bir öğe verir; yeni darboğaz 4 ms'lik aşama: 16 + 49·4 = <strong>212 ms</strong>. (c) Pipeline'ın hızını <em>en yavaş</em> aşama belirler; sırada 4 ms (sonra 3 ms) var. Her darboğazı kaldırınca bir sonraki ortaya çıkar.</p></div>
-
-<h3>H4 · Occupancy: hangi sınır kazanır?</h3>
+<h3>H1 · Occupancy: hangi sınır kazanır?</h3>
 <p>SM: en fazla 2048 thread, 64 warp, 32 blok, 65.536 register, 64 KB shared. Kernel: blok 192 thread, thread başına 40 register, blok başına 9 KB shared. (a) SM başına kaç blok, occupancy? (b) Shared 8 KB'ye inerse? (c) Register da 32'ye inerse?</p>
 <div class="hint"><p>Blok = 6 warp, 192·40 = 7680 register. (a) Thread: ⌊2048/192⌋ = 10; warp: 64/6 = 10; register: ⌊65536/7680⌋ = 8; shared: ⌊64/9⌋ = 7; blok: 32 ⇒ <strong>7 blok</strong> = 42 warp / 64 = <strong>%65,6</strong> (sınırlayan shared). (b) Shared 64/8 = 8, register 8 ⇒ 8 blok = 48 warp = <strong>%75</strong> (artık register ve shared birlikte sınırlıyor). (c) 192·32 = 6144 ⇒ ⌊65536/6144⌋ = 10; shared 8; thread 10 ⇒ yine <strong>8</strong>: bir darboğaz kalkınca shared sınırlar. Ders: tek bir sınırı iyileştirmek yetmez, en küçüğü bakın.</p></div>
 
-<h3>H5 · double ve stride 3: kaç segment?</h3>
+<h3>H2 · double ve stride 3: kaç segment?</h3>
 <p>Bir warp, 128 B hizalı bir <code>double</code> dizisinden <code>a[3*threadIdx.x]</code> okuyor. Kaç tane 32 B segment taşınır, verim nedir? <code>float</code> olsaydı?</p>
 <div class="hint"><p><code>double</code>: lane i bayt 24i … 24i+7'yi okur; son lane 744–751. Elemanlar arası boşluk 16 B &lt; 32 B olduğu için 0–767 arasındaki her 32 B segmente dokunulur: <strong>24 segment = 768 B</strong> taşınır, 32·8 = 256 B kullanılır ⇒ <strong>%33</strong>. <code>float</code>: lane i bayt 12i…12i+3, son 372–375 ⇒ 0–383 arası 12 segment = 384 B, kullanılan 128 B ⇒ yine <strong>%33</strong>. Stride k'lık erişimde verim ≈ 1/k (eleman segmentten küçükse).</p></div>
 
-<h3>H6 · 3D indeks, warp ve lane</h3>
+<h3>H3 · 3D indeks, warp ve lane</h3>
 <p>Grid (4,3,2), blok (8,4,4); hacim W = 32, H = 12, D = 8 (x en hızlı). <code>blockIdx = (3,2,1)</code>, <code>threadIdx = (7,3,2)</code> için: global (x, y, z), hacimdeki lineer indeks, blok içi lineer id, warp ve lane, bloğun lineer numarası?</p>
 <div class="hint"><p>x = 3·8 + 7 = <strong>31</strong>, y = 2·4 + 3 = <strong>11</strong>, z = 1·4 + 2 = <strong>6</strong>. Lineer = x + W·(y + H·z) = 31 + 32·(11 + 72) = 31 + 2656 = <strong>2687</strong>. Blok içi: 7 + 8·(3 + 4·2) = 7 + 88 = <strong>95</strong> ⇒ warp 95/32 = <strong>2</strong>, lane 95 % 32 = <strong>31</strong>. Blok numarası: 3 + 4·(2 + 3·1) = <strong>23</strong>. Kontrol: grid 4·8 = 32 = W, 3·4 = 12 = H, 2·4 = 8 = D, yani hacim tam kaplanıyor.</p></div>
 
-<h3>H7 · 2D blokta divergence</h3>
+<h3>H4 · 2D blokta divergence</h3>
 <p>Blok (16,16). Her koşul için kaç warp diverge olur? (a) <code>if (threadIdx.x &lt; 8)</code> (b) <code>if (threadIdx.y &lt; 8)</code> (c) <code>if ((threadIdx.y * 16 + threadIdx.x) % 64 &lt; 32)</code> (d) <code>if (threadIdx.y % 2 == 0)</code></p>
 <div class="hint"><p>16×16 blokta bir warp = iki satır (y = 2w ve 2w+1), her satırda x = 0..15. (a) Her satırın yarısı true ⇒ <strong>8 warp'ın hepsi</strong>. (b) y &lt; 8 ⇒ warp 0–3 tamamen true, 4–7 tamamen false ⇒ <strong>0</strong>. (c) Lineer id % 64 &lt; 32 ⇒ çift numaralı warp'lar true, tekler false; her warp tek parça ⇒ <strong>0</strong>. (d) Bir warp'ta bir çift bir tek satır ⇒ <strong>8</strong>. Tuzak: (b)'de “yarısı false” diye divergence saymak.</p></div>
 
-<h3>H8 · Konvolüsyonda karo + halo trafiği</h3>
+<h3>H5 · Konvolüsyonda karo + halo trafiği</h3>
 <p>5×5 filtre, 16×16 çıktı karosu, her blok bir karo. (a) Shared memory olmadan çıktı başına kaç global okuma? (b) Karoyu halo ile shared'a bir kez yüklersek blok başına kaç okuma, çıktı başına kaç? (c) Kaç kat azalma? (d) Shared alanı kaç bayt? (e) Filtre nerede durmalı?</p>
 <div class="hint"><p>(a) 25. (b) Halo her yönde 2 ⇒ (16+4)² = <strong>400</strong> okuma / 256 çıktı ≈ <strong>1,56</strong>. (c) 25/1,5625 = <strong>16 kat</strong>. (d) 400·4 = <strong>1600 B</strong>. (e) <code>__constant__</code>: aynı döngü adımında warp'taki herkes aynı katsayıyı okur ⇒ tek istek, yayın. Karo büyüdükçe halo/iç oranı küçülür (32×32'de 36²/1024 ≈ 1,27 okuma/çıktı) ama shared ve thread sınırları büyür.</p></div>
 
-<h3>H9 · Pitch ve yanlış pointer aritmetiği</h3>
+<h3>H6 · Pitch ve yanlış pointer aritmetiği</h3>
 <p>1000 float genişliğinde, 256 B hizalı satırlar. (a) Pitch? (b) Satır 3, sütun 999'un bayt ofseti? (c) <code>float* p</code> için <code>p[3*pitch + 999]</code> yazan biri nereye erişir?</p>
 <div class="hint"><p>(a) 4000 B → 256'nın sonraki katı <strong>4096 B</strong>. (b) 3·4096 + 999·4 = 12288 + 3996 = <strong>16284 B</strong>. (c) <code>float*</code> aritmetiği eleman sayar: 3·4096 + 999 = 13287 <em>eleman</em> = 53148 B, yani satır 12'nin ortası (yanlış ve ayrılan alan küçükse sınır dışı). Doğrusu <code>((float*)((char*)p + 3*pitch))[999]</code>.</p></div>
 
-<h3>H10 · Hesap mı bellek mi? Tiling yeter mi?</h3>
+<h3>H7 · Hesap mı bellek mi? Tiling yeter mi?</h3>
 <p>G80: tepe 367 GFLOPS, 86,4 GB/s. (a) Matmul'ün hesapla sınırlı olması için CGMA en az kaç olmalı? (b) T = 16 tiling yeterli mi, ulaşılan tavan? (c) T = 32 neden G80'de mümkün değil?</p>
 <div class="hint"><p>(a) 86,4/4 = 21,6 G float/s ⇒ 21,6·CGMA ≥ 367 ⇒ CGMA ≥ <strong>17</strong>. (b) T = 16 ⇒ CGMA 16 ⇒ 21,6·16 = <strong>345,6 GFLOPS</strong>: hâlâ az farkla bellekle sınırlı ama tepeye çok yakın. (c) 32×32 = 1024 thread, G80'in blok başına 512 sınırını aşar (shared açısından 2·32²·4 = 8 KB sığardı). Bir thread'e birden çok eleman verilerek (ör. 32×16 blok) aşılabilir.</p></div>
 
@@ -458,31 +337,17 @@ float c = tile[t / 2][t % 2];
 <p>Üç okumanın her biri kaç-yollu bank conflict yapar? <code>tile[32][33]</code> olsaydı?</p>
 <div class="hint"><p><code>tile[r][c]</code>'nin bankı (32r + c) % 32 = c. (a) c = 0 hep ⇒ 32 farklı kelime aynı bankta ⇒ <strong>32-yollu</strong>. (b) bank = t ⇒ hepsi farklı ⇒ <strong>conflict yok</strong> (köşegen). (c) bank = t % 2 ⇒ sadece 2 bank, her birinde 16 farklı kelime ⇒ <strong>16-yollu</strong>. [32][33] ile bank = (33r + c) % 32 = (r + c) % 32: (a) r = t ⇒ hepsi farklı, conflict yok; (b) 2t % 32 ⇒ t ve t+16 aynı bank ⇒ <strong>2-yollu</strong> (padding köşegeni bozdu!); (c) (t/2 + t%2) % 32 ⇒ değerler 0,1,1,2,2,3,… ⇒ 1,2 gibi bankların her biri iki farklı kelime alır ⇒ 2-yollu.</p></div>
 
-<h3>K7 · CPU tarafında sonsuz döngü</h3>
-<pre class="code" data-run="final_tricky.cu" data-title="Diziyi ters kopyala">
-void reverseCopy(const float* in, float* out, unsigned n) {
-    for (unsigned i = n - 1; i &gt;= 0; i--)
-        out[n - 1 - i] = in[i];
-}
-</pre>
-<p>Ne olur? n = 0 için ayrıca ne olur? Lecture 7'nin signed sayaç tavsiyesiyle bağlantısı?</p>
-<div class="hint"><p><code>unsigned</code> hiçbir zaman &lt; 0 olmaz: <code>i &gt;= 0</code> hep doğru; i = 0'dan sonra <code>i--</code> 2<sup>32</sup> − 1'e sarar ⇒ dizi dışına yazar, sonsuz döngü / çökme. n = 0'da baştan i = 2<sup>32</sup> − 1. Düzeltme: <code>for (int i = (int)n - 1; i &gt;= 0; i--)</code>. Bağlantı: unsigned taşma <em>tanımlı</em> (başa sarar); hem bu hataya yol açar hem de derleyicinin optimizasyonlarını kısıtlar. Signed sayaç iki açıdan da daha iyi.</p></div>
-
 <h2>Kazık sorular 3 · Tasarım ve "neden"</h2>
 
 <h3>T1 · 10⁸ elemanı topla</h3>
 <p>10⁸ float'ın toplamını GPU'da hesaplayın. Neden tek bir kernel'de bütün blokların sonucunu bir bariyerle birleştiremezsiniz? Önerdiğiniz tasarımın adımlarını ve her adımdaki senkronizasyonu yazın.</p>
 <div class="hint"><p><code>__syncthreads()</code> sadece blok içidir ve bloklar herhangi bir sırada, belki aynı anda değil çalışır: hepsinin aynı anda yerleşik olduğunu varsayan bir “grid bariyeri” kilitlenebilir (cooperative groups ayrı bir başlatma ister). Tasarım: (1) her blok kendi parçasını shared memory'de ağaç biçiminde toplar (her adımda yarı thread, adımlar arasında <code>__syncthreads()</code>; bölen <code>threadIdx.x / 32</code>'ye hizalı olunca son adımlar dışında divergence yok); (2) blok sonucu <code>partial[blockIdx.x]</code>'a yazılır; (3) ikinci kernel (ya da tek bloklu aynı kernel) <code>partial</code>'ı toplar. Kernel sınırı, bloklar arası bariyerdir. Alternatif: blok başına bir <code>atomicAdd</code>; kısa ama float toplama sırası değiştiği için sonuç bit bit tekrarlanmayabilir.</p></div>
 
-<h3>T2 · Isı denklemi: küme mi GPU mu?</h3>
-<p>2D ızgarada her adımda her hücre 4 komşusunun ortalamasını alıyor (1000 adım). PCAM ile hem 100 düğümlü dağıtık bellekli bir küme için hem GPU için tasarlayın. İletişim nerede, iki tasarım nerede ayrışır?</p>
-<div class="hint"><p>P: hücre başına bir görev (geometrik/veri ayrıştırması). C: her adımda 4 komşu; adımlar arası bağımlılık (adım t+1, t'nin bitmesini bekler). A: kümede 100 parça (10×10 karo ya da şerit; karo halo/iç oranını küçültür), her adım sonunda sadece kenar satır/sütunlar komşuya mesajla gider. M: eşit parçalar, komşu parçalar ağda yakın düğümlere. GPU: karo = blok, halo shared'a yüklenir, adım = kernel başlatması (adımlar arası global bariyer kernel sınırıdır), iki tampon (eski/yeni) dönüşümlü. Ayrışma: kümede iletişim pahalı mesajlardır ⇒ büyük karolar; GPU'da global bellek erişimidir ⇒ coalesced satırlar ve shared ile yeniden kullanım.</p></div>
-
-<h3>T3 · Daha çok occupancy her zaman daha mı hızlı?</h3>
+<h3>T2 · Daha çok occupancy her zaman daha mı hızlı?</h3>
 <p>Bir arkadaşınız register'ı <code>-maxrregcount</code> ile 64'ten 32'ye indirip occupancy'yi %50'den %100'e çıkardı ama kernel yavaşladı. İki olası nedeni açıklayın.</p>
 <div class="hint"><p>(1) <strong>Register spill:</strong> 32'ye sığmayan değerler local memory'ye (DRAM) gider; her erişim yüzlerce çevrim, kazanılan latency hiding'i yer. (2) Kernel zaten bant genişliğiyle sınırlıysa ya da %50'de yeterince warp gecikmeyi gizliyorsa ek warp'lar bir şey kazandırmaz; ayrıca önbellek başına düşen veri azalır. Occupancy bir araçtır, hedef değil: ölçün (<code>--ptxas-options=-v</code> ile spill'e bakın).</p></div>
 
-<h3>T4 · Hata yanlış satırda</h3>
+<h3>T3 · Hata yanlış satırda</h3>
 <p>Program şunları yapıyor: <code>k1&lt;&lt;&lt;…&gt;&gt;&gt;(); k2&lt;&lt;&lt;…&gt;&gt;&gt;(); cudaMemcpy(…);</code>. <code>cudaMemcpy</code> "illegal memory access" döndürüyor. Hangi kernel suçlu olabilir, nasıl bulursunuz, ve hatadan sonra neden sonraki her çağrı da başarısız oluyor?</p>
 <div class="hint"><p>İkisi de olabilir: başlatmalar asenkron, hata ilk senkronize eden çağrıda (burada <code>cudaMemcpy</code>) raporlanır. Bulmak için her kernel'den sonra <code>cudaGetLastError()</code> (başlatma hatası) ve <code>cudaDeviceSynchronize()</code> (yürütme hatası) kontrol edin; hangisinden sonra hata çıkarsa o. Yürütme hataları <strong>kalıcıdır</strong> (sticky): context bozulur, process'teki sonraki bütün CUDA çağrıları aynı hatayı döndürür; düzeltmek için programı yeniden başlatmak gerekir.</p></div>
 
@@ -523,15 +388,6 @@ void reverseCopy(const float* in, float* out, unsigned n) {
     <li data-why="Bu doğru (asenkron).">Kernel başlatma host'a hemen döner.</li>
   </ol>
 </div>
-<div class="quiz" data-answer="3">
-  <p>Bir counting semafor 3 ile başlatıldı ve 3 thread'in paylaşılan <code>counter++</code> yapmasına izin veriyor. Sonuç?</p>
-  <ol>
-    <li data-why="3 izin = aynı anda 3 thread içeride.">Doğru: semafor karşılıklı dışlama sağlar.</li>
-    <li data-why="Kimse kimseyi beklemiyor.">Deadlock.</li>
-    <li data-why="Doğru: semafor sayıyı sınırlar, tek erişimi garanti etmez; counter için mutex ya da atomik gerekir.">Hâlâ data race: 3 thread aynı anda oku-ekle-yaz yapabilir.</li>
-    <li data-why="Donanım bunu kurtarmaz.">Sadece x86'da doğru.</li>
-  </ol>
-</div>
 <div class="quiz" data-answer="2">
   <p><code>-gencode arch=compute_70,code=sm_70</code> ile derlenen program 8.6'lı bir GPU'da:</p>
   <ol>
@@ -550,15 +406,6 @@ void reverseCopy(const float* in, float* out, unsigned n) {
     <li data-why="Doğru: okuma 2·width/T, thread sayısı T² = 256 → 1024 (bazı GPU&#x27;larda sınırın üstü).">Thread başına global okuma yarıya iner ve blok başına thread 4 katına çıkar.</li>
   </ol>
 </div>
-<div class="quiz" data-answer="1">
-  <p>Condition variable'da <code>notify_one()</code> çağrıldı ama bekleyen thread yokken. Sonra bir thread <code>wait()</code>'e girer (koşul kontrolü olmadan). Ne olur?</p>
-  <ol>
-    <li data-why="Doğru: condition variable sinyal saklamaz (semafordan farkı). Bu yüzden önce kilit altında koşul kontrol edilir: &lt;code&gt;wait(lock, predicate)&lt;/code&gt;.">Sinyal kaybolmuştur; thread bir sonraki notify'a kadar uyur.</li>
-    <li data-why="Bu semaforun davranışıdır.">Thread hemen uyanır: sinyal saklanmıştır.</li>
-    <li data-why="Başka bir notify gelirse uyanır.">Deadlock garanti.</li>
-    <li data-why="Davranış tanımlı: sinyal kaybolur.">Tanımsız davranış.</li>
-  </ol>
-</div>
 <div class="quiz" data-answer="3">
   <p>Divergence için hangisi doğru?</p>
   <ol>
@@ -569,30 +416,12 @@ void reverseCopy(const float* in, float* out, unsigned n) {
   </ol>
 </div>
 <div class="quiz" data-answer="2">
-  <p>Speedup 16 çekirdekte 18 ölçüldü (süperdoğrusal). En olası açıklama?</p>
-  <ol>
-    <li data-why="Amdahl ideal bir üst sınırdır; ölçümü açıklamaz.">Amdahl yasası yanlış.</li>
-    <li data-why="Doğru: toplam önbellek N ile büyür; ya da altın kural ihlal edilmiştir (seri taraf yavaş bir versiyon).">Her çekirdeğe düşen veri önbelleğe sığmaya başladı (ya da seri versiyon en hızlı değil).</li>
-    <li data-why="Gustafson problemin büyüdüğünü varsayar; burada problem aynı.">Gustafson yasası.</li>
-    <li data-why="Mümkün; önbellek etkisiyle sık görülür.">İmkânsız; ölçüm hatası.</li>
-  </ol>
-</div>
-<div class="quiz" data-answer="2">
   <p>Kernel'den hemen sonra <code>cudaMemcpy(h, d, bytes, cudaMemcpyDeviceToHost)</code> çağrılıyor (varsayılan stream). Kopyadan önce <code>cudaDeviceSynchronize()</code> şart mı?</p>
   <ol>
     <li data-why="Varsayılan stream&#x27;deki işler sırayla yürür; kopya kernel&#x27;i bekler.">Evet; yoksa kernel bitmeden eski veri kopyalanır.</li>
     <li data-why="Doğru: senkron kopya önceki işleri bekler. Süre ölçerken ise kernel&#x27;i ayrıca beklemek gerekir.">Hayır: aynı (varsayılan) stream'deki <code>cudaMemcpy</code> önceki kernel'in bitmesini bekler; ama yürütme hatasını yakalamak için senkronizasyonun dönüşüne bakmak yine iyi fikirdir.</li>
     <li data-why="İşletim sistemine bağlı değil.">Sadece Windows'ta şart.</li>
     <li data-why="Kernel başlatma asenkrondur; bekleyen kopyadır.">Hayır, çünkü kernel başlatma senkrondur.</li>
-  </ol>
-</div>
-<div class="quiz" data-answer="4">
-  <p>Mutex ile binary semafor arasındaki asıl fark?</p>
-  <ol>
-    <li data-why="Binary = 0/1, tek thread.">Binary semafor aynı anda iki thread'e izin verir.</li>
-    <li data-why="Her kilit atomik komutlarla kurulur.">Mutex atomik komut gerektirmez.</li>
-    <li data-why="Sahiplik farkı var.">Fark yok.</li>
-    <li data-why="Doğru: sahiplik. Binary semaforla bir thread release, diğeri acquire ederek bekleşebilir.">Mutex'in sahibi vardır (alan bırakır); semaforu başka bir thread release edebilir, bu yüzden "olay" sinyali için kullanılır.</li>
   </ol>
 </div>
 <div class="quiz" data-answer="1">
@@ -614,22 +443,40 @@ void reverseCopy(const float* in, float* out, unsigned n) {
   </ol>
 </div>
 <div class="quiz" data-answer="2">
-  <p>Gustafson yasasındaki α neyin oranıdır?</p>
+  <p>N = 256 elemanı convergent reduction kernel'i (128 thread) topluyor. Kaç adımda divergence olur?</p>
   <ol>
-    <li data-why="Bu Amdahl&#x27;ın α&#x27;sıdır.">Seri programdaki paralelleştirilebilir sürenin.</li>
-    <li data-why="Doğru: Gustafson süreyi paralel makinede sabit tutar ve oranı orada ölçer; bu yüzden S = (1−α) + αN.">Paralel makinedeki çalışma süresinin, bütün işlemcilerin çalıştığı kısmının.</li>
-    <li data-why="İki yasa da iletişimi sıfır sayar.">İletişim süresinin.</li>
-    <li data-why="N çekirdek sayısıdır.">Çekirdek sayısının.</li>
+    <li data-why="Bu basit kernele yakın; convergent&#x27;te aktifler ardışık.">8 adımın hepsinde</li>
+    <li data-why="Doğru: stride ≥ 32 iken warp&#x27;lar ya tamamen aktif ya tamamen boş.">Sadece son 5 adımda (stride 16, 8, 4, 2, 1), tek warp'ta</li>
+    <li data-why="stride &amp;lt; 32 olunca warp 0&#x27;ın bir kısmı aktif.">Hiçbirinde</li>
+    <li data-why="İlk adımda herkes aktif.">Sadece ilk adımda</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Bir stream'e sırasıyla <code>cudaMemcpyAsync</code> (H2D), kernel ve <code>cudaMemcpyAsync</code> (D2H) verildi; host tamponu <code>malloc</code> ile ayrıldı. Ne olur?</p>
+  <ol>
+    <li data-why="Aynı stream sıralıdır.">Üç iş aynı anda yürür.</li>
+    <li data-why="Derlenir.">Derleme hatası.</li>
+    <li data-why="Aynı stream&#x27;de bekler.">Kernel kopyayı beklemez.</li>
+    <li data-why="Doğru: örtüşme için pinned bellek (cudaMallocHost) ve farklı stream&#x27;ler gerekir.">Sonuç doğrudur ama pageable bellek yüzünden kopyalar asenkron olmaz; başka stream'lerle örtüşme de kaybolur.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>32 lane'de <code>v = lane</code>; <code>v = __shfl_up_sync(0xffffffff, v, 1);</code> sonrası lane 0 ve lane 5'te v?</p>
+  <ol>
+    <li data-why="up, daha küçük lane&#x27;den alır.">0 ve 6</li>
+    <li data-why="shfl_up sarmaz.">31 ve 4</li>
+    <li data-why="Doğru: lane 5, lane 4&#x27;ün değerini alır; lane 0 için 0 − 1 &amp;lt; 0 ⇒ kendi değeri (0).">0 ve 4</li>
+    <li data-why="Tanımlı: kendi değeri.">Tanımsız ve 4</li>
   </ol>
 </div>
 
-<h2>Sınavdan önceki gece</h2>
+<h2>Sınavdan önce son kontrol</h2>
 <ul>
-<li>Formülleri yazarak tekrar edin: Amdahl, Gustafson, karınca–fil, pipeline zamanı, CGMA, dikdörtgen tiling azalması, occupancy, segment sayısı, EBOB ile bank derecesi, pitch ofseti.</li>
-<li>Tiled matmul'ü ezbere yazın (iki bariyer, kenar kontrolü, faz sayısı ⌈width/T⌉) ve kare olmayan blokla (8×32) kurun.</li>
-<li>Her kod sorusunda sırayla bakın: (1) indeks hangi eksenden, (2) sınır kontrolü, (3) bariyere herkes ulaşıyor mu, (4) aynı anda yazan var mı, (5) global erişim coalesced mi, (6) shared'da bank conflict var mı.</li>
-<li>Açıklama sorularında "neden"i yazın: bloklar neden bağımsız, local neden yavaş, bariyer neden atomik yerine geçmez, semafor neden mutex değildir.</li>
-<li>Bu sayfadaki her soruyu çözümüne bakmadan bir kez daha çözün; sonra <a href="quiz-cuda.html">31 çözümlü CUDA sorusu</a> ve her alt sayfanın "Kendini sına" bölümü.</li>
+<li>Kopya kâğıdını <a href="final-cheatsheet.html">final kopya kâğıdı</a>ndan elle geçir (el yazısı, tek A4, iki yüz).</li>
+<li>Her kod sorusunda sırayla: (1) indeks hangi eksenden, (2) sınır kontrolü, (3) bariyere herkes ulaşıyor mu, (4) aynı yere aynı anda yazan var mı (atomic), (5) global erişim coalesced mi, (6) shared'da bank conflict var mı, (7) kaç warp diverge ediyor.</li>
+<li>Kaynak sorusunda grid toplamını ve SM'ye sığan blok sayısını <strong>ayrı</strong> hesapla; bütün sınırları yaz, en küçüğünü seç.</li>
+<li>Stream sorusunda: pinned bellek, <code>cudaMemcpyAsync</code>, kernel'in 4. parametresi, senkronizasyon ve zaman çizelgesi formülü.</li>
+<li>Reduction/shuffle: adım sayısı log<sub>2</sub>N, convergent kernelin neden daha iyi olduğu, <code>__shfl_down_sync</code> izi (aralık dışı = kendi değeri).</li>
 </ul>
 
 </div></main>

@@ -58,7 +58,7 @@ export const NAV = [
     { id: "l7-branching", title: "Dallanma, predication ve döngüler", title_en: "Branching, predication and loops", lec: "L7", num: "7.2" },
     { id: "l7-review", title: "Özet ve sınama", title_en: "Summary and quiz", lec: "L7", num: "7.3" },
   ] },
-  { part: "Lecture 8 · Reduction ve stream'ler", part_en: "Lecture 8 · Reduction and streams", lecture: true, items: [
+  { part: "Lecture 8 · İndirgeme ve stream", part_en: "Lecture 8 · Reduction and streams", lecture: true, items: [
     { id: "l8-reduction", title: "Parallel reduction", title_en: "Parallel reduction", lec: "L8", num: "8.1" },
     { id: "l8-shuffle", title: "Warp shuffle ve warp düzeyi işlemler", title_en: "Warp shuffle and warp-level primitives", lec: "L8", num: "8.2" },
     { id: "l8-streams", title: "CUDA stream'leri ve kopya–hesap örtüşmesi", title_en: "CUDA streams and copy–compute overlap", lec: "L8", num: "8.3" },
