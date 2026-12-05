@@ -63,7 +63,7 @@ cudaFree(d);</pre>
 <pre class="copy-sheet-code">thr/blk = bx*by*bz   warps/blk = ceil(thr/32)   blocks = gx*gy*gz   total warps = blocks*warps/blk
 blocks/SM = min( thr/SM ÷ thr/blk,  warps/SM ÷ warps/blk,  maxBlocks/SM,
                  reg/SM ÷ (reg/thr * thr/blk),  shm/SM ÷ shm/blk )
-occupancy = blocks/SM * warps/blk / warps/SM      waves = ceil(total blocks / (blocks/SM * SM count))
+occupancy = blocks/SM * warps/blk / warps/SM      waves = ceil(blocks / (blocks/SM * SMs))
 warps/SM = thr/SM/32: 768-&gt;24  1024-&gt;32  1536-&gt;48  2048-&gt;64    extra regs -&gt; spill (DRAM)</pre>
 <p>Hardware limits are given in the question (no memorizing). Floor every division; the smallest wins. Example: 256 thr, 40 regs, 8 KB; SM 2048/64/32/64K/64KB → regs 6 blocks → 75%.</p>
 </section>
@@ -132,14 +132,23 @@ N=100000, block 256: last block
 99840.., 160 = 5*32 -&gt; 0 warps</pre>
 <p>Different warps taking different paths is not divergence. Short branches are masked with predication.</p>
 </section>
+<section class="copy-sheet-card wide" data-copy-card="8">
+<h3>8. Common traps</h3>
+<pre class="copy-sheet-code">making x the row -&gt; no coalescing               grid-stride: ceil(N/(gx*bx)) passes
+element count to cudaMalloc (BYTES!)            barriers do not stop races -&gt; atomicAdd
+forgetting the 2nd __syncthreads()              set the atomicAdd output to 0 first
+a barrier inside if                             cudaMemcpy waits for the kernel
+pitch is bytes: float* + r*pitch wrong          errors: check launch AND sync
+shfl_down outside = own value, not 0            streams: pageable memory -&gt; no overlap</pre>
+</section>
 </div>
 <footer class="copy-sheet-foot">1/2 · Coordinates and resources first, then trace the code.</footer>
 </article>
 <article class="copy-sheet-page" data-sheet="back">
 <header class="copy-sheet-page-head"><strong>BACK · COALESCING, BANKS, REDUCTION, SHUFFLE, STREAMS</strong><span>BİL 455/533 · Final</span></header>
 <div class="copy-sheet-grid">
-<section class="copy-sheet-card" data-copy-card="8">
-<h3>8. Coalescing (global)</h3>
+<section class="copy-sheet-card" data-copy-card="9">
+<h3>9. Coalescing (global)</h3>
 <pre class="copy-sheet-code">32 B aligned segments; address a(t)
 segments = count of distinct floor(a(t)/32)
 efficiency = wanted / (32 * segments)
@@ -152,8 +161,8 @@ pitch = ceil(rowB/256)*256  (BYTES)
 (float*)((char*)p + r*pitch) + c</pre>
 <p>Timing graph: time ∝ segments moved. offsetCopy: offset a multiple of 8 → 4 seg (1×), others 5 seg (1.25×); period between dips × element size = segment size (8 × 4 B = 32 B). strideCopy: time ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (flattens).</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="9">
-<h3>9. Bank conflicts, shared transpose</h3>
+<section class="copy-sheet-card" data-copy-card="10">
+<h3>10. Bank conflicts, shared transpose</h3>
 <pre class="copy-sheet-code">bank = (byte/4) % 32 = index % 32
 same bank: other word conflict, same broadcast
 s[k*t]: degree = gcd(k, 32); odd k -&gt; none
@@ -170,18 +179,18 @@ y = bx*32 + ty;
 #pragma unroll
 for (int j = 0; j &lt; 32; j += 8)
     out[(y+j)*N + x] = tile[tx][ty+j];</pre>
-<p>tx rightmost → read and write both coalesced; the column access is in shared. Block (32,8), grid (N/32,N/32): each thread does 4 rows (j = 0, 8, 16, 24).</p>
+<p>tx rightmost → both global accesses coalesced; column read in shared. Block (32,8): 4 rows per thread (j = 0, 8, 16, 24).</p>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="10">
-<h3>10. Reduction (Lecture 8)</h3>
-<pre class="copy-sheet-code">array -&gt; one value; operator associative, commutative, with identity (+: 0, *: 1, max: -inf)
-N elements: log2N steps, N-1 ops; one block N/2 threads (at most 2048 elements)
+<section class="copy-sheet-card wide" data-copy-card="11">
+<h3>11. Reduction (Lecture 8)</h3>
+<pre class="copy-sheet-code">array -&gt; one value; associative, commutative, identity (+:0, *:1, max:-inf); log2N steps, N-1 ops
 Simple: i=2t, stride 1,2,4..; if (t % stride == 0)  -&gt; W = N/64 warps: 6W-1 warp-steps (N=256: 23)
 Convergent: i=t, stride B..1; if (t &lt; stride) -&gt; contiguous, coalesced; last 5 steps 1 warp
 Segmented: N/(2B) blocks, seg = 2*B*blockIdx.x;  coarsening C: N/(C*2B) blocks, serial for first</pre>
+<p>Tree: N values on top; at each level add the pairs, result to the left one. Simple: x[i] += x[i+s], i a multiple of 2s (0+1, 2+3 … → 0+2, 4+6 … → 0+4). Convergent: x[t] += x[t+s], t &lt; s, s = N/2 … 1 (0+4, 1+5 … → 0+2, 1+3 → 0+1). Result x[0]. Shuffle: the same convergent tree inside a warp, o = 16, 8, 4, 2, 1 (5 levels), result in lane 0.</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="11">
-<h3>11. Shared reduction kernel</h3>
+<section class="copy-sheet-card" data-copy-card="12">
+<h3>12. Shared reduction kernel</h3>
 <pre class="copy-sheet-code">__shared__ float input_s[B];
 int seg = 2*B*blockIdx.x;
 int i = seg + threadIdx.x;
@@ -196,53 +205,54 @@ for (int s = B/2; s &gt;= 1; s /= 2) {
 if (t == 0) {
     atomicAdd(out, input_s[0]);
 }</pre>
-<p>One sync at the top of the loop is enough (instead of the midterm's 2). Set out to 0 first. atomicAdd: int, unsigned, float, double (CC 6.0+); faster in shared than in global.</p>
+<p>One sync at the loop top (midterm had 2). Zero out first. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="12">
-<h3>12. Warp shuffle</h3>
+<section class="copy-sheet-card" data-copy-card="13">
+<h3>13. Warp shuffle</h3>
 <pre class="copy-sheet-code">mask: 32 bits, participating lanes
   0xffffffff = all
 __shfl_sync(m,v,src)    from lane src
 __shfl_up_sync(m,v,d)   lane i-d
 __shfl_down_sync(m,v,d) lane i+d
-  (out of range -&gt; its OWN value)
 __shfl_xor_sync(m,v,x)  lane i^x
-__ballot_sync(m,p): bit mask of the
-  lanes where p is true
+__ballot_sync(m,p): mask of lanes with p
 for (int o = 16; o &gt; 0; o /= 2) {
     v += __shfl_down_sync(m, v, o);
 }
 -&gt; 5 steps, result in lane 0; xor -&gt; all</pre>
-<p>Benefit: no shared memory, no __syncthreads, register to register. Block: warp sums → sdata[warpID] → sync → warp 0 shuffle → atomicAdd. Not on old GPUs (before Kepler).</p>
-</section>
-<section class="copy-sheet-card" data-copy-card="13">
-<h3>13. Streams</h3>
-<pre class="copy-sheet-code">cudaMallocHost(&amp;h, b);   // pinned
-cudaStream_t s;
-cudaStreamCreate(&amp;s);
-cudaMemcpyAsync(d, h, b, H2D, s);
-k&lt;&lt;&lt;g, blk, 0, s&gt;&gt;&gt;(...);
-cudaMemcpyAsync(h, d, b, D2H, s);
-cudaStreamSynchronize(s);
-T_serial = H + K + D
-k chunks: h=H/k, c=K/k, d=D/k
-T = h+c+d + (k-1)*max(h,c,d)
-lower bound max(H,K,D)</pre>
-<p>One stream is ordered, different ones overlap. Pageable / cudaMemcpy / default stream → no overlap. No CUDA calls in a callback.</p>
+<p>No shared/__syncthreads needed; not before Kepler. Across warps: each warp's lane 0 → sdata[warpID] → __syncthreads() → warp 0 shuffles those values again → thread 0 atomicAdd.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="14">
-<h3>14. Common traps</h3>
-<pre class="copy-sheet-code">making x the row -&gt; no coalescing
-element count to cudaMalloc (BYTES!)
-forgetting the 2nd __syncthreads()
-a barrier inside if
-pitch is bytes: float* + r*pitch wrong
-shfl_down outside = own value, not 0
-grid-stride: ceil(N/(gx*bx)) passes
-barriers do not stop races -&gt; atomicAdd
-set the atomicAdd output to 0 first
-cudaMemcpy waits for the kernel
-errors: check launch AND sync</pre>
+<h3>14. Streams (streams.cu)</h3>
+<pre class="copy-sheet-code">cudaMallocHost(&amp;h, N*4);   // pinned
+cudaStream_t st[4];
+for (int i = 0; i &lt; 4; i++)
+    cudaStreamCreate(&amp;st[i]);
+for (int c = 0; c &lt; N/CH; c++) {
+    int s = c % 4;         // chunk -&gt; stream
+    int o = c * CH;
+    cudaMemcpyAsync(dI[s], h+o, B, H2D, st[s]);
+    k&lt;&lt;&lt;g, 256, 0, st[s]&gt;&gt;&gt;(dI[s], dO[s]);
+    cudaMemcpyAsync(r+o, dO[s], B, D2H, st[s]);
+}
+cudaDeviceSynchronize();   // all 4 streams</pre>
+<p>Chunk c → stream c % 4; a buffer per stream, safe to reuse because one stream runs in order.</p>
+</section>
+<section class="copy-sheet-card" data-copy-card="15">
+<h3>15. Stream timing, callback, managed</h3>
+<pre class="copy-sheet-code">T_serial = H+K+D, lower bound max(H,K,D)
+k chunks: h=H/k, c=K/k, d=D/k
+T = h+c+d + (k-1)*max(h,c,d)
+e.g. 12/6/12 ms, k=3: 4+2+4+2*4 = 18
+// CPU consumer, queued after D2H:
+cudaLaunchHostFunc(s, fn, &amp;data);
+// ... CPU work independent of the GPU ...
+cudaStreamSynchronize(s); // waits for it too
+// managed: one pointer on CPU and GPU
+cudaMallocManaged(&amp;p, bytes);
+k&lt;&lt;&lt;g, b&gt;&gt;&gt;(p);
+cudaDeviceSynchronize();  // before CPU reads</pre>
+<p>Same stream: in order; different streams overlap. No CUDA calls in a callback; data must live until it ends.</p>
 </section>
 </div>
 <footer class="copy-sheet-foot">2/2 · The exam is entirely CUDA. Good luck!</footer>

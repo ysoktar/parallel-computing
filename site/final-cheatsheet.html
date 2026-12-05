@@ -132,14 +132,23 @@ N=100000, blok 256: son blok
 99840.., 160 = 5*32 -&gt; 0 warp</pre>
 <p>Farklı warp'ların farklı dala gitmesi divergence değil. Kısa dallar predication ile maskelenir.</p>
 </section>
+<section class="copy-sheet-card wide" data-copy-card="8">
+<h3>8. Sık tuzaklar</h3>
+<pre class="copy-sheet-code">x'i satır yapmak -&gt; coalescing biter            grid-stride: ceil(N/(gx*bx)) tur
+cudaMalloc'a eleman sayısı (BAYT!)              bariyer yarışı önlemez -&gt; atomicAdd
+ikinci __syncthreads()'i unutmak                atomicAdd çıktısı önce 0
+if içinde bariyer                               cudaMemcpy kernel'i bekler
+pitch bayt: float* + r*pitch yanlış             hata: launch + sync ikisini kontrol
+shfl_down dışı = kendi değeri, 0 değil          stream: pageable bellek -&gt; örtüşme yok</pre>
+</section>
 </div>
 <footer class="copy-sheet-foot">1/2 · Önce koordinat ve kaynak hesabı, sonra kodu izle.</footer>
 </article>
 <article class="copy-sheet-page" data-sheet="back">
 <header class="copy-sheet-page-head"><strong>ARKA YÜZ · COALESCING, BANK, REDUCTION, SHUFFLE, STREAM</strong><span>BİL 455/533 · Final</span></header>
 <div class="copy-sheet-grid">
-<section class="copy-sheet-card" data-copy-card="8">
-<h3>8. Coalescing (global)</h3>
+<section class="copy-sheet-card" data-copy-card="9">
+<h3>9. Coalescing (global)</h3>
 <pre class="copy-sheet-code">32 B hizalı segment; adres a(t)
 segment = farklı floor(a(t)/32) sayısı
 verim = istenen / (32 * segment)
@@ -152,8 +161,8 @@ pitch = ceil(satırB/256)*256  (BAYT)
 (float*)((char*)p + r*pitch) + c</pre>
 <p>Zaman grafiği: süre ∝ taşınan segment. offsetCopy: offset 8'in katı → 4 seg (1×), diğerleri 5 seg (1,25×); dipler arası periyot × eleman boyu = segment boyu (8 × 4 B = 32 B). strideCopy: süre ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (düzleşir).</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="9">
-<h3>9. Bank conflict, shared transpose</h3>
+<section class="copy-sheet-card" data-copy-card="10">
+<h3>10. Bank conflict, shared transpose</h3>
 <pre class="copy-sheet-code">bank = (bayt/4) % 32 = indeks % 32
 aynı bank: farklı adres conflict, aynı yayın
 s[k*t]: derece = EBOB(k, 32); k tek -&gt; yok
@@ -170,18 +179,18 @@ y = bx*32 + ty;
 #pragma unroll
 for (int j = 0; j &lt; 32; j += 8)
     out[(y+j)*N + x] = tile[tx][ty+j];</pre>
-<p>tx en sağda → okuma da yazma da coalesced; sütun erişimi shared'da. Blok (32,8), grid (N/32,N/32): her thread 4 satır (j = 0, 8, 16, 24).</p>
+<p>tx en sağda → iki global erişim de coalesced; sütun erişimi shared'da. Blok (32,8): her thread 4 satır (j = 0, 8, 16, 24).</p>
 </section>
-<section class="copy-sheet-card wide" data-copy-card="10">
-<h3>10. Reduction (Lecture 8)</h3>
-<pre class="copy-sheet-code">Tanım: dizi -&gt; tek değer; işlem birleşmeli, değişmeli, birim elemanlı (+: 0, *: 1, max: -inf)
-N eleman: log2N adım, N-1 işlem; tek blok N/2 thread (en fazla 2048 eleman)
+<section class="copy-sheet-card wide" data-copy-card="11">
+<h3>11. Reduction (Lecture 8)</h3>
+<pre class="copy-sheet-code">Tanım: dizi-&gt;tek değer; birleşmeli, değişmeli, birimli (+:0 *:1 max:-inf); log2N adım, N-1 işlem
 Simple: i=2t, stride 1,2,4..; if (t % stride == 0)  -&gt; W = N/64 warp: 6W-1 warp-adımı (N=256: 23)
 Convergent: i=t, stride B..1; if (t &lt; stride) -&gt; aktifler ardışık, coalesced; son 5 adım 1 warp
 Segment: N/(2B) blok, seg = 2*B*blockIdx.x;  coarsening C: N/(C*2B) blok, önce seri for</pre>
+<p>Ağaç: üstte N değer; her seviyede çiftleri topla, sonuç soldakine. Simple: x[i] += x[i+s], i 2s'nin katı (0+1, 2+3 … → 0+2, 4+6 … → 0+4). Convergent: x[t] += x[t+s], t &lt; s, s = N/2 … 1 (0+4, 1+5 … → 0+2, 1+3 → 0+1). Sonuç x[0]. Shuffle: aynı convergent ağaç warp içinde, o = 16, 8, 4, 2, 1 (5 seviye), sonuç lane 0.</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="11">
-<h3>11. Shared reduction kernel</h3>
+<section class="copy-sheet-card" data-copy-card="12">
+<h3>12. Shared reduction kernel</h3>
 <pre class="copy-sheet-code">__shared__ float input_s[B];
 int seg = 2*B*blockIdx.x;
 int i = seg + threadIdx.x;
@@ -196,53 +205,54 @@ for (int s = B/2; s &gt;= 1; s /= 2) {
 if (t == 0) {
     atomicAdd(out, input_s[0]);
 }</pre>
-<p>Döngü başında tek sync yeter (vizedeki 2 yerine). out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+); shared'da global'den hızlı.</p>
+<p>Döngü başında tek sync yeter (vizede 2). out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
 </section>
-<section class="copy-sheet-card" data-copy-card="12">
-<h3>12. Warp shuffle</h3>
+<section class="copy-sheet-card" data-copy-card="13">
+<h3>13. Warp shuffle</h3>
 <pre class="copy-sheet-code">mask: 32 bit, katılan lane'ler
   0xffffffff = hepsi
 __shfl_sync(m,v,src)    src lane'den
 __shfl_up_sync(m,v,d)   lane i-d
 __shfl_down_sync(m,v,d) lane i+d
-  (aralık dışı -&gt; KENDİ değeri)
 __shfl_xor_sync(m,v,x)  lane i^x
-__ballot_sync(m,p): p doğru lane'lerin
-  bit maskesi
+__ballot_sync(m,p): p doğru lane maskesi
 for (int o = 16; o &gt; 0; o /= 2) {
     v += __shfl_down_sync(m, v, o);
 }
 -&gt; 5 adım, sonuç lane 0; xor -&gt; herkes</pre>
-<p>Faydası: shared memory ve __syncthreads gerekmez, register'dan register'a. Blok: warp toplamı → sdata[warpID] → sync → warp 0 shuffle → atomicAdd. Eski GPU'larda (Kepler öncesi) yok.</p>
-</section>
-<section class="copy-sheet-card" data-copy-card="13">
-<h3>13. Stream'ler</h3>
-<pre class="copy-sheet-code">cudaMallocHost(&amp;h, b);   // pinned
-cudaStream_t s;
-cudaStreamCreate(&amp;s);
-cudaMemcpyAsync(d, h, b, H2D, s);
-k&lt;&lt;&lt;g, blk, 0, s&gt;&gt;&gt;(...);
-cudaMemcpyAsync(h, d, b, D2H, s);
-cudaStreamSynchronize(s);
-T_seri = H + K + D
-k parça: h=H/k, c=K/k, d=D/k
-T = h+c+d + (k-1)*max(h,c,d)
-alt sınır max(H,K,D)</pre>
-<p>Aynı stream sıralı, farklılar örtüşür. Pageable / cudaMemcpy / default stream → örtüşme yok. Callback'te CUDA çağrısı yok.</p>
+<p>Shared/__syncthreads gerekmez; Kepler öncesi yok. Warp'lar arası: her warp'ın lane 0'ı → sdata[warpID] → __syncthreads() → warp 0 bu değerleri yine shuffle ile toplar → thread 0 atomicAdd.</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="14">
-<h3>14. Sık tuzaklar</h3>
-<pre class="copy-sheet-code">x'i satır yapmak -&gt; coalescing biter
-cudaMalloc'a eleman sayısı (BAYT!)
-ikinci __syncthreads()'i unutmak
-if içinde bariyer
-pitch bayt: float* + r*pitch yanlış
-shfl_down dışı = kendi değeri, 0 değil
-grid-stride: ceil(N/(gx*bx)) tur
-bariyer yarışı önlemez -&gt; atomicAdd
-atomicAdd çıktısı önce 0
-cudaMemcpy kernel'i bekler
-hata: launch + sync ikisini kontrol</pre>
+<h3>14. Stream'ler (streams.cu)</h3>
+<pre class="copy-sheet-code">cudaMallocHost(&amp;h, N*4);   // pinned
+cudaStream_t st[4];
+for (int i = 0; i &lt; 4; i++)
+    cudaStreamCreate(&amp;st[i]);
+for (int c = 0; c &lt; N/CH; c++) {
+    int s = c % 4;         // parça -&gt; stream
+    int o = c * CH;
+    cudaMemcpyAsync(dI[s], h+o, B, H2D, st[s]);
+    k&lt;&lt;&lt;g, 256, 0, st[s]&gt;&gt;&gt;(dI[s], dO[s]);
+    cudaMemcpyAsync(r+o, dO[s], B, D2H, st[s]);
+}
+cudaDeviceSynchronize();   // 4 stream de biter</pre>
+<p>Parça c → stream c % 4; stream başına tampon, aynı stream sıralı olduğu için tekrar kullanım güvenli.</p>
+</section>
+<section class="copy-sheet-card" data-copy-card="15">
+<h3>15. Stream zamanı, callback, managed</h3>
+<pre class="copy-sheet-code">T_seri = H+K+D, alt sınır max(H,K,D)
+k parça: h=H/k, c=K/k, d=D/k
+T = h+c+d + (k-1)*max(h,c,d)
+ör. 12/6/12 ms, k=3: 4+2+4+2*4 = 18
+// CPU tüketici, D2H'den sonra sırada:
+cudaLaunchHostFunc(s, fn, &amp;data);
+// ... GPU'dan bağımsız CPU işi ...
+cudaStreamSynchronize(s); // callback da biter
+// managed: CPU ve GPU'da tek pointer
+cudaMallocManaged(&amp;p, bytes);
+k&lt;&lt;&lt;g, b&gt;&gt;&gt;(p);
+cudaDeviceSynchronize();  // CPU okumadan önce</pre>
+<p>Aynı stream sıralı, farklılar örtüşür. Callback'te CUDA çağrısı yok; data callback bitene kadar yaşamalı.</p>
 </section>
 </div>
 <footer class="copy-sheet-foot">2/2 · Sınav tamamen CUDA. Başarılar!</footer>
