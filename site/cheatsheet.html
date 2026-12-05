@@ -43,6 +43,7 @@ id2D = threadIdx.y * blockDim.x + threadIdx.x
 warp = id2D/32 ; lane = id2D%32
 id3D = tz*bdx*bdy + ty*bdx + tx
 grid = ((W+bx-1)/bx, (H+by-1)/by)
+her eksen ceil(veri/blok): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
 warp=32 thread ; block&lt;=1024 thread</pre>
 <p>H=satır, W=sütun sayısı; tx=threadIdx.x, ty=threadIdx.y; bx=blockDim.x, by=blockDim.y; blockIdx=blok koordinatı, blockDim=bloktaki thread boyutları. warp=32 thread, lane=warp içi sıra (0–31). Tamsayı bölme ve sınır kontrolü.</p>
 </section>

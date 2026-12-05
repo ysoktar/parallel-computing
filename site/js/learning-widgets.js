@@ -349,13 +349,16 @@ function mountTile(root){
  const s={phase:0,pinned:{r:1,c:6},hover:null,role:null,hoverGrace:createHoverGrace()};
  const selector=options(lang("Faz","Phase"),[[0,"0"],[1,"1"]],0,v=>{s.phase=Number(v);render();});
  p.controls.append(selector.el);
- const panels=elt("div","learning-matrices");p.figure.append(panels);
+ // Classic matmul layout: N above P (same columns), M left of P (same rows); the empty corner explains how to read it.
+ const panels=elt("div","learning-matrices learning-matmul");p.figure.append(panels);
+ panels.append(elt("p","learning-matmul-key",lang("P = M × N. P[r][c] için M'nin r. satırı ile N'nin c. sütunu çarpılıp toplanır: M solda P ile aynı satırlarda, N yukarıda P ile aynı sütunlarda.",
+   "P = M × N. P[r][c] multiplies row r of M by column c of N: M sits left of P on the same rows, N above P on the same columns.")));
  const matrices={};
  p.onCode(v=>{s.role=v;render();});
  function hover(r,c,axis){s.hover={r:r??s.pinned.r,c:c??s.pinned.c,axis};render();}
  function clear(){s.hover=null;render();}
  for(const type of ["M","N","P"]){
-  const host=elt("div","learning-tile-matrix");
+  const host=elt("div",`learning-tile-matrix is-${type}`);
   host.append(elt("strong","learning-matrix-name",type));
   matrices[type]=matrix(host,8,8,
     type==="P"?{preview:hover,clear,pick:(r,c)=>{s.pinned={r,c};render();},

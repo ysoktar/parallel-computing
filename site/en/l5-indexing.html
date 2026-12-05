@@ -69,6 +69,20 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 row = blockIdx.y · blockDim.y + threadIdx.y
 if (row &lt; height &amp;&amp; col &lt; width)  A[row·width + col] = …</div>
 <p><strong>Why the bounds check?</strong> The number of blocks is rounded up: 1000 elements with 256-thread blocks launch <code>(1000 + 255)/256 = 4</code> blocks = 1024 threads. The last 24 threads have no element; without the <code>if</code> they write outside the array.</p>
+<div class="callout key" data-label="How many blocks? The same rule in 1D, 2D, 3D">
+<p>The grid size is computed <strong>separately on each axis</strong>: the data length on that axis ÷ the block's size on that axis, <strong>rounded up</strong>. In integer division ⌈a/b⌉ = <code>(a + b − 1) / b</code>: adding b − 1 produces one more block whenever there is a remainder.</p>
+<div class="formula-box">1D: dim3 block(256);         dim3 grid((n + 255) / 256);
+2D: dim3 block(bx, by);      dim3 grid((W + bx - 1) / bx, (H + by - 1) / by);
+3D: dim3 block(bx, by, bz);  dim3 grid((W + bx - 1) / bx, (H + by - 1) / by, (D + bz - 1) / bz);
+W = 1000, bx = 16: (1000 + 15) / 16 = 63 blocks (62.5 → 63);  with 1000 / 16 = 62 the last 8 columns would be skipped</div>
+<p>Some examples look different, but the rule is the same; the divisor is always <strong>the number of elements one block covers</strong>:</p>
+<ul>
+<li><code>width / TILE_WIDTH</code> (matrix multiplication): the data is assumed to <strong>divide exactly</strong> by the block size (width a multiple of 16), so no rounding is needed. If it does not, the edges are skipped; then round up and add a bounds check.</li>
+<li><code>&lt;&lt;&lt;1, N&gt;&gt;&gt;</code>, <code>gridDim(1, 1)</code>: all the data fits in one block (≤ 1024 threads), so the grid is a single block.</li>
+<li><code>n / (2 · BLOCK_DIM)</code> (reduction): each thread adds 2 elements, so one block covers 2 · 512 = 1024 elements; the divisor is elements per block, not threads per block.</li>
+<li><code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code> (warp shuffle): a fixed grid plus a grid-stride loop; the thread count does not depend on the data, and each thread handles several elements with <code>i += gridDim.x · blockDim.x</code>.</li>
+</ul>
+</div>
 <figure class="memmap" role="img" aria-label="Diagram of the 2D index calculation in the grid and block">
 <p class="fig-label"><span>Diagram</span> Which element a thread handles in a 2D grid</p>
 <p class="fig-how">The big rectangle is all the data (96 rows × 24 columns); each box is a block (8 × 32 threads). The index calculation is on the right.</p>

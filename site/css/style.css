@@ -1028,6 +1028,19 @@ pre.learning-code code { display:block; min-width:max-content; padding:0; }
 .learning-matrices { display:flex; flex-wrap:wrap; gap:12px; }
 .learning-matrices .learning-axis,.learning-matrices .learning-cell { width:25px; min-width:25px; height:25px; font-size:.61rem; }
 .learning-matrix-name { display:block; margin-bottom:4px; }
+.learning-matrices.learning-matmul { display:grid; grid-template-columns:repeat(2,max-content); grid-template-areas:"key n" "m p";
+  gap:14px 18px; align-items:end; justify-content:start; }
+.learning-matmul .is-M { grid-area:m; align-self:start; }
+.learning-matmul .is-N { grid-area:n; }
+.learning-matmul .is-P { grid-area:p; align-self:start; }
+/* M, N, P in the 2 × 2 matmul layout need the full width: the code panel goes below the figure */
+.learning-layout:has(.learning-matmul) { grid-template-columns:minmax(0,1fr); }
+.learning-layout:has(.learning-matmul) .learning-source { position:static; }
+.learning-matmul .learning-scroll-hint { display:none; }
+.learning-matmul-key { grid-area:key; align-self:center; max-width:250px; margin:0; font-size:.82rem; color:var(--text-2); }
+@media (max-width: 640px) {
+  .learning-matrices.learning-matmul { grid-template-columns:max-content; grid-template-areas:"key" "n" "m" "p"; }
+}
 .learning-guess { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-top:12px; }
 .learning-guess label { font-size:.78rem; display:flex; flex-direction:column; }
 .learning-guess input { width:7em; }
