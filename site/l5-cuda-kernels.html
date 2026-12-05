@@ -39,11 +39,16 @@ for (int i = 0; i < N; i++)
     C[i] = A[i] + B[i];
 </pre>
 <pre class="code" data-run="simple_add.cu" data-title="CUDA: döngü kayboldu, i = thread numarası">
+// Host: kernel'i başlatan kod
+dim3 numBlocks(1);        // gridDim  = (1, 1, 1): 1 blok
+dim3 threadsPerBlock(N);  // blockDim = (N, 1, 1): N thread
+VecAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// Kernel (device):
 __global__ void VecAdd(float* A, float* B, float* C) {
     int i = threadIdx.x;
     C[i] = A[i] + B[i];
 }
-// VecAdd<<<1, N>>>(A, B, C);   // 1 blok, N thread
 </pre>
 </div>
 <div class="two-col">
@@ -53,12 +58,16 @@ for (int i = 0; i < N; i++)
         C[i*N + j] = A[i*N + j] + B[i*N + j];
 </pre>
 <pre class="code" data-run="simple_add.cu" data-title="CUDA: 2D blok, lineer indeks">
+// Host: kernel'i başlatan kod
+dim3 numBlocks(1);           // gridDim  = (1, 1, 1): 1 blok
+dim3 threadsPerBlock(N, N);  // blockDim = (N, N, 1): N·N thread
+MatAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// Kernel (device):
 __global__ void MatAdd(float* A, float* B, float* C) {
     const int i = threadIdx.y * blockDim.x + threadIdx.x;
     C[i] = A[i] + B[i];
 }
-// dim3 threadsPerBlock(N, N);
-// MatAdd<<<1, threadsPerBlock>>>(A, B, C);
 </pre>
 </div>
 
@@ -93,7 +102,7 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
     // 3. kernel'i başlat
     dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);
     dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);
-    MatMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
+    MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
     // 4. sonucu host'a geri kopyala
     cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost);
     // 5. cihaz belleğini serbest bırak
@@ -183,6 +192,11 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 <p>Niteleyici yazılmazsa fonksiyon <code>__host__</code> sayılır. <code>__global__</code> kernel demektir, <code>void</code> döner.</p>
 <div class="two-col">
 <pre class="code" data-run="matmul_single.cu" data-title="Tek bloklu ilk versiyon (slayt 23)">
+// Host: kernel'i başlatan kod
+dim3 blockDim(width, width); dim3 gridDim(1, 1);  // tek blok, width × width thread
+MatMulKernel&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
 __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     int tx = threadIdx.x;

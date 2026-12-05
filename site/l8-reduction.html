@@ -45,6 +45,12 @@ ortalama paralellik = (N − 1) / log2(N)</div>
 
 <h2>Basit kernel ve control divergence</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: SimpleSumReductionKernel (tek blok, N/2 thread)">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): tek blok, 1024 eleman
+SimpleSumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SimpleSumReductionKernel(float* input, float* output) {
     unsigned int i = 2 * threadIdx.x;                // thread t, 2t konumunun sahibi
     for (unsigned int stride = 1; stride &lt;= blockDim.x; stride *= 2) {
@@ -77,6 +83,12 @@ __global__ void SimpleSumReductionKernel(float* input, float* output) {
 
 <h2>Convergent kernel: stride küçülerek</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: ConvergentSumReductionKernel">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): tek blok, 1024 eleman
+ConvergentSumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void ConvergentSumReductionKernel(float* input, float* output) {
     unsigned int i = threadIdx.x;                    // thread t, ilk yarıdaki t konumunun sahibi
     for (unsigned int stride = blockDim.x; stride &gt;= 1; stride /= 2) {
@@ -298,6 +310,12 @@ __global__ void ConvergentSumReductionKernel(float* input, float* output) {
 
 <h2>Shared memory ile global erişimi azaltmak</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: SharedMemorySumReductionKernel">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK_DIM);  // blockDim = (512, 1, 1)
+dim3 oneBlock(1);       // gridDim  = (1, 1, 1): tek blok, 1024 eleman
+SharedMemorySumReductionKernel&lt;&lt;&lt;oneBlock, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SharedMemorySumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int t = threadIdx.x;
@@ -322,6 +340,12 @@ __global__ void SharedMemorySumReductionKernel(float* input, float* output) {
 
 <h2>Her uzunluk için: segment + atomicAdd</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: SegmentedSumReductionKernel">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK_DIM);              // blockDim = (512, 1, 1)
+dim3 segGrid(n / (2 * BLOCK_DIM));  // gridDim = n / 1024: her 1024 elemanlık segmente bir blok
+SegmentedSumReductionKernel&lt;&lt;&lt;segGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void SegmentedSumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int segment = 2 * blockDim.x * blockIdx.x;  // bu bloğun segmentinin başı
@@ -347,6 +371,12 @@ __global__ void SegmentedSumReductionKernel(float* input, float* output) {
 
 <h2>Thread coarsening</h2>
 <pre class="code" data-run="reduction.cu" data-title="Slayt: CoarsenedSumReductionKernel">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK_DIM);                                 // blockDim = (512, 1, 1)
+dim3 coarseGrid(n / (COARSE_FACTOR * 2 * BLOCK_DIM));  // gridDim = n / 2048: her 2048 elemana bir blok
+CoarsenedSumReductionKernel&lt;&lt;&lt;coarseGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+// Kernel (device):
 __global__ void CoarsenedSumReductionKernel(float* input, float* output) {
     __shared__ float input_s[BLOCK_DIM];
     unsigned int segment = COARSE_FACTOR * 2 * blockDim.x * blockIdx.x;

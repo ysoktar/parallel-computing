@@ -31,11 +31,15 @@ int main() {
     cudaExtent extent = make_cudaExtent(width * sizeof(float), height, depth);   // width in BYTES
     cudaPitchedPtr devPitchedPtr;
     cudaMalloc3D(&devPitchedPtr, extent);
-    MyKernel<<<100, 512>>>(devPitchedPtr, width, height, depth);
+    dim3 grid(100);                  // gridDim  = (100, 1, 1)
+    dim3 block(512);                 // blockDim = (512, 1, 1)
+    MyKernel<<<grid, block>>>(devPitchedPtr, width, height, depth);
     printf("row width %zu B → pitch %zu B, slice pitch %zu B\n",
            width * sizeof(float), devPitchedPtr.pitch, devPitchedPtr.pitch * height);
 
-    fill<<<depth, height>>>(devPitchedPtr, width, height, depth);
+    dim3 fillGrid(depth);            // one block per z slice
+    dim3 fillBlock(height);          // one thread per row y
+    fill<<<fillGrid, fillBlock>>>(devPitchedPtr, width, height, depth);
     // read element (x=3, y=4, z=5) back: expect 100*5 + 4 = 504
     char* base = (char*)devPitchedPtr.ptr;
     size_t offset = 5 * devPitchedPtr.pitch * height + 4 * devPitchedPtr.pitch + 3 * sizeof(float);

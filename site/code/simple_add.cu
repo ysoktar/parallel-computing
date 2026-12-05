@@ -36,7 +36,11 @@ int main() {
     CHECK(cudaMemcpy(A, hA, NN * sizeof(float), cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(B, hB, NN * sizeof(float), cudaMemcpyHostToDevice));
 
-    VecAdd<<<1, N>>>(A, B, C);
+    {
+        dim3 numBlocks(1);           // gridDim  = (1, 1, 1)
+        dim3 threadsPerBlock(N);     // blockDim = (N, 1, 1): N threads
+        VecAdd<<<numBlocks, threadsPerBlock>>>(A, B, C);
+    }
     CHECK(cudaGetLastError());
     CHECK(cudaMemcpy(hC, C, N * sizeof(float), cudaMemcpyDeviceToHost));
     printf("VecAdd, first %d elements:", N);
@@ -44,8 +48,9 @@ int main() {
         printf(" %g", hC[i]);
     printf("\n");
 
-    dim3 threadsPerBlock(N, N);
-    MatAdd<<<1, threadsPerBlock>>>(A, B, C);
+    dim3 numBlocks(1);               // gridDim  = (1, 1, 1)
+    dim3 threadsPerBlock(N, N);      // blockDim = (N, N, 1): N·N threads
+    MatAdd<<<numBlocks, threadsPerBlock>>>(A, B, C);
     CHECK(cudaGetLastError());
     CHECK(cudaMemcpy(hC, C, NN * sizeof(float), cudaMemcpyDeviceToHost));
     printf("MatAdd %dx%d:\n", N, N);

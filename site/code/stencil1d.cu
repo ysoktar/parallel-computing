@@ -42,8 +42,10 @@ int main() {
     cudaMalloc((void**)&out1, sizeof h);
     cudaMalloc((void**)&out2, sizeof h);
     cudaMemcpy(in, h, sizeof h, cudaMemcpyHostToDevice);
-    stencilNaive<<<(n + BLOCK - 1) / BLOCK, BLOCK>>>(in, out1, n);
-    stencilShared<<<(n + BLOCK - 1) / BLOCK, BLOCK>>>(in, out2, n);
+    dim3 block(BLOCK);                      // blockDim = (256, 1, 1)
+    dim3 grid((n + BLOCK - 1) / BLOCK);     // gridDim  = (4, 1, 1) for n = 1000
+    stencilNaive<<<grid, block>>>(in, out1, n);
+    stencilShared<<<grid, block>>>(in, out2, n);
     cudaMemcpy(a, out1, sizeof a, cudaMemcpyDeviceToHost);
     cudaMemcpy(b, out2, sizeof b, cudaMemcpyDeviceToHost);
     int bad = 0;

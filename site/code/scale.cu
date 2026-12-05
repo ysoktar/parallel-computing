@@ -19,7 +19,9 @@ int main(int argc, char** argv) {
     float* d;
     cudaMalloc((void**)&d, n * sizeof(float));
     cudaMemcpy(d, h, n * sizeof(float), cudaMemcpyHostToDevice);
-    scale<<<(n + 255) / 256, 256>>>(d, 2.0f, n);
+    dim3 block(256);                 // blockDim = (256, 1, 1)
+    dim3 grid((n + 255) / 256);      // gridDim  = (4, 1, 1) for n = 1000
+    scale<<<grid, block>>>(d, 2.0f, n);
     cudaMemcpy(h, d, n * sizeof(float), cudaMemcpyDeviceToHost);
     cudaFree(d);
 

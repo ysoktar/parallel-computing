@@ -92,11 +92,15 @@ __global__ void CoarsenedSumReductionKernel(float* input, float* output) {
 float run(int which, const float* h, int n, float* d_in, float* d_out) {
     cudaMemcpy(d_in, h, n * sizeof(float), cudaMemcpyHostToDevice);   // the in-place kernels overwrite the input
     cudaMemset(d_out, 0, sizeof(float));
-    if (which == 0) SimpleSumReductionKernel<<<1, BLOCK_DIM>>>(d_in, d_out);
-    if (which == 1) ConvergentSumReductionKernel<<<1, BLOCK_DIM>>>(d_in, d_out);
-    if (which == 2) SharedMemorySumReductionKernel<<<1, BLOCK_DIM>>>(d_in, d_out);
-    if (which == 3) SegmentedSumReductionKernel<<<n / (2 * BLOCK_DIM), BLOCK_DIM>>>(d_in, d_out);
-    if (which == 4) CoarsenedSumReductionKernel<<<n / (COARSE_FACTOR * 2 * BLOCK_DIM), BLOCK_DIM>>>(d_in, d_out);
+    dim3 block(BLOCK_DIM);                                  // blockDim = (512, 1, 1)
+    dim3 oneBlock(1);                                       // gridDim  = (1, 1, 1): one block, 1024 elements
+    dim3 segGrid(n / (2 * BLOCK_DIM));                      // one block per 1024-element segment
+    dim3 coarseGrid(n / (COARSE_FACTOR * 2 * BLOCK_DIM));   // one block per 2048 elements
+    if (which == 0) SimpleSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    if (which == 1) ConvergentSumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    if (which == 2) SharedMemorySumReductionKernel<<<oneBlock, block>>>(d_in, d_out);
+    if (which == 3) SegmentedSumReductionKernel<<<segGrid, block>>>(d_in, d_out);
+    if (which == 4) CoarsenedSumReductionKernel<<<coarseGrid, block>>>(d_in, d_out);
     float r;
     cudaMemcpy(&r, d_out, sizeof(float), cudaMemcpyDeviceToHost);
     return r;

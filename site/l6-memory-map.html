@@ -97,6 +97,12 @@
 <h3>Bir kernel, bütün bellekler</h3>
 <p>Aşağıdaki kernel'de her değişkenin hangi bellekte durduğu yorumlarda yazıyor. Kodu okurken her satırda "bu veri nerede, kim görüyor?" diye sorun.</p>
 <pre class="code" data-run="memory_tour.cu" data-title="Bellek turu">
+// Host: kernel'i başlatan kod
+dim3 block(256);             // blockDim = (256, 1, 1)
+dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1), n = 1000 için
+tour&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out, n, k);
+
+// Kernel (device):
 __constant__ float coef[4];                     // CONSTANT: tüm grid görür, sadece host yazar
 __device__ float total;                         // GLOBAL: tüm grid + host
 

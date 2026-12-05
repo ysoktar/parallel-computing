@@ -55,6 +55,12 @@
 <h3>Thread divergence: how does a warp run an <code>if/else</code>?</h3>
 <p>The 32 threads of a warp execute <strong>one instruction</strong> at a time. If threads take different paths at an <code>if</code> (divergence), the warp runs the two paths <strong>one after the other</strong>: first the <code>if</code> branch (the others wait, masked off), then the <code>else</code> branch. The time is the sum of both branches.</p>
 <pre class="code" data-run="divergence.cu">
+// Host: the code that launches the kernel
+dim3 block(256);     // blockDim = (256, 1, 1)
+dim3 grid(n / 256);  // gridDim  = (n / 256, 1, 1)
+divergent&lt;&lt;&lt;grid, block&gt;&gt;&gt;(a);
+
+// Kernel (device):
 __global__ void divergent(float* a) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (threadIdx.x % 2 == 0)      // even and odd threads are in the SAME warp → both branches in turn

@@ -37,7 +37,9 @@ int main(int argc, char** argv) {
     cudaMalloc((void**)&in, sizeof h);
     cudaMalloc((void**)&out, sizeof r);
     cudaMemcpy(in, h, sizeof h, cudaMemcpyHostToDevice);
-    tour<<<(n + 255) / 256, 256>>>(in, out, n, k);
+    dim3 block(256);                 // blockDim = (256, 1, 1)
+    dim3 grid((n + 255) / 256);      // gridDim  = (4, 1, 1)
+    tour<<<grid, block>>>(in, out, n, k);
     cudaMemcpy(r, out, sizeof r, cudaMemcpyDeviceToHost);
     float t;
     cudaMemcpyFromSymbol(&t, total, sizeof t);  // read a __device__ variable back to the host

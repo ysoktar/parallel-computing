@@ -101,6 +101,12 @@ __shared__ float tile[...];      // → shared/blok
 <h2>4 · Kernel'i shared memory ile yeniden yazmak</h2>
 <p>Tarif: (1) hangi global veriyi bloktaki thread'lerin <em>tekrar tekrar</em> okuduğunu bul; (2) o bölgeyi (gerekirse halo ile) işbirliğiyle shared'a <strong>bir kez</strong> yükle, sınır dışına 0; (3) <code>__syncthreads()</code> (herkes ulaşmalı, erken return yok); (4) hesabı shared'dan yap; (5) karo bir döngüde yeniden yükleniyorsa hesaptan sonra ikinci bariyer. Avantajı sayıyla göster: global okuma/çıktı önce ve sonra.</p>
 <pre class="code" data-run="stencil1d.cu" data-title="1D stencil (R = 3): shared memory sürümü">
+// Host: kernel'i başlatan kod
+dim3 block(BLOCK);                   // blockDim = (256, 1, 1)
+dim3 grid((n + BLOCK - 1) / BLOCK);  // gridDim  = (4, 1, 1), n = 1000 için
+stencilShared&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out2, n);
+
+// Kernel (device):
 __global__ void stencilShared(const float* in, float* out, int n) {
     __shared__ float s[BLOCK + 2 * R];
     int g = blockIdx.x * blockDim.x + threadIdx.x;   // global indeks

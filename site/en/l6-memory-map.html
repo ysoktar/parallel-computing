@@ -97,6 +97,12 @@
 <h3>One kernel, every memory</h3>
 <p>In the kernel below the comments say which memory each variable lives in. While reading, ask on every line "where is this data, who sees it?".</p>
 <pre class="code" data-run="memory_tour.cu" data-title="A memory tour">
+// Host: the code that launches the kernel
+dim3 block(256);             // blockDim = (256, 1, 1)
+dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1) for n = 1000
+tour&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out, n, k);
+
+// Kernel (device):
 __constant__ float coef[4];                     // CONSTANT: the whole grid sees it, only the host writes
 __device__ float total;                         // GLOBAL: the whole grid + the host
 
