@@ -1064,8 +1064,23 @@ pre.learning-code code { display:block; min-width:max-content; padding:0; }
 .learning-lanes { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; max-width:420px; }
 .learning-lane { min-width:0; padding:6px 1px; border:1px solid var(--border); border-radius:4px;
   cursor:pointer; background:var(--surface-3); color:var(--text); font:.76rem var(--mono); }
-.learning-lane.is-same-segment { border-color:var(--s1); background:color-mix(in srgb,var(--s1) 22%,var(--surface-2)); }
-.learning-lane.is-active { background:var(--accent); color:var(--accent-ink); }
+.learning-lane { --seg:var(--s1); display:flex; flex-direction:column; align-items:center; gap:1px;
+  border-color:color-mix(in srgb,var(--seg) 70%,var(--border)); background:color-mix(in srgb,var(--seg) 16%,var(--surface-2)); }
+.learning-lane-n { font-weight:700; }
+.learning-lane-e { font-size:.62rem; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.learning-lane.is-same-segment { border-width:2px; }
+.learning-lane.is-active { background:var(--seg); color:#fff; }
+.learning-lane.is-active .learning-lane-e { color:#fff; }
+.learning-cap { margin:.6rem 0 .3rem; font-size:.82rem; color:var(--text-2); }
+.learning-mem { display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:640px; }
+.learning-mem-gap { color:var(--text-2); font-weight:700; padding:0 2px; }
+.learning-seg { --seg:var(--s1); border:1px solid color-mix(in srgb,var(--seg) 70%,var(--border)); border-radius:5px; padding:3px 4px 4px; background:var(--surface-2); }
+.learning-seg.is-same-segment { border-width:2px; box-shadow:0 0 0 2px color-mix(in srgb,var(--seg) 25%,transparent); }
+.learning-seg-h { display:block; font:.62rem var(--mono); color:var(--text-2); margin-bottom:2px; white-space:nowrap; }
+.learning-slots { display:grid; grid-template-columns:repeat(8,15px); gap:2px; }
+.learning-slot { height:15px; border:1px dashed var(--border); border-radius:2px; font:.55rem/15px var(--mono); text-align:center; color:#fff; }
+.learning-slot.is-used { border-style:solid; border-color:var(--seg); background:var(--seg); }
+.learning-slot.is-active { outline:2px solid var(--text); outline-offset:1px; }
 .learning-lane.is-pinned { outline:2px solid var(--critical); outline-offset:1px; }
 @media(max-width:1050px) { .learning-layout { grid-template-columns:minmax(0,1fr); }
   .learning-source { position:static; } }
