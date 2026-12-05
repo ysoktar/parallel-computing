@@ -28,7 +28,7 @@
 </ul>
 <h3>Common mistakes</h3>
 <ul>
-  <li>Mixing up <code>blockDim</code> (threads per block) and <code>gridDim</code> (blocks per grid).</li>
+  <li>Mixing up <code>blockDim</code> (threads per block) and <code>gridDim</code> (blocks per grid). <code>blockDim</code> is the size of one block (how many threads it holds), <code>gridDim</code> the size of the grid (how many blocks it holds). With <code>kernel&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;</code> and n = 1000, <code>gridDim.x = 4</code> and <code>blockDim.x = 256</code>: 4 blocks × 256 threads. The index formula uses blockDim (<code>blockIdx.x · blockDim.x + threadIdx.x</code>: skip the threads of the earlier blocks), not gridDim; gridDim only comes in when you need the total number of threads (<code>gridDim.x · blockDim.x</code>, e.g. a grid-stride loop). Diagram: <a href="l4-hierarchy.html#thread-hierarchy">4.2 Thread hierarchy</a>.</li>
   <li>Thinking a warp can span two blocks: warps are always inside one block; a 48-thread block = 2 warps (the second half full).</li>
   <li>Assuming block 0 runs before block 1.</li>
   <li>Expecting CPU and GPU results to match bit for bit (different summation order).</li>

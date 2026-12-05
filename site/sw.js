@@ -4,10 +4,41 @@
 const VERSION = "dev";
 const FILES = [];
 const CACHE = "parallel-" + VERSION;
+const NET_WAIT = 3500;   // ms a page may wait for the network before the saved copy is shown (slow or flaky mobile data)
+
+// Download the files one by one (not cache.addAll, which throws everything away when a single request fails on a
+// shaky connection); a second pass retries what failed. Reports progress to open pages.
+async function fill(cache, report) {
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  const todo = FILES.filter((f) => !have.has(new URL(f, self.location).href));
+  let done = FILES.length - todo.length;
+  for (let pass = 0; pass < 2 && todo.length; pass++) {
+    for (const f of [...todo]) {
+      try {
+        const res = await fetch(f, { cache: "reload" });
+        if (!res.ok) continue;
+        await cache.put(f, res);
+        todo.splice(todo.indexOf(f), 1);
+        done++;
+        if (report && (done % 8 === 0 || done === FILES.length)) report(done);
+      } catch { /* offline or dropped: retried in the next pass or on the next visit */ }
+    }
+  }
+  return { done, total: FILES.length };
+}
+
+async function broadcast(msg) {
+  for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(msg);
+}
 
 self.addEventListener("install", (event) => {
-  // Download every page, script, style, image and program once, so the whole site works without a connection.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const r = await fill(cache, (done) => broadcast({ type: "progress", done, total: FILES.length }));
+    // Activate only a complete copy, so an older complete copy is never replaced by a partial one.
+    if (r.done < r.total) throw new Error(`offline copy incomplete: ${r.done}/${r.total}`);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -17,21 +48,54 @@ self.addEventListener("activate", (event) => {
     .then(() => self.clients.claim()));
 });
 
+// Pages ask how much of the site is saved, or ask to download what is missing.
+self.addEventListener("message", (event) => {
+  const type = event.data && event.data.type;
+  if (type !== "status" && type !== "fill") return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const r = type === "fill"
+      ? await fill(cache, (done) => broadcast({ type: "progress", done, total: FILES.length }))
+      : { done: FILES.filter(Boolean).length - (await missing(cache)), total: FILES.length };
+    await broadcast({ type: "status", ...r, version: VERSION });
+  })());
+});
+
+async function missing(cache) {
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  return FILES.filter((f) => !have.has(new URL(f, self.location).href)).length;
+}
+
+// The saved copy of a page: exact URL, then a folder's index.html (en/ → en/index.html), then the home page.
+async function savedPage(cache, req) {
+  const url = new URL(req.url);
+  url.hash = "";
+  return (await cache.match(url.href, { ignoreSearch: true }))
+    || (url.pathname.endsWith("/") ? await cache.match(url.href + "index.html", { ignoreSearch: true }) : undefined)
+    || (await cache.match(url.href + "/index.html", { ignoreSearch: true }))
+    || (await cache.match(new URL("index.html", self.location).href));
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;   // e.g. the local code runner
-  const isPage = req.mode === "navigate";
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (isPage) {
-      // Pages: try the network first (fresh content when online), fall back to the saved copy.
-      try {
-        const res = await fetch(req);
-        if (res.ok) cache.put(req, res.clone());
+    if (req.mode === "navigate") {
+      // Pages: the network when it answers quickly (fresh content), otherwise the saved copy.
+      const net = fetch(req).then((res) => {
+        if (res.ok && !res.redirected) cache.put(req.url.split("#")[0], res.clone());
         return res;
-      } catch {
-        return (await cache.match(req, { ignoreSearch: true })) || (await cache.match("index.html")) || Response.error();
-      }
+      });
+      const saved = await savedPage(cache, req);
+      if (!saved) return net.catch(() => Response.error());
+      const timer = new Promise((ok) => setTimeout(() => ok(null), NET_WAIT));
+      try {
+        const res = await Promise.race([net, timer]);
+        if (res && res.ok) return res;
+      } catch { /* offline */ }
+      event.waitUntil(net.catch(() => null));   // let a slow download still refresh the saved copy
+      return saved;
     }
     // Scripts, styles, images, programs: the saved copy first (instant, offline), otherwise the network.
     const hit = await cache.match(req, { ignoreSearch: true });
