@@ -24,6 +24,7 @@
   <li><a href="#shuffle">Reduction with shfl_up / shfl_down</a> (left to right instead of right to left)</li>
   <li><a href="#atomic">Making it atomic and improving it</a></li>
   <li><a href="#divergence">Active passes and percentage in a kernel with for and if</a> (multiple choice)</li>
+  <li><a href="#why-shared">Why is there shared memory if there is an L1 cache?</a> (list the reasons, explain one with an example)</li>
 </ol>
 </div>
 
@@ -175,6 +176,22 @@ if iteration counts differ: the warp loops as often as its busiest thread</div>
 <p>(c) <code>threadIdx.x / 8</code> also takes the values 0, 1, 2, 3 with 8 lanes each (in consecutive groups). The active counts are again 8, 16, 24, 32 ⇒ again 4 passes and <strong>62.5%</strong>. Which lanes are active changes, not how many. (The difference appears only for groups larger than a warp: if the condition splits along multiples of 32, the whole warp either enters or not, and there is no divergence.)</p>
 </div>
 <p>Topic: <a href="final-calc.html#divergence">calculation questions, divergence</a>.</p>
+
+<h2 id="why-shared">7 · Why is there shared memory if there is an L1 cache?</h2>
+<p>One of the sub-parts of question 3 or 4: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>
+<table class="simple">
+<thead><tr><th>#</th><th>Reason</th><th>Explanation</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Programmer control, guarantee</td><td>Data stays in shared memory until you overwrite it. In L1 a line can be evicted at any time because of other accesses; reuse is not guaranteed and timing is unpredictable.</td></tr>
+<tr><td>2</td><td>Communication inside a block</td><td>What one thread writes, another thread of the same block can read after <code>__syncthreads()</code> (reduction, scan, tiling). L1 is not designed for communication between threads.</td></tr>
+<tr><td>3</td><td>Data reuse, less global traffic</td><td>With tiling an element is read from global memory once and used T times; CGMA grows T times. The programmer plans this.</td></tr>
+<tr><td>4</td><td>Fixing the access pattern (coalescing)</td><td>The scattered access moves into shared memory: in a transpose the global read and write are coalesced and the column access happens in shared. Shared memory has no segments, works at word (4 B) granularity, and its 32 banks work in parallel.</td></tr>
+<tr><td>5</td><td>No tag check, fixed latency</td><td>A cache compares the address tag on every access and fetches 128 B lines; shared memory is addressed directly with a fixed latency. Atomics in shared memory are also much faster than in global memory (histogram privatisation).</td></tr>
+</tbody>
+</table>
+<p>There is a historical reason too: the first CUDA GPUs (G80, GT200) had no L1 cache for global loads; shared memory was the only way to reuse data. L1 came with Fermi.</p>
+<p><strong>Example (reason 3, tiled matmul):</strong> with tiles of T = 16, each block loads a 16×16 tile of M and of N into shared memory once, then every thread does 16 multiply-adds from that tile. The naive kernel reads 2 floats from global memory per multiply-add (CGMA = 1); the tiled kernel uses every loaded element 16 times (CGMA = 16), so global traffic drops 16 times. On the G80 with 86.4 GB/s, the naive kernel is stuck at ~21.6 GFLOPS while the tiled kernel gets close to the compute limit. If we left the same reuse to L1, the tile's lines could be evicted by other warps' accesses before being used; in shared memory the tile is guaranteed to stay between the two <code>__syncthreads()</code>.</p>
+<p>Topic: <a href="l5-tiling.html">5.3 CGMA and tiling</a>, <a href="l6-memory-types.html">6.3 memory types</a>.</p>
 
 </div></main>
 </body>
