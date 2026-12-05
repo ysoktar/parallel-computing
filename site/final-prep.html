@@ -246,8 +246,20 @@ SM (aynı anda sığan): blok/SM = min( ⌊thread/SM ÷ thread/blok⌋, ⌊warp/
                                     ⌊shared/SM ÷ shared/blok⌋, blok/SM sınırı )
 occupancy = blok/SM · warp/blok ÷ warp/SM</div>
 <p><strong>Çözümlü örnek:</strong> blok 256 thread (8 warp), 32 register/thread, 12 KB shared. SM: 2048 thread, 64 warp, 32 blok, 65.536 register, 96 KB shared. Thread ⇒ 8, warp ⇒ 8, register 256·32 = 8192 ⇒ 8, shared 96/12 = 8 ⇒ <strong>8 blok</strong>, 64 warp, %100. Shared 16 KB olsaydı 6 blok ⇒ 48 warp ⇒ %75.</p>
-<figure class="memmap" role="img" aria-label="Kaynak hesabı çubuk şeması">
-<div class="oc-scroll"><svg viewBox="0 0 760 436" width="100%">
+<p><strong>Adım 0: blok geçerli mi?</strong> Blok başına en fazla <strong>1024 thread</strong> (slayttaki sınır; G80'de 512). 256 ≤ 1024 ✓. Bu sınır aşılırsa “daha az blok sığar” değil, kernel <strong>hiç başlamaz</strong> (launch hatası).</p>
+<p><strong>Adım 1: her kaynak için “bu SM'ye bu bloktan kaç tane sığar?”</strong> SM'deki toplam ÷ bir bloğun istediği, aşağı yuvarla:</p>
+<table class="simple">
+<thead><tr><th>Kaynak</th><th>SM'de toplam</th><th>1 blok ister</th><th>Kaç blok sığar?</th></tr></thead><tbody>
+<tr><td>thread</td><td>2048</td><td>256</td><td>2048 ÷ 256 = <strong>8</strong></td></tr>
+<tr><td>warp</td><td>64</td><td>256 ÷ 32 = 8</td><td>64 ÷ 8 = <strong>8</strong></td></tr>
+<tr><td>SM başına blok sınırı</td><td>32</td><td>1</td><td><strong>32</strong></td></tr>
+<tr><td>register</td><td>65.536</td><td>256 × 32 = 8192</td><td>65.536 ÷ 8192 = <strong>8</strong></td></tr>
+<tr><td>shared memory</td><td>96 KB</td><td>12 KB</td><td>96 ÷ 12 = <strong>8</strong></td></tr>
+</tbody></table>
+<p><strong>Adım 2: en küçüğünü al.</strong> min(8, 8, 32, 8, 8) = <strong>8 blok</strong>. Bir kaynak bile biterse yeni blok giremez; en küçüğü veren kaynak <em>darboğaz</em>dır.</p>
+<p><strong>Adım 3: occupancy.</strong> 8 blok × 8 warp = 64 warp; SM en fazla 64 warp tutar ⇒ 64 ÷ 64 = <strong>%100</strong>.</p>
+<figure class="memmap" role="img" aria-label="İki SM karşılaştırması: 12 KB ve 16 KB shared ile sığan bloklar">
+<div class="oc-scroll"><svg viewBox="0 0 760 296" width="100%">
   <style>
     .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
     .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
@@ -268,111 +280,51 @@ occupancy = blok/SM · warp/blok ÷ warp/SM</div>
     .oc-ok{font:700 13px var(--font);fill:var(--s3)}
   </style>
   <defs><marker id="oc-arrf3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-h" x="10" y="20">Çözümlü örnek: hangi kaynak kaç blok sığdırır?</text><text class="oc-s" x="10" y="40">Blok: 256 thread = 8 warp, 32 register/thread, 12 KB shared. Her renkli dilim bir bloğun payı.</text>
-<text class="oc-t" x="10" y="73">thread</text><text class="oc-s" x="10" y="89">256 / blok</text>
-<rect class="oc-free" x="190" y="58" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg2" x="250.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg" x="310.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg2" x="370.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg" x="430.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg2" x="490.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg" x="550.0" y="58" width="60.0" height="26"/>
-<rect class="oc-seg2" x="610.0" y="58" width="60.0" height="26"/>
-<text class="oc-s" x="664" y="98" text-anchor="end">2048</text>
-<rect class="oc-hot" x="187" y="55" width="486" height="32" rx="5"/>
-<text class="oc-r" x="684" y="76">⇒ 8</text>
-<text class="oc-t" x="10" y="125">warp</text><text class="oc-s" x="10" y="141">8 / blok</text>
-<rect class="oc-free" x="190" y="110" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg2" x="250.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg" x="310.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg2" x="370.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg" x="430.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg2" x="490.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg" x="550.0" y="110" width="60.0" height="26"/>
-<rect class="oc-seg2" x="610.0" y="110" width="60.0" height="26"/>
-<text class="oc-s" x="664" y="150" text-anchor="end">64</text>
-<rect class="oc-hot" x="187" y="107" width="486" height="32" rx="5"/>
-<text class="oc-r" x="684" y="128">⇒ 8</text>
-<text class="oc-t" x="10" y="177">blok yuvası</text><text class="oc-s" x="10" y="193">1 / blok</text>
-<rect class="oc-free" x="190" y="162" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="205.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="220.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="235.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="250.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="265.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="280.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="295.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="310.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="325.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="340.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="355.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="370.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="385.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="400.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="415.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="430.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="445.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="460.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="475.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="490.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="505.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="520.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="535.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="550.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="565.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="580.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="595.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="610.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="625.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg" x="640.0" y="162" width="15.0" height="26"/>
-<rect class="oc-seg2" x="655.0" y="162" width="15.0" height="26"/>
-<text class="oc-s" x="664" y="202" text-anchor="end">32</text>
-<text class="oc-ok" x="684" y="180">⇒ 32</text>
-<text class="oc-t" x="10" y="229">register</text><text class="oc-s" x="10" y="245">256·32 = 8192 / blok</text>
-<rect class="oc-free" x="190" y="214" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg2" x="250.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg" x="310.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg2" x="370.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg" x="430.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg2" x="490.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg" x="550.0" y="214" width="60.0" height="26"/>
-<rect class="oc-seg2" x="610.0" y="214" width="60.0" height="26"/>
-<text class="oc-s" x="664" y="254" text-anchor="end">65.536</text>
-<rect class="oc-hot" x="187" y="211" width="486" height="32" rx="5"/>
-<text class="oc-r" x="684" y="232">⇒ 8</text>
-<text class="oc-t" x="10" y="281">shared</text><text class="oc-s" x="10" y="297">12 KB / blok</text>
-<rect class="oc-free" x="190" y="266" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg2" x="250.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg" x="310.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg2" x="370.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg" x="430.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg2" x="490.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg" x="550.0" y="266" width="60.0" height="26"/>
-<rect class="oc-seg2" x="610.0" y="266" width="60.0" height="26"/>
-<text class="oc-s" x="664" y="306" text-anchor="end">96 KB</text>
-<rect class="oc-hot" x="187" y="263" width="486" height="32" rx="5"/>
-<text class="oc-r" x="684" y="284">⇒ 8</text>
-<text class="oc-t" x="10" y="326">blok/SM = min(8, 8, 32, 8, 8) = 8  ⇒  8 · 8 = 64 warp / 64  ⇒  occupancy %100</text>
-<line class="oc-ln" x1="10" y1="348" x2="750" y2="348" style="stroke-dasharray:2 3"/>
-<text class="oc-t" x="10" y="379">shared 16 KB olsaydı</text><text class="oc-s" x="10" y="395">16 KB / blok</text>
-<rect class="oc-free" x="190" y="364" width="480" height="26" rx="4"/>
-<rect class="oc-seg" x="190.0" y="364" width="80.0" height="26"/>
-<rect class="oc-seg2" x="270.0" y="364" width="80.0" height="26"/>
-<rect class="oc-seg" x="350.0" y="364" width="80.0" height="26"/>
-<rect class="oc-seg2" x="430.0" y="364" width="80.0" height="26"/>
-<rect class="oc-seg" x="510.0" y="364" width="80.0" height="26"/>
-<rect class="oc-seg2" x="590.0" y="364" width="80.0" height="26"/>
-<text class="oc-s" x="664" y="404" text-anchor="end">96 KB</text>
-<rect class="oc-hot" x="187" y="361" width="486" height="32" rx="5"/>
-<text class="oc-r" x="684" y="382">⇒ 6</text>
-<text class="oc-r" x="10" y="426">⇒ 6 blok · 8 = 48 warp / 64 ⇒ %75  (darboğaz: shared)</text>
+<text class="oc-h" x="10" y="20">SM'nin içi: 12 KB shared ile 16 KB shared</text>
+<rect class="oc-sm" x="10" y="34" width="360" height="252" rx="12"/>
+<text class="oc-t" x="24" y="56">SM · Blok 12 KB shared ister</text>
+<rect class="oc-blk" x="24" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="62" y="89" text-anchor="middle">blok 0</text><text class="oc-s" x="62" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="108" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="146" y="89" text-anchor="middle">blok 1</text><text class="oc-s" x="146" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="192" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="230" y="89" text-anchor="middle">blok 2</text><text class="oc-s" x="230" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="276" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="314" y="89" text-anchor="middle">blok 3</text><text class="oc-s" x="314" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="24" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="62" y="147" text-anchor="middle">blok 4</text><text class="oc-s" x="62" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="108" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="146" y="147" text-anchor="middle">blok 5</text><text class="oc-s" x="146" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="192" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="230" y="147" text-anchor="middle">blok 6</text><text class="oc-s" x="230" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="276" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="314" y="147" text-anchor="middle">blok 7</text><text class="oc-s" x="314" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<text class="oc-s" x="24" y="190" style="fill:var(--text)">shared 96 KB</text>
+<rect class="oc-free" x="24" y="196" width="332" height="22" rx="4"/>
+<rect class="oc-seg" x="24.0" y="196" width="41.5" height="22"/><text class="oc-s" x="44.8" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg2" x="65.5" y="196" width="41.5" height="22"/><text class="oc-s" x="86.2" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg" x="107.0" y="196" width="41.5" height="22"/><text class="oc-s" x="127.8" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg2" x="148.5" y="196" width="41.5" height="22"/><text class="oc-s" x="169.2" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg" x="190.0" y="196" width="41.5" height="22"/><text class="oc-s" x="210.8" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg2" x="231.5" y="196" width="41.5" height="22"/><text class="oc-s" x="252.2" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg" x="273.0" y="196" width="41.5" height="22"/><text class="oc-s" x="293.8" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<rect class="oc-seg2" x="314.5" y="196" width="41.5" height="22"/><text class="oc-s" x="335.2" y="211" text-anchor="middle" style="fill:var(--text)">12</text>
+<text class="oc-s" x="24" y="236"></text>
+<text class="oc-ok" x="24" y="262">8 blok · 64/64 warp ⇒ %100</text>
+<rect class="oc-sm" x="390" y="34" width="360" height="252" rx="12"/>
+<text class="oc-t" x="404" y="56">SM · Blok 16 KB shared ister</text>
+<rect class="oc-blk" x="404" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="442" y="89" text-anchor="middle">blok 0</text><text class="oc-s" x="442" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="488" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="526" y="89" text-anchor="middle">blok 1</text><text class="oc-s" x="526" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="572" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="610" y="89" text-anchor="middle">blok 2</text><text class="oc-s" x="610" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="656" y="68" width="76" height="48" rx="6"/><text class="oc-t" x="694" y="89" text-anchor="middle">blok 3</text><text class="oc-s" x="694" y="106" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="404" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="442" y="147" text-anchor="middle">blok 4</text><text class="oc-s" x="442" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-blk" x="488" y="126" width="76" height="48" rx="6"/><text class="oc-t" x="526" y="147" text-anchor="middle">blok 5</text><text class="oc-s" x="526" y="164" text-anchor="middle" style="fill:var(--text)">8 warp</text>
+<rect class="oc-wait" x="572" y="126" width="76" height="48" rx="6"/><text class="oc-s" x="610" y="155" text-anchor="middle">boş</text>
+<rect class="oc-wait" x="656" y="126" width="76" height="48" rx="6"/><text class="oc-s" x="694" y="155" text-anchor="middle">boş</text>
+<text class="oc-s" x="404" y="190" style="fill:var(--text)">shared 96 KB</text>
+<rect class="oc-free" x="404" y="196" width="332" height="22" rx="4"/>
+<rect class="oc-seg" x="404.0" y="196" width="55.3" height="22"/><text class="oc-s" x="431.7" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<rect class="oc-seg2" x="459.3" y="196" width="55.3" height="22"/><text class="oc-s" x="487.0" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<rect class="oc-seg" x="514.7" y="196" width="55.3" height="22"/><text class="oc-s" x="542.3" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<rect class="oc-seg2" x="570.0" y="196" width="55.3" height="22"/><text class="oc-s" x="597.7" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<rect class="oc-seg" x="625.3" y="196" width="55.3" height="22"/><text class="oc-s" x="653.0" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<rect class="oc-seg2" x="680.7" y="196" width="55.3" height="22"/><text class="oc-s" x="708.3" y="211" text-anchor="middle" style="fill:var(--text)">16</text>
+<text class="oc-s" x="404" y="236">7. blok için 16 KB daha lazım, kalmadı</text>
+<text class="oc-r" x="404" y="262">6 blok · 48/64 warp ⇒ %75</text>
 </svg></div>
-<figcaption>Her satır tek bir kaynağa bakar: kapasite ÷ bloğun ihtiyacı (aşağı yuvarla). SM'ye sığan blok sayısı bunların en küçüğüdür; en küçüğü veren kaynak darboğazdır (kırmızı çerçeve). Gri kısım boşa kalan kaynaktır.</figcaption>
+<figcaption>Her kutu SM'ye yerleşmiş bir blok (256 thread = 8 warp). Sağda shared memory 6 blokta biter; thread, warp ve register için yer olsa da 7. blok giremez. Darboğaz shared, 2 blokluk (16 warp) yer boş kalır.</figcaption>
 </figure>
 <ul>
 <li><strong>Register spill:</strong> thread'in istediği register sığmazsa fazlası <em>local memory</em>'ye (DRAM) taşar; kernel çalışır ama yavaşlar. Yüksek occupancy tek başına hız garantisi değildir.</li>
