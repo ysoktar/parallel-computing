@@ -24,6 +24,7 @@
   <li><a href="#shuffle">shfl_up / shfl_down ile reduction</a> (sağdan sola yerine soldan sağa)</li>
   <li><a href="#atomic">Atomic'e çevirme ve iyileştirme</a></li>
   <li><a href="#divergence">for ve if içeren kernel'de aktif geçiş sayısı ve yüzdesi</a> (şıklı)</li>
+  <li><a href="#neden-shared">L1 cache varken shared memory neden var?</a> (nedenleri say, birini örnekle açıkla)</li>
 </ol>
 </div>
 
@@ -175,6 +176,22 @@ tur sayısı farklıysa: warp, en çok tur atan thread kadar döner</div>
 <p>(c) <code>threadIdx.x / 8</code> de 0, 1, 2, 3 değerlerini alır ve her birinden 8 lane var (ardışık bloklar hâlinde). Aktif sayılar yine 8, 16, 24, 32 ⇒ yine 4 geçiş ve <strong>%62,5</strong>. Hangi lane'lerin aktif olduğu değişir, sayısı değişmez. (Fark sadece warp'tan büyük gruplarda ortaya çıkar: koşul 32'nin katı gruplara göre bölünüyorsa bütün warp ya girer ya girmez ve divergence olmaz.)</p>
 </div>
 <p>Konu anlatımı: <a href="final-calc.html#divergence">hesaplama soruları, divergence</a>.</p>
+
+<h2 id="neden-shared">7 · L1 cache varken shared memory neden var?</h2>
+<p>3. ya da 4. sorunun alt şıklarından biri: <em>"L1 cache olmasına rağmen shared memory neden var? Nedenlerini sayın (çoğu donanımla, biri ikisi yazılımla ilgili) ve birini örnekle açıklayın."</em> Yeni GPU'larda L1 ve shared memory aynı yonga üstü SRAM'dir, yani ham hızları yakındır. Fark, <strong>kimin yönettiğinde</strong>: L1'i donanım yönetir, shared memory'yi programcı.</p>
+<table class="simple">
+<thead><tr><th>#</th><th>Neden</th><th>Açıklama</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Programcı kontrolü, garanti</td><td>Veri shared memory'de siz silene kadar kalır. L1'de bir satır başka erişimler yüzünden her an atılabilir (eviction); yeniden kullanım garanti değildir, süre öngörülemez.</td></tr>
+<tr><td>2</td><td>Blok içi iletişim</td><td>Bir thread'in yazdığını aynı bloktaki başka thread <code>__syncthreads()</code> sonrası okuyabilir (reduction, scan, tiling). L1 thread'ler arası haberleşme için tasarlanmamıştır.</td></tr>
+<tr><td>3</td><td>Veri yeniden kullanımı, global trafiğin azalması</td><td>Tiling ile bir eleman global bellekten bir kez okunup T kez kullanılır; CGMA T kat artar. Bunu planlayan programcıdır.</td></tr>
+<tr><td>4</td><td>Erişim desenini düzeltmek (coalescing)</td><td>Dağınık erişim shared memory'ye taşınır: transpose'ta global okuma ve yazma coalesced olur, sütun erişimi shared'da yapılır. Shared memory'de segment yok, 4 baytlık eleman taneciklidir ve 32 bank paralel çalışır.</td></tr>
+<tr><td>5</td><td>Etiket (tag) kontrolü yok, sabit gecikme</td><td>Cache her erişimde adres etiketini karşılaştırır ve 128 B'lık satırlar getirir; shared memory doğrudan adreslenir, gecikme sabittir. Ayrıca shared'daki atomic'ler global'dekilerden çok hızlıdır (histogram privatization).</td></tr>
+</tbody>
+</table>
+<p>Tarihsel bir neden de var: ilk CUDA GPU'larında (G80, GT200) global bellek okumaları için L1 cache yoktu; yeniden kullanımın tek yolu shared memory'ydi. L1, Fermi ile geldi.</p>
+<p><strong>Örnek (neden 3, tiled matmul):</strong> T = 16'lık karolarla her blok M'nin ve N'nin 16×16'lık bir karosunu shared memory'ye bir kez yükler, sonra her thread bu karodan 16 çarpma-toplama yapar. Naif kernel her çarpma-toplama için global bellekten 2 float okur (CGMA = 1); tiled kernel her yüklenen elemanı 16 kez kullanır (CGMA = 16), global trafik 16 kat azalır. G80'de 86,4 GB/s ile naif kernel ~21,6 GFLOPS'ta takılırken tiled kernel hesap sınırına yaklaşır. Aynı yeniden kullanımı L1'e bırakırsak karonun satırları başka warp'ların erişimleri yüzünden kullanılmadan atılabilir; shared memory'de karo, iki <code>__syncthreads()</code> arasında kesinlikle yerinde durur.</p>
+<p>Konu anlatımı: <a href="l5-tiling.html">5.3 CGMA ve tiling</a>, <a href="l6-memory-types.html">6.3 bellek türleri</a>.</p>
 
 </div></main>
 </body>
