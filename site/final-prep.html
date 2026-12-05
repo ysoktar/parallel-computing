@@ -891,6 +891,14 @@ warp = id / 32        lane = id % 32        warp/blok = ⌈thread/blok ÷ 32⌉<
 <h2>5 · Donanıma yerleşmek: SM, occupancy, kaynak hesabı</h2>
 <ul>
 <li>GPU, <strong>SM</strong> (Streaming Multiprocessor) denen birimlerden oluşur. Bloklar SM'lere <em>blok blok</em> atanır; bir blok tek bir SM'de çalışır. Bir SM aynı anda birkaç bloğu barındırabilir; biten bloğun yerine sıradaki gelir.</li>
+</ul>
+<div class="callout note" data-label="Blok ve SM: iki yönü karıştırmayın">
+<p><strong>Bir blok → tek bir SM.</strong> Bloğun bütün thread'leri aynı SM'ye gider; blok iki SM'ye bölünmez ve bitene kadar o SM'de kalır. Nedeni: aynı bloğun thread'leri shared memory'yi paylaşır ve <code>__syncthreads()</code> ile birbirini bekler; ikisi de SM'nin içinde olan şeyler.</p>
+<p><strong>Bir SM → aynı anda birden fazla blok.</strong> SM'nin kaynakları (thread, warp, blok yuvası, register, shared) yettiği kadar blok aynı SM'de birlikte durur. Blok sayısı sığabilecek olandan fazlaysa kalanlar sırada bekler; bir blok bitince yerine yenisi gelir.</p>
+<p><strong>Benzetme:</strong> SM bir sınıf, blok bir çalışma grubu. Bir grup iki sınıfa bölünmez; ama büyük bir sınıfta yan yana birkaç grup çalışabilir. Sınıfa kaç grup sığacağını sıra, tahta, priz gibi en kıt kaynak belirler (aşağıdaki kaynak hesabı).</p>
+<p><strong>Slaytlarda:</strong> Lecture 4 s. 38 (“a group of threads that execute on the same SM”) ve s. 51 (“Each thread block executes on one SM. Can't control which CTA goes to which SM”); Lecture 5 s. 45 (bir bloğun bir thread'i bir SM'ye atanınca bloğun diğer thread'leri de aynı SM'ye atanır, “as a unit”), s. 47 (“Up to 8 blocks can be assigned to each SM in the GT200 design as long as there are enough resources”) ve s. 48 (SM başına 1024 thread: 4 blok × 256 ya da 8 blok × 128); Lecture 6 s. 31 (“Each SM can accommodate up to 8 blocks”, shared memory sınırı).</p>
+</div>
+<ul>
 <li><strong>Latency hiding:</strong> bir warp global bellekten veri beklerken (yüzlerce saat çevrimi) SM, hazır olan başka bir warp'ı hemen çalıştırır; geçiş maliyetsizdir. Bunun için SM'de çok warp bulunmalıdır. GPU'nun büyük önbellek yerine çok hesap birimi koyabilmesinin nedeni budur.</li>
 <li>Bir SM'nin kaynakları sınırlıdır: en fazla thread, warp, blok, register ve shared memory. Bloğun istediği kaynak arttıkça SM'ye daha az blok sığar.</li>
 </ul>
