@@ -149,7 +149,7 @@ AoS {x,y,z}.x -&gt; 12 seg (%33); SoA %100
 threadIdx.x çarpansız ve EN SAĞDA
 pitch = ceil(satırB/256)*256  (BAYT)
 (float*)((char*)p + r*pitch) + c</pre>
-<p>Zaman grafiği (offsetCopy): hızlı offset periyodu × eleman boyu = segment. float 32 B → her 8'de bir; stride grafiği s ≥ 8'de tabanda.</p>
+<p>Zaman grafiği: süre ∝ taşınan segment. offsetCopy: offset 8'in katı → 4 seg (1×), diğerleri 5 seg (1,25×); dipler arası periyot × eleman boyu = segment boyu (8 × 4 B = 32 B). strideCopy: süre ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (düzleşir).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Shared bank conflict</h3>

@@ -149,7 +149,7 @@ AoS {x,y,z}.x -&gt; 12 segs (33%); SoA 100%
 threadIdx.x with no factor, RIGHTMOST
 pitch = ceil(rowB/256)*256  (BYTES)
 (float*)((char*)p + r*pitch) + c</pre>
-<p>Timing graph (offsetCopy): period of the fast offsets × element size = segment. float 32 B → every 8th; stride graph at its floor from s ≥ 8.</p>
+<p>Timing graph: time ∝ segments moved. offsetCopy: offset a multiple of 8 → 4 seg (1×), others 5 seg (1.25×); period between dips × element size = segment size (8 × 4 B = 32 B). strideCopy: time ∝ min(32, 4s)/4 → s=2: 2×, s=4: 4×, s ≥ 8: 8× (flattens).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Shared bank conflicts</h3>
