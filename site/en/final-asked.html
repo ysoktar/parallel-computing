@@ -23,7 +23,7 @@
   <li><a href="#pipeline">All of question 4: drawing the H2D → kernel → D2H pipeline, 2 or 3 stages?</a> (copies 5 ms with kernel 10 ms, and everything 5 ms)</li>
   <li><a href="#reduction-direction">Max reduction without shuffle</a> (left to right instead of right to left)</li>
   <li><a href="#atomic">Making it atomic and improving it</a></li>
-  <li><a href="#divergence">Active passes and percentage in a kernel with for and if</a> (multiple choice)</li>
+  <li><a href="#divergence">Question 2: active passes and percentage in a kernel with for and if</a> (many sub-parts on a line-numbered code)</li>
   <li><a href="#why-shared">Why is there shared memory if there is an L1 cache?</a> (list the reasons, explain one with an example)</li>
 </ol>
 </div>
@@ -240,11 +240,45 @@ if (t == 0)
 </div>
 <p>Topic: <a href="l8-reduction.html">8.x reduction</a>.</p>
 
-<h2 id="divergence">6 · A kernel with for and if: active passes and percentage</h2>
+<h2 id="divergence">6 · A kernel with for and if: active passes and percentage (question 2)</h2>
 <p>Whenever the threads of a warp go to different branches, the warp runs the branches <strong>one after another</strong>; in each pass only the threads taking that branch are active, the others are masked and wait. With an <code>if</code> inside a loop this repeats every iteration.</p>
 <div class="formula-box">pass = the warp running a branch body once
 efficiency = total active threads / (number of passes · 32)
 if iteration counts differ: the warp loops as often as its busiest thread</div>
+<p><strong>Question (question 2).</strong> The exam gave a kernel with line numbers, and most sub-parts referred to line numbers ("how many warps does the if on line X split", "in how many passes does line Y run, what is the efficiency"). A similar code:</p>
+<div class="formula-box">1  __global__ void k(float* a, int n) {
+2      int t = threadIdx.x;
+3      int i = blockIdx.x * blockDim.x + t;
+4      if (i &lt; n) {
+5          for (int j = 0; j &lt; 4; j++) {
+6              if (t % 4 &lt;= j)
+7                  a[i] += 1.0f;
+8          }
+9          if (t &lt; 64)
+10             a[i] *= 2.0f;
+11         else
+12             a[i] *= 3.0f;
+13         if (t % 2 == 0)
+14             a[i] -= 1.0f;
+15     }
+16 }
+// k&lt;&lt;&lt;8, 128&gt;&gt;&gt;(a, 1000);   128 threads per block = 4 warps</div>
+<ol type="a">
+  <li>How many warps in the grid does the <code>if</code> on line 4 split (make divergent)?</li>
+  <li>In a full warp, in how many passes does line 7 run, how many threads are active in each, and what is the efficiency?</li>
+  <li>How many warps does the if/else on lines 9–12 split? How many passes does a warp make for these lines?</li>
+  <li>How many warps diverge on lines 13–14, and what is the efficiency?</li>
+  <li>What is the efficiency of line 7 in the last warp of the last block?</li>
+</ol>
+<div class="hint">
+<p><strong>First write down the warps:</strong> blocks of 128 threads ⇒ warp 0 = t 0–31, warp 1 = t 32–63, warp 2 = t 64–95, warp 3 = t 96–127. The grid has 8 · 128 = 1024 threads and n = 1000 ⇒ in the last block (blockIdx.x = 7, i = 896 … 1023) only t &lt; 104 satisfies i &lt; n.</p>
+<p>(a) In the first 7 blocks every thread has i &lt; 1000 ⇒ no split. In the last block warps 0–2 are fully inside (t ≤ 95); in warp 3, t 96–103 are inside and 104–127 outside ⇒ <strong>1 divergent warp</strong> in the grid.</p>
+<p>(b) The lanes' <code>t % 4</code> values are 0, 1, 2, 3, with 8 lanes each. j = 0: 8 active, j = 1: 16, j = 2: 24, j = 3: 32 ⇒ <strong>4 passes</strong>, 80 active in total out of 4 · 32 = 128 ⇒ <strong>62.5%</strong>.</p>
+<p>(c) The condition t &lt; 64 falls on a warp boundary: all of warps 0 and 1 take the then branch (line 10), all of warps 2 and 3 the else branch (line 12) ⇒ <strong>0 divergent warps</strong>; each warp runs one branch, 1 pass. (With t &lt; 48, warp 1 would split and run both branches one after the other, in 2 passes.)</p>
+<p>(d) In every warp the even lanes enter and the odd ones do not ⇒ <strong>every warp</strong> diverges (4 per block, warp 3 of the last block included). Line 14 runs in one pass with 16 active threads ⇒ <strong>50%</strong>.</p>
+<p>(e) In warp 3 of the last block only t 96–103 (8 threads) pass line 4. Their <code>t % 4</code> values are 0, 1, 2, 3, 0, 1, 2, 3 ⇒ j = 0: 2 active, j = 1: 4, j = 2: 6, j = 3: 8 ⇒ 20 / (4 · 32) = <strong>15.6%</strong>.</p>
+</div>
+<p><strong>Short example</strong> (same idea, one line):</p>
 <p><strong>Question.</strong> For one warp:</p>
 <div class="formula-box">for (int k = 0; k &lt; 4; k++) {
     if (threadIdx.x % 4 &lt;= k)
