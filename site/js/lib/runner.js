@@ -126,7 +126,7 @@ export function attachRunner(pre) {
       const res = await r.json();
       res.lang = lang;
       showResult(out, res, info);
-    } catch (e) {
+    } catch {
       out.replaceChildren(helpPanel());
     } finally {
       runBtn.disabled = false;

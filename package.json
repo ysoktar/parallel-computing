@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs dist",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "lint": "npx -y oxlint@1.96.0 --deny-warnings site/js scripts test"
   },
   "engines": {
     "node": ">=20"

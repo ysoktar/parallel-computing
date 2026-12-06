@@ -27,7 +27,6 @@ export function cudaCell(rows,cols,bx,by,blockX,blockY,tx,ty){
 export function haloCell(rows,cols,workers,row,col){
   valid(whole(rows,cols,workers,row,col) && rows>0&&cols>0&&workers>0&&workers<=rows);
   const cell=matrixIndex(rows,cols,row,col);valid(cell.valid);
-  const owner=Math.min(workers-1,Math.floor(row*workers/rows));
   // Split in nearly equal contiguous row partitions, with leftovers assigned to earlier workers.
   const ranges=Array.from({length:workers},(_,i)=>{
     const size=Math.floor(rows/workers),extra=rows%workers;
@@ -91,7 +90,10 @@ export function warpSegments(stride=1,offset=0,wordBytes=4){
   const addresses=Array.from({length:32},(_,i)=>(offset+i*stride)*wordBytes);
   const touched=new Set();
   for(const a of addresses)for(let byte=a;byte<a+wordBytes;byte++)touched.add(Math.floor(byte/32));
-  return {addresses,segments:touched.size,bytes:touched.size*32,uniqueBytes:new Set(addresses).size*wordBytes};
+  const segmentIds=[...touched].sort((x,y)=>x-y),bytes=touched.size*32;
+  return {addresses,segmentOf:addresses.map(a=>Math.floor(a/32)),segmentIds,
+    segments:touched.size,bytes,uniqueBytes:new Set(addresses).size*wordBytes,
+    efficiency:Math.round(1000*32*wordBytes/bytes)/10};
 }
 
 

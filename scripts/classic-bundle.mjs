@@ -4,7 +4,7 @@
 // imports, `export function/const/let/class`, `export { a, b as c }` and import.meta.url. Anything else is an error.
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, dirname, relative, sep, posix } from "node:path";
+import { join, posix } from "node:path";
 
 const strip = (spec) => spec.replace(/\?v=[^"']*$/, "");
 

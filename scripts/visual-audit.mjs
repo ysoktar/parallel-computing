@@ -3,13 +3,14 @@
 // npm start? Serve dist separately, then: node scripts/visual-audit.mjs
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const base=process.env.AUDIT_BASE_URL || "http://127.0.0.1:8000";
 const out=process.env.AUDIT_OUT || "visual-audit";
-const sitePages=["index.html","l1-intro.html","l2-design.html","l3-threads.html",
-  "l4-cuda-intro.html","l5-cuda-kernels.html","l6-cuda-memory.html",
-  "coalescing.html","lab.html","exam-midterm2.html","mock-exam.html","cheatsheet.html"];
+// Every page the site ships; AUDIT_PAGES=a.html,b.html narrows a run.
+const sitePages=process.env.AUDIT_PAGES?.split(",")
+  ?? readdirSync(join(import.meta.dirname,"..","site")).filter(f=>f.endsWith(".html")).sort();
 const sizes=[{name:"desktop",width:1440,height:900},{name:"mobile",width:390,height:844}];
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
@@ -108,10 +109,11 @@ try {
         await widget.screenshot({path:join(out,prefix+"-widget.png"),animations:"disabled"});
       }
     } catch(e){entry.scriptErrors.push("Audit action: "+e.message);}
-    if(entry.scriptErrors.length || entry.status!==200) errors++;
+    if(entry.overflowPixels>0)entry.scriptErrors.push("Horizontal scroll: "+entry.overflowPixels+"px");
+    if(entry.scriptErrors.length || entry.consoleErrors.length || entry.status!==200) errors++;
     results.push(entry);
     console.log(JSON.stringify({page:entry.page,viewport:entry.viewport,status:entry.status,
-      widgets:entry.widgets,overflow:entry.overflowPixels,errors:entry.scriptErrors.slice(0,2)}));
+      widgets:entry.widgets,overflow:entry.overflowPixels,errors:[...entry.scriptErrors,...entry.consoleErrors].slice(0,2)}));
     await page.close();
    }
   }
