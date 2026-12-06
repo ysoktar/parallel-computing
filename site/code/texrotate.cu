@@ -16,8 +16,7 @@ __global__ void transformKernel(float* output, cudaTextureObject_t texObj, int w
 }
 
 int main() {
-    const int width = 32;
-    const int height = 32;
+    const int width = 32, height = 32;
     float img[width * height];
     for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)

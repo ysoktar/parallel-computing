@@ -46,7 +46,7 @@
 </ul>
 <pre class="code" data-run="errors.cu" data-title="The recommended pattern">
 cudaGetLastError();                               // clear earlier errors: the error variable must be cudaSuccess before the launch
-k&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(d, n);
+k<<<(n + 255) / 256, 256>>>(d, n);
 cudaError_t launchErr = cudaGetLastError();       // launch / configuration errors
 cudaError_t runErr = cudaDeviceSynchronize();     // errors during execution
 </pre>

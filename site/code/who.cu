@@ -11,8 +11,6 @@ __global__ void who(int width) {
 }
 
 int main() {
-    dim3 grid(3, 3);                 // gridDim  = (3, 3, 1): 3 × 3 blocks
-    dim3 block(8, 32);               // blockDim = (8, 32, 1): 256 threads, P is 96 rows × 24 columns
-    who<<<grid, block>>>(24);
+    who<<<dim3(3, 3), dim3(8, 32)>>>(24);   // P is 96 rows × 24 columns
     cudaDeviceSynchronize();   // kernels are asynchronous: wait to see the output
 }

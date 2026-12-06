@@ -5,16 +5,12 @@
 #define T 16   // tile width = block width
 
 __global__ void matmul(const float* A, const float* B, float* C, int N) {
-    __shared__ float a[T][T];
-    __shared__ float b[T][T];
-    int x = threadIdx.x;
-    int y = threadIdx.y;
-    int r = blockIdx.y * T + y;  // this thread's element of C
-    int c = blockIdx.x * T + x;
+    __shared__ float a[T][T], b[T][T];
+    int x = threadIdx.x, y = threadIdx.y;
+    int r = blockIdx.y * T + y, c = blockIdx.x * T + x;      // this thread's element of C
     float s = 0;
     for (int p = 0; p < (N + T - 1) / T; p++) {               // phase p: tiles p of A's row band and B's column band
-        int kx = p * T + x;
-        int ky = p * T + y;
+        int kx = p * T + x, ky = p * T + y;
         a[y][x] = (r < N && kx < N) ? A[r * N + kx] : 0;
         b[y][x] = (ky < N && c < N) ? B[ky * N + c] : 0;
         __syncthreads();                                      // (1) both tiles are full
@@ -22,9 +18,7 @@ __global__ void matmul(const float* A, const float* B, float* C, int N) {
             s += a[y][k] * b[k][x];
         __syncthreads();                                      // (2) everyone is done before the next phase overwrites
     }
-    if (r < N && c < N) {
-        C[r * N + c] = s;
-    }
+    if (r < N && c < N) C[r * N + c] = s;
 }
 
 // usage: prog [N]   (default 100)
@@ -39,9 +33,7 @@ int main(int argc, char** argv) {
         B[i] = rand() % 4;
     }
 
-    float *dA;
-    float *dB;
-    float *dC;
+    float *dA, *dB, *dC;
     cudaMalloc((void**)&dA, bytes);
     cudaMalloc((void**)&dB, bytes);
     cudaMalloc((void**)&dC, bytes);
@@ -57,9 +49,7 @@ int main(int argc, char** argv) {
             float s = 0;
             for (int k = 0; k < N; k++)
                 s += A[r * N + k] * B[k * N + c];
-            if (s != C[r * N + c]) {
-                bad++;
-            }
+            if (s != C[r * N + c]) bad++;
         }
     printf("N=%d: grid %dx%d, %d phases, %d threads (%d valid): %s\n",
            N, grid.x, grid.y, (N + T - 1) / T, grid.x * grid.y * T * T, N * N, bad ? "MISMATCH" : "matches the CPU");

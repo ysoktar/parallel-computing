@@ -55,12 +55,6 @@
 <h3>Thread divergence: bir warp <code>if/else</code>'i nasıl çalıştırır?</h3>
 <p>Bir warp'ın 32 thread'i aynı anda <strong>tek bir komut</strong> çalıştırır. Thread'ler bir <code>if</code>'te farklı yollara saparsa (divergence) warp iki yolu <strong>sırayla</strong> çalıştırır: önce <code>if</code> kolunu (diğerleri bekler, maskelenir), sonra <code>else</code> kolunu. Süre iki kolun toplamı olur.</p>
 <pre class="code" data-run="divergence.cu">
-// Host: kernel'i başlatan kod
-dim3 block(256);     // blockDim = (256, 1, 1)
-dim3 grid(n / 256);  // gridDim  = (n / 256, 1, 1)
-divergent&lt;&lt;&lt;grid, block&gt;&gt;&gt;(a);
-
-// Kernel (device):
 __global__ void divergent(float* a) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (threadIdx.x % 2 == 0)      // çift ve tek thread'ler AYNI warp'ta → iki kol sırayla

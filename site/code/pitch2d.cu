@@ -6,9 +6,7 @@
 __global__ void MyKernel(float* devPtr, size_t pitch, int width, int height) {
     for (int r = 0; r < height; ++r) {
         float* row = (float*)((char*)devPtr + r * pitch);
-        for (int c = 0; c < width; ++c) {
-            float element = row[c];
-        }
+        for (int c = 0; c < width; ++c) { float element = row[c]; }
     }
 }
 
@@ -24,25 +22,19 @@ __global__ void doubleRows(float* devPtr, size_t pitch, int width, int height) {
 
 int main() {
     // Host
-    int width = 64;
-    int height = 64;
-    float* devPtr;
-    size_t pitch;
+    int width = 64, height = 64;
+    float* devPtr; size_t pitch;
     cudaMallocPitch(&devPtr, &pitch, width * sizeof(float), height);   // width in BYTES; the pitch comes back
-    dim3 grid(100);                  // gridDim  = (100, 1, 1)
-    dim3 block(512);                 // blockDim = (512, 1, 1)
-    MyKernel<<<grid, block>>>(devPtr, pitch, width, height);
+    MyKernel<<<100, 512>>>(devPtr, pitch, width, height);
     printf("width = %zu bytes → pitch = %zu bytes\n", width * sizeof(float), pitch);
 
     // copying with cudaMemcpy2D
-    const int Ncols = width;
-    const int Nrows = height;
+    const int Ncols = width, Nrows = height;
     static float host[64 * 64];
     for (int i = 0; i < Ncols * Nrows; i++)
         host[i] = i;
     float* hostPtr = host;
-    size_t devPitch = pitch;
-    size_t hostPitch = Ncols * sizeof(float);
+    size_t devPitch = pitch, hostPitch = Ncols * sizeof(float);
     cudaMemcpy2D(devPtr, devPitch,            // destination and its pitch (GPU)
                  hostPtr, hostPitch,          // source and its pitch (CPU), usually Ncols*sizeof(float)
                  Ncols * sizeof(float), Nrows,// BYTES per row, number of rows

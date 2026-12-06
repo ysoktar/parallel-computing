@@ -39,16 +39,11 @@ for (int i = 0; i < N; i++)
     C[i] = A[i] + B[i];
 </pre>
 <pre class="code" data-run="simple_add.cu" data-title="CUDA: döngü kayboldu, i = thread numarası">
-// Host: kernel'i başlatan kod
-dim3 numBlocks(1);        // gridDim  = (1, 1, 1): 1 blok
-dim3 threadsPerBlock(N);  // blockDim = (N, 1, 1): N thread
-VecAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
-
-// Kernel (device):
 __global__ void VecAdd(float* A, float* B, float* C) {
     int i = threadIdx.x;
     C[i] = A[i] + B[i];
 }
+// VecAdd<<<1, N>>>(A, B, C);   // 1 blok, N thread
 </pre>
 </div>
 <div class="two-col">
@@ -58,16 +53,12 @@ for (int i = 0; i < N; i++)
         C[i*N + j] = A[i*N + j] + B[i*N + j];
 </pre>
 <pre class="code" data-run="simple_add.cu" data-title="CUDA: 2D blok, lineer indeks">
-// Host: kernel'i başlatan kod
-dim3 numBlocks(1);           // gridDim  = (1, 1, 1): 1 blok
-dim3 threadsPerBlock(N, N);  // blockDim = (N, N, 1): N·N thread
-MatAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
-
-// Kernel (device):
 __global__ void MatAdd(float* A, float* B, float* C) {
     const int i = threadIdx.y * blockDim.x + threadIdx.x;
     C[i] = A[i] + B[i];
 }
+// dim3 threadsPerBlock(N, N);
+// MatAdd<<<1, threadsPerBlock>>>(A, B, C);
 </pre>
 </div>
 
@@ -91,26 +82,22 @@ void MatrixMultiplication(float* M, float* N, float* P, int width) {
 void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 {
     int size = width * width * sizeof(float);
-    float *Md;
-    float *Nd;
-    float *Pd;
+    float *Md, *Nd, *Pd;
     // 1. cihazda bellek ayır
-    cudaMalloc((void**)&amp;Md, size);
-    cudaMalloc((void**)&amp;Nd, size);
-    cudaMalloc((void**)&amp;Pd, size);
+    cudaMalloc((void**)&Md, size);
+    cudaMalloc((void**)&Nd, size);
+    cudaMalloc((void**)&Pd, size);
     // 2. girdileri cihaza kopyala
     cudaMemcpy(Md, M, size, cudaMemcpyHostToDevice);
     cudaMemcpy(Nd, N, size, cudaMemcpyHostToDevice);
     // 3. kernel'i başlat
     dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);
     dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);
-    MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+    MatMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
     // 4. sonucu host'a geri kopyala
     cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost);
     // 5. cihaz belleğini serbest bırak
-    cudaFree(Md);
-    cudaFree(Nd);
-    cudaFree(Pd);
+    cudaFree(Md); cudaFree(Nd); cudaFree(Pd);
 }
 </pre>
 <ul>
@@ -122,66 +109,6 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 <div class="callout gotcha">
   <p>Slayttaki <code>float* Md, Nd, Pd;</code> satırı C'de sadece <code>Md</code>'yi pointer yapar (<code>Nd</code>, <code>Pd</code> düz <code>float</code> olur). Doğrusu <code>float *Md, *Nd, *Pd;</code>. Sınavda kod yazarken dikkat.</p>
 </div>
-
-<figure class="memmap" role="img" aria-label="Host ile device arasında beş adımın şeması">
-<p class="fig-label"><span>Şema</span> Host ile GPU arasında veri ve komut akışı</p>
-<p class="fig-how">Soldan sağa: CPU tarafı, aradaki PCIe yolu, GPU tarafı. Yukarıdan aşağı: programdaki 5 adım sırasıyla.</p>
-<div class="oc-scroll"><svg viewBox="0 28 760 320" width="100%">
-  <style>
-    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
-    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
-    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
-    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
-    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
-    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
-    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
-    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-free{fill:var(--surface-2);stroke:var(--border)}
-    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
-    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
-    .oc-t{font:600 13px var(--font);fill:var(--text)}
-    .oc-s{font:12px var(--font);fill:var(--text-2)}
-    .oc-h{font:700 14px var(--font);fill:var(--text)}
-    .oc-r{font:700 13px var(--font);fill:var(--s8)}
-    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
-  </style>
-  <defs><marker id="oc-arrhd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<rect class="oc-grid" x="10.0" y="32.0" width="230.0" height="26.0" rx="6"/>
-<text class="oc-t" x="125" y="50" text-anchor="middle">Host (CPU + RAM)</text>
-<rect class="oc-sm" x="520.0" y="32.0" width="230.0" height="26.0" rx="6"/>
-<text class="oc-t" x="635" y="50" text-anchor="middle">Device (GPU + global bellek)</text>
-<text class="oc-t" x="380" y="50" text-anchor="middle">PCIe</text>
-<circle cx="262" cy="78" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="82" text-anchor="middle" style="fill:var(--surface)">1</text>
-<text class="oc-t" x="380" y="82" text-anchor="middle">cudaMalloc(&amp;dA, n·4)</text>
-<line class="oc-ln" x1="250.0" y1="92.0" x2="510.0" y2="92.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
-<text class="oc-s" x="236" y="96" text-anchor="end">hA, hB hazır</text>
-<text class="oc-s" x="524" y="96">dA, dB, dC ayrıldı (boş)</text>
-<circle cx="262" cy="126" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="130" text-anchor="middle" style="fill:var(--surface)">2</text>
-<text class="oc-t" x="380" y="130" text-anchor="middle">cudaMemcpy(…, HostToDevice)</text>
-<line class="oc-ln" x1="250.0" y1="140.0" x2="510.0" y2="140.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
-<text class="oc-s" x="236" y="144" text-anchor="end">hA, hB gönderilir</text>
-<text class="oc-s" x="524" y="144">dA, dB dolu</text>
-<circle cx="262" cy="174" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="178" text-anchor="middle" style="fill:var(--surface)">3</text>
-<text class="oc-t" x="380" y="178" text-anchor="middle">add&lt;&lt;&lt;4, 256&gt;&gt;&gt;(…)</text>
-<line class="oc-ln" x1="250.0" y1="188.0" x2="510.0" y2="188.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
-<text class="oc-s" x="236" y="192" text-anchor="end">host hemen devam eder (asenkron)</text>
-<text class="oc-s" x="524" y="192">1024 thread: dC[i] = dA[i] + dB[i]</text>
-<circle cx="262" cy="222" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="226" text-anchor="middle" style="fill:var(--surface)">4</text>
-<text class="oc-t" x="380" y="226" text-anchor="middle">cudaMemcpy(…, DeviceToHost)</text>
-<line class="oc-ln" x1="510.0" y1="236.0" x2="250.0" y2="236.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
-<text class="oc-s" x="236" y="240" text-anchor="end">hC = sonuç (kernel bitince)</text>
-<text class="oc-s" x="524" y="240">dC gönderilir</text>
-<circle cx="262" cy="270" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="274" text-anchor="middle" style="fill:var(--surface)">5</text>
-<text class="oc-t" x="380" y="274" text-anchor="middle">cudaFree(dA) …</text>
-<line class="oc-ln" x1="250.0" y1="284.0" x2="510.0" y2="284.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
-<text class="oc-s" x="236" y="288" text-anchor="end"></text>
-<text class="oc-s" x="524" y="288">bellek geri verildi</text>
-<line class="oc-ln" x1="290" y1="332" x2="330" y2="332" style="stroke-width:4"/><text class="oc-s" x="338" y="336">veri kopyası (yavaş yol: PCIe)</text>
-<line class="oc-ln" x1="560" y1="332" x2="600" y2="332" style="stroke-dasharray:5 4"/><text class="oc-s" x="608" y="336">sadece komut</text>
-</svg></div>
-<figcaption>Kalın oklar veri kopyasıdır ve PCIe üzerinden geçer (pahalı); kesikli oklar sadece komuttur. Kernel başlatma (3) asenkrondur: host beklemeden devam eder, ama 4. adımdaki <code>cudaMemcpy</code> aynı stream'deki kernel'in bitmesini bekler.</figcaption>
-</figure>
 
 <h2>Kernel ve fonksiyon niteleyicileri</h2>
 <p>Kernel, tüm thread'lerin çalıştıracağı kodu tanımlar. <strong>SIMT</strong> (Single Instruction Multiple Threads): thread'ler aynı komutu görür ama komutun parametreleri her thread'in kendi register'larından gelir, bu yüzden farklı thread'ler farklı iş yapabilir. <code>threadIdx</code>, thread'in kendini ayırt edip verinin kendisine düşen kısmına yönelmesini sağlar (donanım register'larından okunan önceden tanımlı değişkenler).</p>
@@ -196,18 +123,12 @@ void cuMatrixMultiplication(float* M, float* N, float* P, int width)
 <p>Niteleyici yazılmazsa fonksiyon <code>__host__</code> sayılır. <code>__global__</code> kernel demektir, <code>void</code> döner.</p>
 <div class="two-col">
 <pre class="code" data-run="matmul_single.cu" data-title="Tek bloklu ilk versiyon (slayt 23)">
-// Host: kernel'i başlatan kod
-dim3 blockDim(width, width);  // tek blok, width × width thread
-dim3 gridDim(1, 1);
-MatMulKernel&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;(Md, Nd, Pd, width);
-
-// Kernel (device):
 __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     int tx = threadIdx.x;
     int ty = threadIdx.y;
     float sum = 0;
-    for (int i = 0; i &lt; width; i++)
+    for (int i = 0; i < width; i++)
         sum += Md[ty * width + i] * Nd[i * width + tx];
     Pd[ty * width + tx] = sum;
 }

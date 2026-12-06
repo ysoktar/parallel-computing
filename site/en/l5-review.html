@@ -39,71 +39,20 @@
 <div class="hint"><pre class="code" data-run="scale.cu">
 __global__ void scale(float* a, float s, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i &lt; n) {  // the extra threads do nothing
-        a[i] *= s;
-    }
+    if (i < n) a[i] *= s;              // the extra threads do nothing
 }
 // host:
 float* d;
-cudaMalloc((void**)&amp;d, n * sizeof(float));
+cudaMalloc((void**)&d, n * sizeof(float));
 cudaMemcpy(d, h, n * sizeof(float), cudaMemcpyHostToDevice);
-dim3 block(256);             // blockDim = (256, 1, 1)
-dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1) for n = 1000
-scale&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, 2.0f, n);
+scale<<<(n + 255) / 256, 256>>>(d, 2.0f, n);
 cudaMemcpy(h, d, n * sizeof(float), cudaMemcpyDeviceToHost);
 cudaFree(d);
-</pre>
-<figure class="memmap" role="img" aria-label="Grid rounding diagram">
-<p class="fig-label"><span>Diagram</span> Rounding the grid up and the bounds check</p>
-<p class="fig-how">The array is on top, the index ranges the blocks cover below. The red part is the threads that fall past the end of the array.</p>
-<div class="oc-scroll"><svg viewBox="0 10 760 186" width="100%">
-  <style>
-    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
-    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
-    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
-    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
-    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
-    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
-    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
-    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-free{fill:var(--surface-2);stroke:var(--border)}
-    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
-    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
-    .oc-t{font:600 13px var(--font);fill:var(--text)}
-    .oc-s{font:12px var(--font);fill:var(--text-2)}
-    .oc-h{font:700 14px var(--font);fill:var(--text)}
-    .oc-r{font:700 13px var(--font);fill:var(--s8)}
-    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
-  </style>
-  <defs><marker id="oc-arrgr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-t" x="10" y="26">Example: n = 1000, block = 256 ⇒ (1000 + 255) / 256 = 4 blocks = 1024 threads</text>
-<text class="oc-s" x="40" y="52" style="fill:var(--text)">array a[0..999]</text>
-<rect class="oc-mem" x="40.0" y="58.0" width="664.1" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s4) 20%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
-<rect class="oc-blk" x="41.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="125.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 0</text>
-<text class="oc-s" x="125.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 0…255</text>
-<rect class="oc-blk" x="211.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="295.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 1</text>
-<text class="oc-s" x="295.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 256…511</text>
-<rect class="oc-blk" x="381.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="465.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 2</text>
-<text class="oc-s" x="465.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 512…767</text>
-<rect class="oc-blk" x="551.0" y="100.0" width="167.0" height="34.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="635.0" y="116" text-anchor="middle" style="fill:var(--text)">blockIdx.x = 3</text>
-<text class="oc-s" x="635.0" y="129" text-anchor="middle" style="font-size:10.5px">i = 768…1023</text>
-<rect class="oc-hot" x="704.1" y="98.0" width="13.9" height="38.0" rx="3" style="stroke:var(--s8);fill:color-mix(in srgb,var(--s8) 18%,var(--surface))"/>
-<line x1="704.1" y1="52.0" x2="704.1" y2="150.0" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
-<text class="oc-r" x="704.0625" y="166" text-anchor="middle">n = 1000</text>
-<text class="oc-s" x="718" y="186" text-anchor="end" style="fill:var(--text)">i = 1000…1023: 24 threads do nothing because of if (i < n)</text>
-</svg></div>
-<figcaption>If n / 256 were rounded down (3 blocks) the last 232 elements would be skipped, so it is rounded up with (n + 255) / 256. The kernel guards with <code>if (i &lt; n)</code> so that the extra threads do not write past the array.</figcaption>
-</figure>
-</div>
+</pre></div>
 <p><strong>2.</strong> What is the CGMA ratio of tiled matmul with TILE_WIDTH = T? Show it.</p>
 <div class="hint"><p>In each phase a thread does <strong>2 global reads</strong> (one element each into Mds and Nds) and, in the inner loop, T multiplications + T additions = <strong>2T FP operations</strong>. CGMA = 2T / 2 = <strong>T</strong>. With T = 16, a 16 times improvement: on the G80 the 21.6 GFLOPS bound rises to ~345 GFLOPS (close to the 367 peak).</p></div>
-<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit? <em>(G80: at most 768 threads, 8 blocks and 16 KB of shared memory per SM. On the exam these limits are given in the question; you do not memorize them.)</em></p>
-<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 (768 = the G80's threads per SM, given in the question) = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
+<p><strong>3.</strong> Compute the shared memory use of 16×16 tiled matmul and how many blocks fit on a G80 SM. What is the limit?</p>
+<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/block</strong>; 16 KB/SM → 8 blocks by shared memory. But with 256 threads/block, 768/256 = <strong>3 blocks</strong>. The limit: threads per SM (not shared memory).</p></div>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">

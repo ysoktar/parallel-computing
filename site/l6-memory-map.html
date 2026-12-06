@@ -83,7 +83,7 @@
   <thead><tr><th>Bellek</th><th>Nerede</th><th>Kim görür / ömür</th><th>Kim yazar</th><th>Nasıl oluşur</th><th>Hızlı olmak için warp'ın 32 adresi</th></tr></thead>
   <tbody>
     <tr><td><strong>Register</strong></td><td>yonga (SM)</td><td>tek thread / thread</td><td>thread</td><td>otomatik skaler değişken: <code>int i;</code></td><td>kural yok; sadece thread başına sınırı aşma (yoksa spill)</td></tr>
-    <tr><td><strong>Shared</strong></td><td>yonga (SM)</td><td>blok / blok</td><td>bloktaki thread'ler</td><td><code>__shared__ float t[..];</code></td><td><strong>farklı bank'lar</strong> (bank = indeks % 32), ya da hepsi aynı adres</td></tr>
+    <tr><td><strong>Shared</strong></td><td>yonga (SM)</td><td>blok / blok</td><td>bloktaki thread'ler</td><td><code>__shared__ float t[..];</code></td><td><strong>farklı bank'lar</strong> (bank = indeks % 32), ya da hepsi aynı kelime</td></tr>
     <tr><td><strong>Global</strong></td><td>DRAM (L2 üzerinden)</td><td>tüm grid + host / uygulama</td><td>herkes, host</td><td><code>cudaMalloc</code>, <code>__device__</code></td><td><strong>ardışık ve hizalı</strong> (coalescing)</td></tr>
     <tr><td><strong>Local</strong></td><td>DRAM (L2 üzerinden)</td><td>tek thread / thread</td><td>thread</td><td>derleyici: büyük/değişken indeksli dizi, spill</td><td>herkes aynı göreli indeks (otomatik ardışık dizilir)</td></tr>
     <tr><td><strong>Constant</strong></td><td>DRAM + constant cache</td><td>tüm grid / uygulama</td><td>sadece host (<code>cudaMemcpyToSymbol</code>)</td><td><code>__constant__</code> (fonksiyon dışında)</td><td><strong>hepsi aynı adres</strong> (yayın)</td></tr>
@@ -97,12 +97,6 @@
 <h3>Bir kernel, bütün bellekler</h3>
 <p>Aşağıdaki kernel'de her değişkenin hangi bellekte durduğu yorumlarda yazıyor. Kodu okurken her satırda "bu veri nerede, kim görüyor?" diye sorun.</p>
 <pre class="code" data-run="memory_tour.cu" data-title="Bellek turu">
-// Host: kernel'i başlatan kod
-dim3 block(256);             // blockDim = (256, 1, 1)
-dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1), n = 1000 için
-tour&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out, n, k);
-
-// Kernel (device):
 __constant__ float coef[4];                     // CONSTANT: tüm grid görür, sadece host yazar
 __device__ float total;                         // GLOBAL: tüm grid + host
 
@@ -112,20 +106,14 @@ __global__ void tour(const float* in, float* out, int n, int k)
     int i = blockIdx.x * blockDim.x + threadIdx.x;   // REGISTER: her thread'in kendi i'si
     float acc = 0.0f;                           // REGISTER
     float hist[64];                             // LOCAL olabilir: büyük, çalışma zamanında indeksleniyor
-    for (int j = 0; j &lt; 64; j++) {
-        hist[j] = j;
-    }
+    for (int j = 0; j < 64; j++) hist[j] = j;
 
-    tile[threadIdx.x] = (i &lt; n) ? in[i] : 0.0f; // GLOBAL okuma (ardışık i → coalesced) → SHARED yazma
+    tile[threadIdx.x] = (i < n) ? in[i] : 0.0f; // GLOBAL okuma (ardışık i → coalesced) → SHARED yazma
     __syncthreads();                            // shared'ı kullanmadan önce herkes yazmış olsun
     float left = tile[(threadIdx.x + 255) % 256];    // SHARED okuma: başka thread'in yazdığı değer
-    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k &amp; 63];   // CONSTANT: herkes aynı adres → yayın
-    if (i &lt; n) {  // GLOBAL yazma (coalesced)
-        out[i] = acc;
-    }
-    if (i == 0) {  // GLOBAL
-        total = acc;
-    }
+    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k & 63];   // CONSTANT: herkes aynı adres → yayın
+    if (i < n) out[i] = acc;                    // GLOBAL yazma (coalesced)
+    if (i == 0) total = acc;                    // GLOBAL
 }
 </pre>
 
@@ -154,6 +142,20 @@ __global__ void tour(const float* in, float* out, int n, int k)
   <p><strong>Matmul:</strong> 16×16 tile → Mds 16·16·4 = 1 KB + Nds 1 KB = 2 KB/blok → 8 blok sığar (zaten G80 sınırı). Ama asıl sınır SM başına 768 thread: 768 / 256 = <strong>3 blok</strong> → shared'ın sadece 3·2 = 6 KB'ı kullanılır. Bu sınırların hepsi cihaza bağlıdır.</p>
 </div>
 <p>Mimari listesi (2023 itibarıyla ~20 tür): Tesla (1.0, 1.1), Fermi (2.0, 2.1), Kepler (3.0, 3.5, 3.7), Maxwell (5.0, 5.2, 5.3), Pascal (6.0, 6.1, 6.2), Volta (7.0, 7.2), Turing (7.5), Ampere (8.0, 8.6, 8.7), Lovelace (8.9). Bellek davranışları cihaza bağlı: her zaman kullandığınız cihazın özelliklerini bilin.</p>
+
+<div class="callout warn" data-label="Sınav ayrımı: Grid toplamı ≠ SM'ye yerleşen blok">
+<p><strong>Grid'de başlattığın toplam blok sayısı</strong> (<code>gridDim.x × gridDim.y × gridDim.z</code>) ile <strong>bir SM'ye aynı anda yerleşebilen (resident) blok sayısı</strong> iki ayrı hesaptır. Grid'de 1000 blok başlatabilirsin; her SM bunlardan yalnızca kaynak sınırlarına sığan kadarını (ör. 7 blok) aynı anda tutar, biten bloğun yerine sıradakini alır.</p>
+<div class="formula-box">Thread/block = blockDim.x × blockDim.y × blockDim.z
+Warp/block   = ceil(Thread/block ÷ 32)
+Toplam block = gridDim.x × gridDim.y × gridDim.z
+Toplam warp  = Toplam block × Warp/block
+
+Basit register modeli: Register/block = register/thread × thread/block
+Register sınırından block/SM = floor(register/SM ÷ register/block)
+Sonuç block/SM = min(thread, warp, register, shared, max_block_per_SM)</div>
+<p><strong>Donanım kaynak ayırma kuralı (allocation granularity):</strong> Gerçek GPU'lar register'ı tek tek değil warp başına belirli katlarda (ör. 256 register), shared memory'yi ise 128 B / 256 B katlarında yukarı yuvarlayarak ayırır. Soruda ayırma birimi verildiyse önce blok/warp başına tüketimi yukarı yuvarla, sonra SM kapasitesini böl.</p>
+</div>
+<div class="wgt-mount" data-widget="occupancy" data-gpu="volta" data-gx="8" data-gy="5" data-bx="16" data-by="12" data-regs="40" data-shm="9"></div>
 
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="1">

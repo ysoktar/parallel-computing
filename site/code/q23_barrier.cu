@@ -9,9 +9,7 @@ __global__ void fixed(const float* A, float* B, int N) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     tile[threadIdx.x] = (i < N) ? A[i] : 0;                    // every thread fills its slot (0 if outside)
     __syncthreads();                                            // reached by all threads of the block
-    if (i < N) {  // read the right neighbour, loaded by ANOTHER thread
-        B[i] = tile[(threadIdx.x + 1) % blockDim.x];
-    }
+    if (i < N) B[i] = tile[(threadIdx.x + 1) % blockDim.x];     // read the right neighbour, loaded by ANOTHER thread
 }
 
 // usage: prog [N]   (default 300: the last block is partly empty)
@@ -23,8 +21,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < N; i++)
         A[i] = i;
 
-    float *dA;
-    float *dB;
+    float *dA, *dB;
     cudaMalloc((void**)&dA, bytes);
     cudaMalloc((void**)&dB, bytes);
     cudaMemcpy(dA, A, bytes, cudaMemcpyHostToDevice);

@@ -15,9 +15,7 @@ public:
     void acquire() {   // slide: atomic { if (count > 0) { count--; return; } }, repeated until it succeeds
         while (true) {
             int c = count.load();
-            if (c > 0 && count.compare_exchange_weak(c, c - 1)) {  // count is still c → make it c - 1
-                return;
-            }
+            if (c > 0 && count.compare_exchange_weak(c, c - 1)) return;   // count is still c → make it c - 1
             std::this_thread::yield();                                    // let another thread run, then retry
         }
     }
@@ -35,8 +33,7 @@ void worker(int id) {
     sem.acquire();
     int now = ++inside;
     int m = maxInside.load();
-    while (now > m && !maxInside.compare_exchange_weak(m, now)) {  // atomic "maxInside = max(maxInside, now)"
-    }
+    while (now > m && !maxInside.compare_exchange_weak(m, now)) {}   // atomic "maxInside = max(maxInside, now)"
     std::this_thread::sleep_for(std::chrono::milliseconds(50));      // use the "resource"
     --inside;
     sem.release();

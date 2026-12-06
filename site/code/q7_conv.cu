@@ -9,14 +9,11 @@ __constant__ float F[9];   // filled from the host with cudaMemcpyToSymbol
 __global__ void conv(const float* in, float* out, int W, int H) {
     int x = blockIdx.x * blockDim.x + threadIdx.x;   // column
     int y = blockIdx.y * blockDim.y + threadIdx.y;   // row
-    if (x >= W || y >= H) {
-        return;
-    }
+    if (x >= W || y >= H) return;
     float sum = 0;
     for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
-            int xx = x + dx;  // neighbour
-            int yy = y + dy;
+            int xx = x + dx, yy = y + dy;                       // neighbour
             if (xx >= 0 && xx < W && yy >= 0 && yy < H)         // outside the image counts as 0
                 sum += in[yy * W + xx] * F[(dy + 1) * 3 + dx + 1];
         }
@@ -28,10 +25,8 @@ __global__ void conv(const float* in, float* out, int W, int H) {
 int main(int argc, char** argv) {
     int BX = argc > 1 ? atoi(argv[1]) : 16;
     int BY = argc > 2 ? atoi(argv[2]) : 16;
-    const int W = 9;
-    const int H = 7;
-    float img[W * H];
-    float res[W * H];
+    const int W = 9, H = 7;
+    float img[W * H], res[W * H];
     for (int i = 0; i < W * H; i++)
         img[i] = (i == 3 * W + 4) ? 16.0f : 0.0f;   // one bright pixel at (x=4, y=3)
 
@@ -40,8 +35,7 @@ int main(int argc, char** argv) {
                   1/16.f, 2/16.f, 1/16.f};
     cudaMemcpyToSymbol(F, hF, 9 * sizeof(float));
 
-    float *dIn;
-    float *dOut;
+    float *dIn, *dOut;
     cudaMalloc((void**)&dIn, sizeof img);
     cudaMalloc((void**)&dOut, sizeof img);
     cudaMemcpy(dIn, img, sizeof img, cudaMemcpyHostToDevice);

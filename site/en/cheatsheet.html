@@ -18,7 +18,7 @@
 <p class="lead">This sheet was prepared for midterm 2 on 11 November. The rule: one A4 sheet, both sides, <strong>handwritten</strong>, checked before the exam. Below, both sides are prepared for handwritten copying, with expanded reference notes underneath. The exam is 2 hours; the most likely topics go on the front so you spend little time searching.</p>
 
 <div class="callout gotcha">
-  <p>You cannot print this page and bring it: photocopies and printouts are forbidden. Copy it by hand; the writing itself is good revision. <strong>Do not write:</strong> bank conflicts and texture memory (not on midterm 2; for the final see the <a href="final-cheatsheet.html">final cheat sheet</a>; texture is not on the final either), the long explanations from the slides.</p>
+  <p>You cannot print this page and bring it: photocopies and printouts are forbidden. Copy it by hand; the writing itself is good revision. <strong>Do not write:</strong> bank conflicts and texture memory (not on midterm 2; for the final add them to your sheet from <a href="l6-memory-types.html">6.3</a> and <a href="l6-texture.html">6.4</a>), the long explanations from the slides.</p>
 </div>
 
 <h2 id="copy-ready">Ready-to-copy cheat sheet: transcribe by hand</h2>
@@ -43,7 +43,6 @@ id2D = threadIdx.y * blockDim.x + threadIdx.x
 warp = id2D/32 ; lane = id2D%32
 id3D = tz*bdx*bdy + ty*bdx + tx
 grid = ((W+bx-1)/bx, (H+by-1)/by)
-per axis ceil(data/block): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
 warp=32 threads ; block&lt;=1024 threads</pre>
 <p>H=rows, W=columns; tx=threadIdx.x, ty=threadIdx.y, bx=blockDim.x, by=blockDim.y; blockIdx=block coordinates, blockDim=threads per block; warp=32 consecutive local IDs, lane=position (0–31). Integer division; guard edges.</p>
 </section>

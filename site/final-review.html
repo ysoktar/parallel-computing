@@ -15,8 +15,6 @@
 
 <h1>Finale hazırlık</h1>
 <p class="lead">Her dersin son sayfasındaki ana fikirler, sık yapılan hatalar, final için açık uçlu sorular ve sınama soruları tek sayfada, ders sırasıyla. Çözümler gizli. Daha ayrıntılı özet ve çok daha zor sorular için: <a href="final-prep.html">deli gibi finale hazırlık</a>.</p>
-<div class="callout key" data-label="Donanım sınırları ezberlenmez"><p>SM başına thread, warp, blok, register ve shared memory sınırları (G80'de 768 thread, 8 blok, 8192 register, 16 KB gibi) <strong>sınavda soruda verilir</strong>; ezberlemeniz istenmiyor. Bu sayfadaki G80/GT200 sayıları sadece örnek: önemli olan verilen sınırlarla hesabı kurmak.</p></div>
-
 
 
 <h2>Lecture 1 · Giriş ve performans</h2>
@@ -261,24 +259,20 @@
 <div class="hint"><pre class="code" data-run="scale.cu">
 __global__ void scale(float* a, float s, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i &lt; n) {  // fazla thread'ler bir şey yapmaz
-        a[i] *= s;
-    }
+    if (i < n) a[i] *= s;              // fazla thread'ler bir şey yapmaz
 }
 // host:
 float* d;
-cudaMalloc((void**)&amp;d, n * sizeof(float));
+cudaMalloc((void**)&d, n * sizeof(float));
 cudaMemcpy(d, h, n * sizeof(float), cudaMemcpyHostToDevice);
-dim3 block(256);             // blockDim = (256, 1, 1)
-dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1), n = 1000 için
-scale&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, 2.0f, n);
+scale<<<(n + 255) / 256, 256>>>(d, 2.0f, n);
 cudaMemcpy(h, d, n * sizeof(float), cudaMemcpyDeviceToHost);
 cudaFree(d);
 </pre></div>
 <p><strong>2.</strong> TILE_WIDTH = T olan tiled matmul'ün CGMA oranı nedir? Gösterin.</p>
 <div class="hint"><p>Her fazda bir thread <strong>2 global okuma</strong> yapar (Mds ve Nds'ye birer eleman) ve iç döngüde T çarpma + T toplama = <strong>2T FP işlem</strong>. CGMA = 2T / 2 = <strong>T</strong>. T = 16 ile 16 kat iyileşme: G80'de 21,6 GFLOPS sınırı ~345 GFLOPS'a çıkar (tepe 367'ye yakın).</p></div>
-<p><strong>3.</strong> 16×16 tile matmul'de shared bellek kullanımını ve G80'de SM başına kaç blok sığacağını hesaplayın. Sınırlayan nedir? <em>(G80: SM başına en fazla 768 thread, 8 blok, 16 KB shared memory. Sınavda bu sınırlar soruda verilir, ezberlenmez.)</em></p>
-<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/blok</strong>; 16 KB/SM → shared'a göre 8 blok. Ama SM başına en fazla 768 thread var (G80'in sınırı, soruda verilir) ve blok 16·16 = 256 thread ⇒ 768/256 = <strong>3 blok</strong>. Sınırlayan: SM başına thread sayısı (shared değil).</p></div>
+<p><strong>3.</strong> 16×16 tile matmul'de shared bellek kullanımını ve G80'de SM başına kaç blok sığacağını hesaplayın. Sınırlayan nedir?</p>
+<div class="hint"><p>Mds + Nds = 2·16·16·4 B = <strong>2 KB/blok</strong>; 16 KB/SM → shared'a göre 8 blok. Ama 256 thread/blok ile 768/256 = <strong>3 blok</strong>. Sınırlayan: SM başına thread sayısı (shared değil).</p></div>
 <h3>Kendini sına</h3>
 <div class="quiz" data-answer="3">
   <p><code>cudaMalloc((void**)&amp;Md, size)</code> çağrısında neden <code>&amp;Md</code> veriliyor?</p>
@@ -334,19 +328,19 @@ cudaFree(d);
   <li>Kernel başlatma asenkrondur: süre ölçerken <code>cudaDeviceSynchronize()</code>; ilk çağrı başlatma maliyetini içerir.</li>
   <li>Register ve shared sınırları SM başına thread/blok sayısını belirler; aşırı register → spill → local memory (global kadar yavaş).</li>
   <li>Global: coalescing (32/64/128 B hizalı segmentler), 2D'de pitch. Local: değişken indeksli diziler ve spill.</li>
-  <li>Shared: 32 bank, bank = eleman indeksi % 32; aynı bank'a farklı adresler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
+  <li>Shared: 32 bank, bank = kelime indeksi % 32; aynı bank'a farklı kelimeler = conflict; <code>s[stride·threadIdx.x]</code> için derece EBOB(stride, 32); sütun okumada <code>[32][33]</code> padding.</li>
   <li>Constant: herkes <strong>aynı</strong> adresi okursa en iyi (yayın). Texture: 2D yerellik, interpolasyon, sınır işleme; salt okunur, CUDA array gerekir.</li>
 </ul>
 <h3>Sık yapılan hatalar</h3>
 <ul>
-  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı adreslerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
+  <li>Coalescing ile bank conflict'i karıştırmak: coalescing <strong>global</strong> bellekte ardışık adreslerle ilgilidir; bank conflict <strong>shared</strong> bellekte aynı bank'a düşen farklı kelimelerle. <code>s[2*threadIdx.x]</code> global'de yarı verim, shared'da 2-yollu conflict demektir.</li>
   <li>Pitch'i eleman sayısı sanmak: pitch <strong>bayttır</strong>, satır başı <code>(char*)p + r*pitch</code>.</li>
   <li>Constant belleğe ardışık thread'lerle ardışık adres okutmak: constant için bu kötü desen (32 ayrı istek).</li>
   <li><code>-code=sm_70</code> ile derlenen ikilinin 8.x GPU'da çalışacağını sanmak (major değişince çalışmaz, PTX yoksa JIT de yok).</li>
 </ul>
 <h3>Final için açık uçlu sorular</h3>
 <p><strong>1.</strong> 32 thread <code>__shared__ float s[1024]</code>'ten <code>s[8*threadIdx.x + 1]</code> okuyor. Kaç-yollu bank conflict olur?</p>
-<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı adres → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p></div>
+<div class="hint"><p>Bank = (8i + 1) % 32: 1, 9, 17, 25, 1, 9, … → sadece 4 bank kullanılır, her birine 8 farklı kelime → <strong>8-yollu</strong> (EBOB(8, 32) = 8; offset dereceyi değiştirmez).</p></div>
 <p><strong>2.</strong> Transpose'ta <code>__shared__ float tile[32][32]</code> yerine <code>tile[32][33]</code> neden kullanılır? Bank hesabıyla gösterin.</p>
 <div class="hint"><p>32 genişlikte <code>tile[r][c]</code>'nin bank'ı <code>(32r + c) % 32 = c</code>: bir sütunun 32 elemanı aynı bank'ta, sütun okuyan warp 32-yollu conflict yapar. 33 genişlikte bank <code>(33r + c) % 32 = (r + c) % 32</code>: r = 0..31 için 32 farklı bank → conflict yok. Bedel 32 float.</p></div>
 <p><strong>3.</strong> Bir kernel thread başına 40 register kullanıyor ve SM'de 65.536 register var. Blok başına 256 thread ile SM'ye en fazla kaç blok sığar (register'a göre)?</p>
