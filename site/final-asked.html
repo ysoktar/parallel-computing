@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finalde sorulanlar · Paralel Hesaplama</title>
-<meta name="description" content="5 Aralık 2026 finalinde çıkan soru tipleri (öğrenci notlarından): SM'ye sığan thread ve shared memory, pinned bellek, 2 ve 3 aşamalı stream pipeline, shuffle kullanmadan max reduction, atomic ve iyileştirmesi, for ve if içeren kernel'de aktif geçiş yüzdesi. Her biri çözümüyle.">
+<meta name="description" content="5 Aralık 2026 finalinde çıkan soru tipleri (öğrenci notlarından): SM'ye sığan thread ve shared memory, pinned bellek, 2 ve 3 aşamalı stream pipeline, shuffle kullanmadan max reduction ve onu atomic'e çevirip iyileştirmek, for ve if içeren kernel'de aktif geçiş yüzdesi. Her biri çözümüyle.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
@@ -19,10 +19,9 @@
 <div class="callout key" data-label="Kısa liste">
 <ol>
   <li><a href="#sm-kaynak">RTX 3060 tablosuyla: bir SM'ye kaç thread düşer, shared memory SM'yi aşarsa ne olur</a> (register ve shared memory verilerek; shared bazen 0)</li>
-  <li><a href="#pinned">Pinned bellek</a> (32 GB RAM, 2 TB NVMe verilerek; 7. maddeyle aynı sorunun alt şıkkı)</li>
+  <li><a href="#pinned">Pinned bellek</a> (32 GB RAM, 2 TB NVMe verilerek; 6. maddeyle aynı sorunun alt şıkkı)</li>
   <li><a href="#pipeline">4. sorunun tamamı: H2D → kernel → D2H pipeline'ını çizmek, 2 mi 3 mü aşamalı</a> (kopyalar 5 ms, kernel 10 ms ve her şey 5 ms durumları)</li>
-  <li><a href="#reduction-yon">Shuffle'sız max reduction</a> (sağdan sola yerine soldan sağa)</li>
-  <li><a href="#atomic">Atomic'e çevirme ve iyileştirme</a></li>
+  <li><a href="#reduction-yon">Shuffle'sız max reduction</a>: tek soru, şıkları yönü çevirmek (sağdan sola yerine soldan sağa), <a href="#atomic">atomic'e çevirmek ve iyileştirmek</a></li>
   <li><a href="#divergence">2. soru: for ve if içeren kernel'de aktif geçiş sayısı ve yüzdesi</a> (satır numaralı koddan bir sürü şık)</li>
   <li><a href="#neden-shared">L1 cache varken shared memory neden var?</a> (nedenleri say, birini örnekle açıkla)</li>
 </ol>
@@ -165,7 +164,9 @@ kernel      [K0·][K1·]     [K2·]     [K3·]</div>
 </div>
 <p>Konu anlatımı: <a href="l8-streams.html#ders-kodlari">8.x stream'ler, derste verilen kodlar</a>.</p>
 
-<h2 id="reduction-yon">4 · Shuffle'sız max reduction: yönü çevirmek</h2>
+<h2 id="reduction-yon">4 · Shuffle'sız max reduction: yönü çevirmek, atomic'e çevirmek, iyileştirmek</h2>
+<p>Bu <strong>tek bir soruydu</strong>, alt şıkları aynı max reduction üzerine kuruluydu: (a) shuffle kullanmadan shared memory ile blok içi max reduction, yönü çevrilmiş olarak; (b) bütün dizinin max'ını tek bir global değişkende toplamak için atomic'e çevirmek; (c) atomic sürümünü iyileştirmek.</p>
+<h3 id="reduction-yon-cevir">4a · Blok içinde, yönü çevrilmiş max reduction</h3>
 <p>Soruda shuffle <strong>kullanılmadan</strong>, shared memory ile yapılan <strong>max</strong> reduction istendi ve dersteki yön çevrildi. Dersteki convergent kernel'de değerler <strong>sağdan sola</strong> akar: aktif thread'ler soldaki yarıdır (<code>t &lt; s</code>), her biri sağdaki eşini okur ve sonuç <strong>s_m[0]</strong>'da birikir. Çevrilmiş sürümde değerler <strong>soldan sağa</strong> akar: aktif thread'ler sağdaki yarıdır (<code>t &gt;= B - s</code>), her biri soldaki eşini okur ve sonuç <strong>s_m[B − 1]</strong>'de birikir.</p>
 <div class="formula-box">// ortak: blok B thread, her blok 2B elemanlık bir parçayı işler
 __shared__ float s_m[B];
@@ -190,7 +191,7 @@ for (int s = B / 2; s &gt;= 1; s /= 2) {
   <li>Toplamdan tek farkı işlem: <code>+</code> yerine <code>fmaxf</code> (int için <code>max</code>). Max da birleşmeli ve değişmelidir, birim elemanı <strong>−∞</strong>: dizinin sonunu dolduran thread'ler 0 değil <code>-FLT_MAX</code> yazmalı (0 yazmak, bütün değerler negatifse yanlış sonuç verir).</li>
   <li>Çevrilmiş sürümde de aktif thread'ler <strong>ardışık</strong> bir aralıktadır (B − s … B − 1), yani bütün warp'lar ya tamamen aktif ya tamamen pasif olur. Divergence sadece s &lt; 32 olunca, son 5 adımda ve <strong>son warp</strong>'ta olur (dersteki sürümde ilk warp'ta). Shared memory erişimleri de ardışıktır, bank conflict yoktur.</li>
   <li>Her adımda okunan <code>s_m[t - s]</code> bir önceki adımda aktif olan aralıktadır (B − 2s … B − s − 1), yani her zaman güncel bir kısmi sonuçtur. <code>__syncthreads()</code> bu yüzden döngünün başında şarttır.</li>
-  <li>Blokların sonucunu birleştirmek: <code>atomicMax</code> sadece tamsayılar (int, unsigned, 64 bit) içindir, float için yoktur. Float'ta ya her blok sonucunu <code>out[blockIdx.x]</code>'a yazar ve ikinci bir kernel (ya da CPU) bunların max'ını alır, ya da negatif olmayan float'lar için bit deseni karşılaştırması kullanılır: <code>atomicMax((int*)out, __float_as_int(v))</code>.</li>
+  <li>Blokların sonuçlarını tek bir değerde birleştirmek sorunun sonraki şıkkıydı: <a href="#atomic">4b</a>.</li>
   <li>Aynı ayna, shuffle ile de yapılır: <code>v = fmaxf(v, __shfl_down_sync(m, v, o))</code> sonucu lane 0'a, <code>__shfl_up_sync</code> ile lane 31'e toplar (o = 16 … 1).</li>
 </ul>
 <p><strong>Soru.</strong> B = 4 thread, parça [3, 1, 7, 0, 4, 1, 6, 3]. (a) Yükleme sonrası s_m nedir? (b) İki yönde her adımı izleyin. (c) B = 256'da çevrilmiş sürümün her adımında hangi thread'ler aktiftir, kaç adımda divergence olur?</p>
@@ -207,40 +208,42 @@ for (int s = B / 2; s &gt;= 1; s /= 2) {
 </table>
 <p>(c) s = 128: thread 128–255 (warp 4–7); s = 64: 192–255 (warp 6–7); s = 32: 224–255 (warp 7); s = 16: 240–255; s = 8: 248–255; s = 4, 2, 1: son 4, 2, 1 thread. İlk 3 adımda aktif warp'lar tam; s = 16, 8, 4, 2, 1'de warp 7 kısmen aktif ⇒ <strong>5 divergent warp-adımı</strong>, dersteki convergent sürümle aynı. Toplam log2(256) = 8 adım.</p>
 </div>
-<p>Konu anlatımı: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
-
-<h2 id="atomic">5 · Atomic'e çevirme ve iyileştirme</h2>
-<p>Birden çok thread aynı adrese <code>+=</code> yaparsa <strong>yarış</strong> olur: okuma, toplama ve yazma ayrı adımlardır, iki thread aynı eski değeri okuyup birinin eklemesi kaybolur.</p>
-<div class="formula-box">// yanlış: yarış
-if (i &lt; n)
-    *out += in[i];
+<h3 id="atomic">4b · Atomic'e çevirme ve iyileştirme (aynı max reduction)</h3>
+<p>4a'da her blok kendi parçasının max'ını buldu; soru ise <strong>bütün dizinin</strong> max'ını tek bir global değişkende (<code>*out</code>) istiyordu. <code>atomicMax</code> tamsayı istediği için burada dizi <code>int</code>.</p>
+<div class="formula-box">// yanlış: yarış (karşılaştırma ve yazma ayrı adımlar)
+if (i &lt; n &amp;&amp; in[i] &gt; *out)
+    *out = in[i];
 
 // doğru ama yavaş: N atomic, hepsi aynı adreste sıraya girer
 if (i &lt; n)
-    atomicAdd(out, in[i]);
+    atomicMax(out, in[i]);
 
-// iyileştirilmiş: önce blok içinde shared reduction, blok başına 1 atomic
-s[t] = (i &lt; n) ? in[i] : 0.0f;
-for (int st = blockDim.x / 2; st &gt; 0; st /= 2) {
+// iyileştirilmiş: önce blok içinde shared max reduction (4a), blok başına 1 atomic
+s_m[t] = (i &lt; n) ? in[i] : INT_MIN;
+for (int s = blockDim.x / 2; s &gt; 0; s /= 2) {
     __syncthreads();
-    if (t &lt; st)
-        s[t] += s[t + st];
+    if (t &lt; s)
+        s_m[t] = max(s_m[t], s_m[t + s]);
 }
 if (t == 0)
-    atomicAdd(out, s[0]);</div>
+    atomicMax(out, s_m[0]);
+// çevrilmiş yönde: if (t == B - 1) atomicMax(out, s_m[B - 1]);</div>
 <ul>
-  <li><code>atomicAdd</code> oku-değiştir-yaz işlemini bölünmez yapar, sonuç doğru olur. Ama aynı adrese gelen atomic'ler <strong>sırayla</strong> yapılır: N thread ⇒ N sıralı işlem.</li>
-  <li>İyileştirme: atomic sayısını azaltmak. Her blok önce kendi toplamını shared memory'de (ya da warp shuffle ile) bulur, sonra blok başına tek bir <code>atomicAdd</code> yapar. Warp shuffle ile warp başına bir atomic de olur.</li>
-  <li><code>*out</code> kernel'den önce 0 yapılmalı (<code>cudaMemset</code>). <code>__syncthreads()</code> yarışı önlemez: bloklar arası senkronizasyon yapmaz ve aynı anda yazmayı engellemez.</li>
-  <li>Histogram gibi birçok adrese atomic yapılan durumlarda iyileştirme <strong>privatization</strong>: her blok shared memory'de kendi kopyasını tutar, sonunda global'e birleştirir.</li>
+  <li><strong>Yarış neden olur:</strong> <code>*out = 5</code> iken thread A'nın değeri 9, thread B'ninki 7 olsun. İkisi de 5'i okur, ikisi de koşulu geçer; A 9 yazar, ardından B 7 yazar ⇒ sonuç <strong>7</strong>, doğrusu 9. Karşılaştırma ile yazma arasına başka bir thread girebilir.</li>
+  <li><code>atomicMax(adres, v)</code> eski değeri okur, <code>max(eski, v)</code> yazar ve eskiyi döndürür; bunu tek, bölünmez bir işlem olarak yapar, sonuç doğru olur. Ama aynı adrese gelen atomic'ler <strong>sırayla</strong> yapılır: N thread ⇒ N sıralı işlem.</li>
+  <li><strong>İyileştirme:</strong> atomic sayısını azaltmak. Her blok önce kendi max'ını shared memory'deki ağaçla (4a) bulur, sonra blok başına tek bir <code>atomicMax</code> yapar. Warp shuffle ile (<code>v = max(v, __shfl_down_sync(m, v, o))</code>) warp başına bir atomic de olur.</li>
+  <li><code>*out</code> kernel'den önce <code>INT_MIN</code> yapılmalı (<code>cudaMemcpy</code> ile; 0 bırakmak bütün değerler negatifse yanlış sonuç verir). Dizinin dışına düşen thread'ler de shared'a <code>INT_MIN</code> yazar.</li>
+  <li><code>atomicMax</code> sadece tamsayılar (int, unsigned int, unsigned long long) içindir, float için yoktur. Float'ta: değerler negatif değilse <code>atomicMax((int*)out, __float_as_int(v))</code> (bit deseninin sırası sayının sırasıyla aynı); genel durumda <code>atomicCAS</code> döngüsü, ya da her blok sonucunu <code>out[blockIdx.x]</code>'a yazar ve ikinci bir kernel (ya da CPU) bunların max'ını alır.</li>
+  <li><code>__syncthreads()</code> yarışı önlemez: yalnız bir bloğun içini senkronlar, bloklar arası yazmaları sıraya koymaz.</li>
 </ul>
-<p><strong>Soru.</strong> N = 2<sup>20</sup>, blok 256 thread. (a) Naif <code>atomicAdd</code> sürümünde kaç atomic işlem var? (b) Blok içi shared reduction sonrasında? (c) Warp shuffle ile warp başına bir atomic yapılsa?</p>
+<p><strong>Soru.</strong> N = 2<sup>20</sup> int, blok 256 thread. (a) Naif <code>atomicMax</code> sürümünde kaç atomic işlem var? (b) Blok içi shared max reduction sonrasında? (c) Warp shuffle ile warp başına bir atomic yapılsa? (d) 4a'daki [3, 1, 7, 0, 4, 1, 6, 3] dizisini 2 blok (B = 2, her blok 4 eleman) işlese <code>*out</code> nasıl değişir?</p>
 <div class="hint">
 <p>(a) Her thread bir tane: <strong>1 048 576</strong> atomic, hepsi aynı adreste. (b) Blok sayısı 2<sup>20</sup> / 256 = <strong>4096</strong> atomic (256 kat az). (c) Warp sayısı 2<sup>20</sup> / 32 = <strong>32 768</strong> atomic. Blok başına tek atomic en azı; warp başına atomic, shared memory ve <code>__syncthreads</code> gerektirmeden 32 kat azaltır.</p>
+<p>(d) Blok 0 [3, 1, 7, 0] ⇒ yükleme max(3, 7) = 7, max(1, 0) = 1 ⇒ blok max'ı 7. Blok 1 [4, 1, 6, 3] ⇒ 6, 3 ⇒ 6. <code>*out</code> = INT_MIN'den başlar; hangi blok önce gelirse gelsin sonuç 7 olur: atomicMax(7) sonra atomicMax(6) ⇒ 7, ya da 6 sonra 7 ⇒ 7. Max birleşmeli ve değişmeli olduğu için sıra önemli değildir; atomic yalnızca iki güncellemenin birbirini ezmesini engeller.</p>
 </div>
-<p>Konu anlatımı: <a href="l8-reduction.html">8.x reduction</a>.</p>
+<p>Konu anlatımı: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
 
-<h2 id="divergence">6 · for ve if içeren kernel: aktif geçiş sayısı ve yüzdesi (2. soru)</h2>
+<h2 id="divergence">5 · for ve if içeren kernel: aktif geçiş sayısı ve yüzdesi (2. soru)</h2>
 <p>Bir warp, içindeki thread'lerin farklı dallara gittiği her durumda dalları <strong>sırayla</strong> çalıştırır; her geçişte sadece o dala giden thread'ler aktiftir, diğerleri maskelenip bekler. Döngü içindeki <code>if</code>'te bu her turda tekrar olur.</p>
 <div class="formula-box">geçiş (pass) = warp'ın bir dal gövdesini bir kez çalıştırması
 verim = toplam aktif thread / (geçiş sayısı · 32)
@@ -292,7 +295,7 @@ tur sayısı farklıysa: warp, en çok tur atan thread kadar döner</div>
 </div>
 <p>Konu anlatımı: <a href="final-calc.html#divergence">hesaplama soruları, divergence</a>.</p>
 
-<h2 id="neden-shared">7 · L1 cache varken shared memory neden var?</h2>
+<h2 id="neden-shared">6 · L1 cache varken shared memory neden var?</h2>
 <p>Pinned bellek sorusuyla (<a href="#pinned">2</a>) <strong>aynı sorunun</strong> (3. soru) alt şıklarından biri: <em>"L1 cache olmasına rağmen shared memory neden var? Nedenlerini sayın (çoğu donanımla, biri ikisi yazılımla ilgili) ve birini örnekle açıklayın."</em> Yeni GPU'larda L1 ve shared memory aynı yonga üstü SRAM'dir, yani ham hızları yakındır. Fark, <strong>kimin yönettiğinde</strong>: L1'i donanım yönetir, shared memory'yi programcı.</p>
 <table class="simple">
 <thead><tr><th>#</th><th>Neden</th><th>Açıklama</th></tr></thead>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asked in the final · Parallel Computing</title>
-<meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, max reduction without shuffle, atomics and how to improve them, active passes and efficiency in a kernel with for and if. Each with its solution.">
+<meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, max reduction without shuffle and making it atomic and faster, active passes and efficiency in a kernel with for and if. Each with its solution.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
@@ -19,10 +19,9 @@
 <div class="callout key" data-label="Short list">
 <ol>
   <li><a href="#sm-resources">With the RTX 3060 table: how many threads land on an SM, what happens if shared memory exceeds the SM</a> (registers and shared memory given; shared sometimes 0)</li>
-  <li><a href="#pinned">Pinned memory</a> (32 GB RAM, 2 TB NVMe given; a sub-part of the same question as item 7)</li>
+  <li><a href="#pinned">Pinned memory</a> (32 GB RAM, 2 TB NVMe given; a sub-part of the same question as item 6)</li>
   <li><a href="#pipeline">All of question 4: drawing the H2D → kernel → D2H pipeline, 2 or 3 stages?</a> (copies 5 ms with kernel 10 ms, and everything 5 ms)</li>
-  <li><a href="#reduction-direction">Max reduction without shuffle</a> (left to right instead of right to left)</li>
-  <li><a href="#atomic">Making it atomic and improving it</a></li>
+  <li><a href="#reduction-direction">Max reduction without shuffle</a>: one question, with sub-parts on reversing it (left to right instead of right to left), <a href="#atomic">making it atomic and improving it</a></li>
   <li><a href="#divergence">Question 2: active passes and percentage in a kernel with for and if</a> (many sub-parts on a line-numbered code)</li>
   <li><a href="#why-shared">Why is there shared memory if there is an L1 cache?</a> (list the reasons, explain one with an example)</li>
 </ol>
@@ -165,7 +164,9 @@ kernel      [K0·][K1·]     [K2·]     [K3·]</div>
 </div>
 <p>Topic: <a href="l8-streams.html#class-codes">8.x streams, the codes given in class</a>.</p>
 
-<h2 id="reduction-direction">4 · Max reduction without shuffle: reversing the direction</h2>
+<h2 id="reduction-direction">4 · Max reduction without shuffle: reversing it, making it atomic, improving it</h2>
+<p>This was <strong>one question</strong> whose sub-parts all built on the same max reduction: (a) an in-block max reduction with shared memory and no shuffles, with the direction reversed; (b) turning it into atomics to collect the whole array's max in one global variable; (c) improving the atomic version.</p>
+<h3 id="reduction-reverse">4a · In-block max reduction, direction reversed</h3>
 <p>The question asked for a <strong>max</strong> reduction done <strong>without</strong> shuffles, with shared memory, and reversed the direction used in class. In the class's convergent kernel values flow <strong>right to left</strong>: the active threads are the left half (<code>t &lt; s</code>), each reads its partner on the right, and the result ends up in <strong>s_m[0]</strong>. In the reversed version values flow <strong>left to right</strong>: the active threads are the right half (<code>t &gt;= B - s</code>), each reads its partner on the left, and the result ends up in <strong>s_m[B − 1]</strong>.</p>
 <div class="formula-box">// common: blocks of B threads, each block handles a chunk of 2B elements
 __shared__ float s_m[B];
@@ -190,7 +191,7 @@ for (int s = B / 2; s &gt;= 1; s /= 2) {
   <li>The only difference from a sum is the operator: <code>fmaxf</code> (<code>max</code> for ints) instead of <code>+</code>. Max is associative and commutative too; its identity is <strong>−∞</strong>: threads padding the end of the array must write <code>-FLT_MAX</code>, not 0 (0 gives a wrong result if all values are negative).</li>
   <li>In the reversed version the active threads are still a <strong>contiguous</strong> range (B − s … B − 1), so every warp is either fully active or fully idle. Divergence happens only when s &lt; 32, in the last 5 steps and in the <strong>last warp</strong> (the first warp in the class version). Shared memory accesses are contiguous too, so there are no bank conflicts.</li>
   <li>The <code>s_m[t - s]</code> read in each step is in the range that was active in the previous step (B − 2s … B − s − 1), so it is always an up-to-date partial result. That is why <code>__syncthreads()</code> at the top of the loop is required.</li>
-  <li>Combining the blocks' results: <code>atomicMax</code> exists only for integers (int, unsigned, 64-bit), not for float. For floats either each block writes its result to <code>out[blockIdx.x]</code> and a second kernel (or the CPU) takes their max, or, for non-negative floats, compare bit patterns: <code>atomicMax((int*)out, __float_as_int(v))</code>.</li>
+  <li>Combining the blocks' results into one value was the next sub-part: <a href="#atomic">4b</a>.</li>
   <li>The same mirror works with shuffles: <code>v = fmaxf(v, __shfl_down_sync(m, v, o))</code> gathers the result in lane 0, <code>__shfl_up_sync</code> in lane 31 (o = 16 … 1).</li>
 </ul>
 <p><strong>Question.</strong> B = 4 threads, chunk [3, 1, 7, 0, 4, 1, 6, 3]. (a) What is s_m after the load? (b) Trace every step in both directions. (c) With B = 256, which threads are active in each step of the reversed version, and in how many steps is there divergence?</p>
@@ -207,40 +208,42 @@ for (int s = B / 2; s &gt;= 1; s /= 2) {
 </table>
 <p>(c) s = 128: threads 128–255 (warps 4–7); s = 64: 192–255 (warps 6–7); s = 32: 224–255 (warp 7); s = 16: 240–255; s = 8: 248–255; s = 4, 2, 1: the last 4, 2, 1 threads. In the first 3 steps the active warps are full; at s = 16, 8, 4, 2, 1 warp 7 is partly active ⇒ <strong>5 divergent warp-steps</strong>, the same as the class's convergent version. log2(256) = 8 steps in total.</p>
 </div>
-<p>Topic: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
+<h3 id="atomic">4b · Making it atomic and improving it (the same max reduction)</h3>
+<p>In 4a each block found the max of its own chunk; the question wanted the max of <strong>the whole array</strong> in one global variable (<code>*out</code>). <code>atomicMax</code> takes integers, so the array is <code>int</code> here.</p>
+<div class="formula-box">// wrong: race (compare and write are separate steps)
+if (i &lt; n &amp;&amp; in[i] &gt; *out)
+    *out = in[i];
 
-<h2 id="atomic">5 · Making it atomic and improving it</h2>
-<p>If several threads do <code>+=</code> on the same address there is a <strong>race</strong>: reading, adding and writing are separate steps, two threads read the same old value and one of the additions is lost.</p>
-<div class="formula-box">// wrong: race
+// correct but slow: N atomics, all queue on the same address
 if (i &lt; n)
-    *out += in[i];
+    atomicMax(out, in[i]);
 
-// correct but slow: N atomics, all queue up on the same address
-if (i &lt; n)
-    atomicAdd(out, in[i]);
-
-// improved: shared reduction inside the block first, 1 atomic per block
-s[t] = (i &lt; n) ? in[i] : 0.0f;
-for (int st = blockDim.x / 2; st &gt; 0; st /= 2) {
+// improved: in-block shared max reduction first (4a), 1 atomic per block
+s_m[t] = (i &lt; n) ? in[i] : INT_MIN;
+for (int s = blockDim.x / 2; s &gt; 0; s /= 2) {
     __syncthreads();
-    if (t &lt; st)
-        s[t] += s[t + st];
+    if (t &lt; s)
+        s_m[t] = max(s_m[t], s_m[t + s]);
 }
 if (t == 0)
-    atomicAdd(out, s[0]);</div>
+    atomicMax(out, s_m[0]);
+// reversed direction: if (t == B - 1) atomicMax(out, s_m[B - 1]);</div>
 <ul>
-  <li><code>atomicAdd</code> makes read-modify-write indivisible, so the result is correct. But atomics to the same address are done <strong>one after another</strong>: N threads ⇒ N serialised operations.</li>
-  <li>The improvement: fewer atomics. Each block first finds its own sum in shared memory (or with warp shuffles), then does a single <code>atomicAdd</code> per block. With warp shuffles you can also do one atomic per warp.</li>
-  <li><code>*out</code> must be set to 0 before the kernel (<code>cudaMemset</code>). <code>__syncthreads()</code> does not prevent the race: it does not synchronise across blocks and does not stop simultaneous writes.</li>
-  <li>When atomics go to many addresses, as in a histogram, the improvement is <strong>privatisation</strong>: each block keeps its own copy in shared memory and merges it into global memory at the end.</li>
+  <li><strong>Why there is a race:</strong> say <code>*out = 5</code>, thread A holds 9 and thread B holds 7. Both read 5, both pass the test; A writes 9, then B writes 7 ⇒ the result is <strong>7</strong>, the right answer is 9. Another thread can slip in between the compare and the write.</li>
+  <li><code>atomicMax(address, v)</code> reads the old value, writes <code>max(old, v)</code> and returns the old value, as one indivisible operation, so the result is correct. But atomics on the same address are done <strong>one after another</strong>: N threads ⇒ N serialised operations.</li>
+  <li><strong>The improvement:</strong> fewer atomics. Each block first finds its own max with the shared-memory tree (4a), then does a single <code>atomicMax</code> per block. With warp shuffles (<code>v = max(v, __shfl_down_sync(m, v, o))</code>) you can also do one atomic per warp.</li>
+  <li><code>*out</code> must be set to <code>INT_MIN</code> before the kernel (with <code>cudaMemcpy</code>; leaving it 0 gives a wrong result if every value is negative). Threads past the end of the array also write <code>INT_MIN</code> into shared memory.</li>
+  <li><code>atomicMax</code> exists only for integers (int, unsigned int, unsigned long long), not for float. For floats: if the values are non-negative, <code>atomicMax((int*)out, __float_as_int(v))</code> (the bit patterns sort like the numbers); in general an <code>atomicCAS</code> loop, or each block writes its result to <code>out[blockIdx.x]</code> and a second kernel (or the CPU) takes their max.</li>
+  <li><code>__syncthreads()</code> does not prevent the race: it only synchronises inside one block and does not order writes from different blocks.</li>
 </ul>
-<p><strong>Question.</strong> N = 2<sup>20</sup>, blocks of 256 threads. (a) How many atomic operations does the naive <code>atomicAdd</code> version do? (b) After the in-block shared reduction? (c) With one atomic per warp after a warp shuffle?</p>
+<p><strong>Question.</strong> N = 2<sup>20</sup> ints, blocks of 256 threads. (a) How many atomic operations does the naive <code>atomicMax</code> version do? (b) After the in-block shared max reduction? (c) With one atomic per warp after a warp shuffle? (d) If 2 blocks (B = 2, 4 elements per block) process the array [3, 1, 7, 0, 4, 1, 6, 3] from 4a, how does <code>*out</code> change?</p>
 <div class="hint">
 <p>(a) One per thread: <strong>1,048,576</strong> atomics, all on the same address. (b) The number of blocks, 2<sup>20</sup> / 256 = <strong>4096</strong> atomics (256 times fewer). (c) The number of warps, 2<sup>20</sup> / 32 = <strong>32,768</strong> atomics. One atomic per block is the fewest; one per warp cuts them 32 times without shared memory or <code>__syncthreads</code>.</p>
+<p>(d) Block 0 [3, 1, 7, 0] ⇒ load max(3, 7) = 7, max(1, 0) = 1 ⇒ block max 7. Block 1 [4, 1, 6, 3] ⇒ 6, 3 ⇒ 6. <code>*out</code> starts at INT_MIN; whichever block comes first, the result is 7: atomicMax(7) then atomicMax(6) ⇒ 7, or 6 then 7 ⇒ 7. Max is associative and commutative, so the order does not matter; the atomic only stops two updates from overwriting each other.</p>
 </div>
-<p>Topic: <a href="l8-reduction.html">8.x reduction</a>.</p>
+<p>Topic: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
 
-<h2 id="divergence">6 · A kernel with for and if: active passes and percentage (question 2)</h2>
+<h2 id="divergence">5 · A kernel with for and if: active passes and percentage (question 2)</h2>
 <p>Whenever the threads of a warp go to different branches, the warp runs the branches <strong>one after another</strong>; in each pass only the threads taking that branch are active, the others are masked and wait. With an <code>if</code> inside a loop this repeats every iteration.</p>
 <div class="formula-box">pass = the warp running a branch body once
 efficiency = total active threads / (number of passes · 32)
@@ -292,7 +295,7 @@ if iteration counts differ: the warp loops as often as its busiest thread</div>
 </div>
 <p>Topic: <a href="final-calc.html#divergence">calculation questions, divergence</a>.</p>
 
-<h2 id="why-shared">7 · Why is there shared memory if there is an L1 cache?</h2>
+<h2 id="why-shared">6 · Why is there shared memory if there is an L1 cache?</h2>
 <p>A sub-part of <strong>the same question</strong> as pinned memory (<a href="#pinned">2</a>), question 3: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>
 <table class="simple">
 <thead><tr><th>#</th><th>Reason</th><th>Explanation</th></tr></thead>
