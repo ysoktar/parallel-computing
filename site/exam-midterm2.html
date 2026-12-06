@@ -94,7 +94,7 @@ __global__ void MatMul(const float* M, const float* N, float* P, int K, int Pcol
         sum += M[row * K + k] * N[k * Pcols + col];
     P[row * Pcols + col] = sum;
 }
-// MatMul&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;(Md, Nd, Pd, K, 24);
+// MatMul<<<dim3(3,3), dim3(8,32)>>>(Md, Nd, Pd, K, 24);
 </pre>
 <ol>
   <li><strong>Kaç thread, kaç warp?</strong> Blok başına 8·32 = 256 thread (≤ 1024 ✓), 3·3 = 9 blok → 2304 thread. Blok başına 256/32 = 8 warp → toplam 72 warp.</li>
@@ -122,18 +122,17 @@ __global__ void MatMul(const float* M, const float* N, float* P, int K, int Pcol
 __global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
 {
     __shared__ float Mds[BY][TK];   // 32×8 = 256 eleman: her thread 1 tane yükler
-    __shared__ float Nds[TK][BX];   //  8×8 =  64 eleman: sadece ty &lt; 8 olanlar yükler
-    int tx = threadIdx.x;
-    int ty = threadIdx.y;
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 eleman: sadece ty < 8 olanlar yükler
+    int tx = threadIdx.x, ty = threadIdx.y;
     int row = blockIdx.y * BY + ty;
     int col = blockIdx.x * BX + tx;
     float sum = 0;
-    for (int m = 0; m &lt; K / TK; ++m) {
+    for (int m = 0; m < K / TK; ++m) {
         Mds[ty][tx] = M[row * K + (m * TK + tx)];
-        if (ty &lt; TK)
+        if (ty < TK)
             Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
         __syncthreads();                  // karolar tamamen dolsun (if'in DIŞINDA!)
-        for (int k = 0; k &lt; TK; ++k)
+        for (int k = 0; k < TK; ++k)
             sum += Mds[ty][k] * Nds[k][tx];
         __syncthreads();                  // herkes bitirmeden bir sonraki faz üzerine yazmasın
     }
@@ -193,7 +192,7 @@ __global__ void reverseBlock(int* d)
     __syncthreads();             // 2) herkes yükledi mi?
     d[base + t] = s[B - 1 - t];  // 3) BAŞKA thread'in yüklediğini oku
 }
-// reverseBlock&lt;&lt;&lt;n / B, B&gt;&gt;&gt;(d);
+// reverseBlock<<<n / B, B>>>(d);
 </pre>
   </div>
 </div>
@@ -209,18 +208,16 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
     __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
-    int bx = blockIdx.x;
-    int by = blockIdx.y;
-    int tx = threadIdx.x;
-    int ty = threadIdx.y;
+    int bx = blockIdx.x, by = blockIdx.y;
+    int tx = threadIdx.x, ty = threadIdx.y;
     int Row = by * TILE_WIDTH + ty;
     int Col = bx * TILE_WIDTH + tx;
     float Pvalue = 0;
-    for (int m = 0; m &lt; width / TILE_WIDTH; ++m) {
+    for (int m = 0; m < width / TILE_WIDTH; ++m) {
         Mds[ty][tx] = Md[Row * width + (m * TILE_WIDTH + tx)];   // M: satır Row, faz m'nin tx. sütunu
         Nds[ty][tx] = Nd[(m * TILE_WIDTH + ty) * width + Col];   // N: faz m'nin ty. satırı, sütun Col
         __syncthreads();
-        for (int k = 0; k &lt; TILE_WIDTH; ++k)
+        for (int k = 0; k < TILE_WIDTH; ++k)
             Pvalue += Mds[ty][k] * Nds[k][tx];
         __syncthreads();
     }
@@ -261,7 +258,7 @@ out[threadIdx.x] = s[threadIdx.x % 16];
 <h2>Soru tipi 4: Coalescing</h2>
 <ul>
   <li>Global bellek <strong>32, 64 veya 128 baytlık</strong> transaction'larla okunur; sadece <strong>boyutuna hizalı</strong> segmentler okunabilir. "11 bayt okumak" yoktur, 32 bayt okursunuz; 33 bayt = iki 32 B erişim.</li>
-  <li>Bir warp bir global bellek komutu çalıştırınca 32 thread'in erişimleri bir veya daha fazla transaction'da <strong>birleştirilir</strong> (coalesce). Kaç transaction gerekeceğini (1) thread başına eleman boyu ve (2) adreslerin thread'lere dağılımı belirler.</li>
+  <li>Bir warp bir global bellek komutu çalıştırınca 32 thread'in erişimleri bir veya daha fazla transaction'da <strong>birleştirilir</strong> (coalesce). Kaç transaction gerekeceğini (1) thread başına kelime boyu ve (2) adreslerin thread'lere dağılımı belirler.</li>
   <li><strong>Slayt 47 hesabı:</strong> 32 thread rastgele adreslerden 4 B okursa 32 × 32 B = 1024 B taşınır; ardışık ve 128 B hizalı okursa 32 × 4 = 128 B, tek transaction. 1024/128 = <strong>8 kat</strong> fazla veri → bant genişliği /8.</li>
   <li>Kelime boyu 1, 2, 4, 8 veya 16 B ve <strong>doğal hizalı</strong> (adres boyutun katı) olmalı; değilse birden fazla komuta bölünür. Struct'lar için <code>__align__(8)</code>, <code>__align__(16)</code>.</li>
   <li><strong>2D kural:</strong> thread <code>(tx, ty)</code> <code>BaseAddress + width·ty + tx</code>'e erişiyorsa tam coalescing için <strong>hem blok genişliği hem dizi genişliği 32'nin katı</strong> olmalı → <code>cudaMallocPitch</code> ile satırları doldurun (padding).</li>
@@ -294,7 +291,7 @@ out[y * height + x] = tile[threadIdx.x][threadIdx.y];
 <h3>Uygula: transpose ve adres eşleşmesi</h3>
 <div data-learning="transpose"></div>
 <h2>Soru tipi 5: Sayısal sorular</h2>
-<p>Hesap makinesi olmadığı için sayılar slaytlardaki gibi "güzel" seçilir. Bunları kopya kâğıdına yazın. <strong>Finalde</strong> donanım sınırları (SM başına thread, blok, register, shared) soruda verilir; ezberlemeniz gerekmez.</p>
+<p>Hesap makinesi olmadığı için sayılar slaytlardaki gibi "güzel" seçilir. Bunları kopya kâğıdına yazın.</p>
 <table class="simple">
   <thead><tr><th>Soru</th><th>Hesap</th></tr></thead>
   <tbody>

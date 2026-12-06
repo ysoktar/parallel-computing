@@ -23,8 +23,7 @@ __global__ void uniform(float* a) {
 // usage: prog [millions of elements]   (default 16)
 int main(int argc, char** argv) {
     const int n = (argc > 1 ? atoi(argv[1]) : 16) * (1 << 20);
-    dim3 block(256);                 // blockDim = (256, 1, 1)
-    dim3 grid(n / 256);              // gridDim  = (n / 256, 1, 1)
+    const int block = 256;
     float* a;
     cudaMalloc((void**)&a, n * sizeof(float));
     cudaMemset(a, 0, n * sizeof(float));
@@ -34,17 +33,12 @@ int main(int argc, char** argv) {
     cudaEventCreate(&t1);
     for (int v = 0; v < 2; v++) {
         auto launch = [&] {
-            if (v == 0) {
-                divergent<<<grid, block>>>(a);
-            } else {
-                uniform<<<grid, block>>>(a);
-            }
+            if (v == 0) divergent<<<n / block, block>>>(a);
+            else        uniform<<<n / block, block>>>(a);
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(t0);
-        for (int k = 0; k < 20; k++) {
-            launch();
-        }
+        for (int k = 0; k < 20; k++) launch();
         cudaEventRecord(t1);
         cudaEventSynchronize(t1);
         float ms;

@@ -35,8 +35,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < n; i++)
         h[i] = (float)i;
 
-    float *in;
-    float *out;
+    float *in, *out;
     cudaMalloc((void**)&in, bytes);
     cudaMalloc((void**)&out, bytes);
     cudaMemcpy(in, h.data(), bytes, cudaMemcpyHostToDevice);
@@ -48,17 +47,12 @@ int main(int argc, char** argv) {
     for (int v = 0; v < 2; v++) {
         cudaMemset(out, 0, bytes);
         auto launch = [&] {
-            if (v == 0) {
-                transposeNaive<<<grid, block>>>(out, in, width, height);
-            } else {
-                transposeShared<<<grid, block>>>(out, in, width, height);
-            }
+            if (v == 0) transposeNaive<<<grid, block>>>(out, in, width, height);
+            else        transposeShared<<<grid, block>>>(out, in, width, height);
         };
         launch();                                   // warm-up, not timed
         cudaEventRecord(a);
-        for (int k = 0; k < 10; k++) {
-            launch();
-        }
+        for (int k = 0; k < 10; k++) launch();
         cudaEventRecord(b);
         cudaEventSynchronize(b);
         float ms;
@@ -69,9 +63,7 @@ int main(int argc, char** argv) {
         int bad = 0;
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
-                if (r[x * height + y] != h[y * width + x]) {
-                    bad++;
-                }
+                if (r[x * height + y] != h[y * width + x]) bad++;
         // effective bandwidth: the matrix is read once and written once
         printf("%-16s %.3f ms, %6.1f GB/s, %s\n", v ? "shared tile:" : "naive:", ms, 2.0 * bytes / (ms * 1e6),
                bad ? "WRONG" : "correct");

@@ -6,8 +6,8 @@ import { attachRunner } from "./lib/runner.js";
 import { annotateGlossary } from "./lib/glossary.js";
 
 export const REPO = "https://github.com/ysoktar/parallel-computing";
-/** Final: Saturday 5 December 2026, 17:30–19:30 (Türkiye, UTC+3), Mavi Amfi. */
-export const EXAM = { start: new Date("2026-12-05T17:30:00+03:00"), end: new Date("2026-12-05T19:30:00+03:00") };
+/** Midterm 2: Wednesday 11 November 2026, 15:30–17:30 (Türkiye, UTC+3), room 306. */
+export const EXAM = { start: new Date("2026-11-11T15:30:00+03:00"), end: new Date("2026-11-11T17:30:00+03:00") };
 
 /**
  * Site map, in the order of the course. `lec` = lecture slide deck. An item may carry a `scope` key from SCOPES.
@@ -58,20 +58,12 @@ export const NAV = [
     { id: "l7-branching", title: "Dallanma, predication ve döngüler", title_en: "Branching, predication and loops", lec: "L7", num: "7.2" },
     { id: "l7-review", title: "Özet ve sınama", title_en: "Summary and quiz", lec: "L7", num: "7.3" },
   ] },
-  { part: "Lecture 8 · İndirgeme ve stream", part_en: "Lecture 8 · Reduction and streams", lecture: true, items: [
-    { id: "l8-reduction", title: "Parallel reduction", title_en: "Parallel reduction", lec: "L8", num: "8.1" },
-    { id: "l8-shuffle", title: "Warp shuffle ve warp düzeyi işlemler", title_en: "Warp shuffle and warp-level primitives", lec: "L8", num: "8.2" },
-    { id: "l8-streams", title: "CUDA stream'leri ve kopya–hesap örtüşmesi", title_en: "CUDA streams and copy–compute overlap", lec: "L8", num: "8.3" },
-  ] },
   { part: "Uygulama", part_en: "Practice", items: [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },
   ] },
   { part: "Sınav", part_en: "Exams", short: "Final", short_en: "Final", items: [
-    { id: "final-cheatsheet", title: "Final kopya kâğıdı", title_en: "Final cheat sheet", desc: "Final için iki yüzü doldurulmuş A4; sadece CUDA, stream ve shuffle dahil.", desc_en: "A filled two-sided A4 for the final; CUDA only, streams and shuffle included." },
-    { id: "final-types", title: "Final soru tipleri (CUDA)", title_en: "Final question types (CUDA)", desc: "Kaynak hesabı, launch config, kapsam, shared ile yeniden yazma, divergence, stream'ler, warp shuffle.", desc_en: "Resources, launch config, scope, shared-memory rewrites, divergence, streams, warp shuffle." },
-    { id: "final-calc", title: "Hesaplama soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Index, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },
-    { id: "final-asked", title: "Finalde sorulanlar", title_en: "Asked in the final", desc: "5 Aralık finalinde çıkan soru tipleri, çözümleriyle: RTX 3060 ile SM kaynakları, pinned bellek, 2/3 aşamalı pipeline, shuffle'sız max reduction, atomic, divergence yüzdesi.", desc_en: "Question types from the 5 December final, with solutions: SM resources with the RTX 3060, pinned memory, 2/3-stage pipeline, max reduction without shuffle, atomics, divergence percentage." },
     { id: "final-review", title: "Finale hazırlık", title_en: "Final review", desc: "Her dersin ana fikirleri, sık hataları, final soruları ve sınamaları tek sayfada.", desc_en: "Every lecture's key ideas, common mistakes, final questions and quizzes on one page." },
+    { id: "final-mock", title: "Final deneme sınavı", title_en: "Final mock exam", desc: "5 yeni final soru tipi + warp shuffle için 100 puanlık otomatik değerlendirmeli deneme.", desc_en: "100-point auto-graded mock exam for the 5 new final question types + warp shuffle." },
     { id: "final-prep", title: "Deli gibi finale hazırlık", title_en: "All-out final prep", desc: "Bütün dersin ayrıntılı özeti ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "A detailed summary of the whole course and hard questions that combine topics; hidden solutions." },
     { id: "quiz-cuda", title: "CUDA quiz: çözümlü sorular", title_en: "CUDA quiz: solved questions", desc: "31 soru, son konulardan başlayarak; çözümleri gizli.", desc_en: "31 questions, latest topics first; hidden solutions." },
     { id: "exam-midterm2", title: "2. vize çalışma rehberi", title_en: "Midterm 2 study guide", desc: "Ne bilinmeli, çözümlü sınav tipi sorular, deneme seti.", desc_en: "What to know, worked exam-style problems, a practice set." },
@@ -453,61 +445,4 @@ function buildPageNav(content, id) {
   spy();
 }
 
-// App mode: register the service worker (installable, offline) and wire the install box on the home page.
-function appMode() {
-  let prompt = null;
-  const btn = document.getElementById("install-app");
-  const status = document.getElementById("offline-status");
-  const zip = document.getElementById("zip-link");
-  if (zip) zip.href = zip.dataset.file;
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    prompt = e;
-    if (btn) btn.hidden = false;
-  });
-  btn?.addEventListener("click", async () => {
-    if (!prompt) return;
-    prompt.prompt();
-    await prompt.userChoice.catch(() => null);
-    prompt = null;
-    btn.hidden = true;
-  });
-  window.addEventListener("appinstalled", () => { if (btn) btn.hidden = true; });
-  const fill = document.getElementById("offline-fill");
-  const say = (tr, en) => { if (status) status.textContent = EN ? en : tr; };
-  if (location.protocol === "file:") { say("✓ Bu kopya dosyadan açıldı: internetsiz çalışır.", "✓ This copy was opened from files: it works without internet."); return; }
-  if (!("serviceWorker" in navigator)) return;
-  // The service worker reports how much of the site is saved; the button downloads whatever is still missing.
-  let lastProgress = Date.now();
-  navigator.serviceWorker.addEventListener("message", (e) => {
-    const d = e.data || {};
-    if (d.type === "progress") { lastProgress = Date.now(); say(`Çevrimdışı kullanım için indiriliyor: ${d.done}/${d.total} dosya…`, `Downloading for offline use: ${d.done}/${d.total} files…`); return; }
-    if (d.type !== "status") return;
-    const ok = d.done >= d.total;
-    if (fill) { fill.hidden = ok; fill.disabled = false; }
-    if (ok) say(`✓ Bütün site bu cihazda (${d.total} dosya): internetsiz çalışır.`, `✓ The whole site is on this device (${d.total} files): it works without internet.`);
-    else say(`⚠ ${d.done}/${d.total} dosya kaydedildi. İnternet varken eksikleri indirin.`, `⚠ ${d.done}/${d.total} files saved. Download the missing ones while online.`);
-  });
-  let reg = null;
-  fill?.addEventListener("click", () => {
-    const sw = reg && (reg.active || reg.waiting || reg.installing);
-    if (!sw) { reg?.update().catch(() => null); return; }
-    fill.disabled = true;
-    say("İndiriliyor…", "Downloading…");
-    sw.postMessage({ type: "fill" });
-  });
-  navigator.storage?.persist?.().catch(() => null);   // ask the browser not to evict the offline copy when space runs low
-  navigator.serviceWorker.register(EN ? "../sw.js" : "sw.js", { scope: EN ? "../" : "./" })
-    .then((r) => { reg = r; return navigator.serviceWorker.ready; })
-    .then((r) => r.active?.postMessage({ type: "status" }))
-    .catch(() => say("Çevrimdışı kopya bu tarayıcıda kullanılamıyor (gizli pencere olabilir).", "The offline copy is not available in this browser (perhaps a private window)."));
-  // An install that could not finish (connection dropped) leaves no active worker: say so and offer a retry.
-  setTimeout(() => {
-    if (!status || !reg || reg.active || Date.now() - lastProgress < 15000) return;
-    say("İndirme tamamlanamadı; internet varken tekrar deneyin.", "The download could not finish; try again while online.");
-    if (fill) fill.hidden = false;
-  }, 60000);
-}
-
 init();
-appMode();

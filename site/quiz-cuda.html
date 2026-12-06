@@ -79,9 +79,7 @@ cudaError_t run = cudaDeviceSynchronize();   // != cudaSuccess ise raporla, dur<
 <pre class="code" data-run="q23_barrier.cu">
 tile[threadIdx.x] = (i &lt; N) ? A[i] : 0;                    // herkes kendi yerini doldurur (dışarıdaysa 0)
 __syncthreads();                                            // bloktaki bütün thread'ler ulaşır
-if (i &lt; N) {  // sağ komşuyu oku: onu BAŞKA bir thread yükledi
-    B[i] = tile[(threadIdx.x + 1) % blockDim.x];
-}
+if (i &lt; N) B[i] = tile[(threadIdx.x + 1) % blockDim.x];     // sağ komşuyu oku: onu BAŞKA bir thread yükledi
 </pre>
 <p>Aynı karo tekrar yüklenecekse okumalar bittikten sonra ikinci bir bariyer gerekir.</p></div>
 
@@ -97,16 +95,12 @@ if (i &lt; N) {  // sağ komşuyu oku: onu BAŞKA bir thread yükledi
 <pre class="code" data-run="q30_tiled.cu">
 #define T 16   // karo genişliği = blok genişliği
 __global__ void matmul(const float* A, const float* B, float* C, int N) {
-    __shared__ float a[T][T];
-    __shared__ float b[T][T];
-    int x = threadIdx.x;
-    int y = threadIdx.y;
-    int r = blockIdx.y * T + y;  // bu thread'in C elemanı
-    int c = blockIdx.x * T + x;
+    __shared__ float a[T][T], b[T][T];
+    int x = threadIdx.x, y = threadIdx.y;
+    int r = blockIdx.y * T + y, c = blockIdx.x * T + x;      // bu thread'in C elemanı
     float s = 0;
     for (int p = 0; p &lt; (N + T - 1) / T; p++) {               // faz p: A'nın satır şeridinin ve B'nin sütun şeridinin p. karoları
-        int kx = p * T + x;
-        int ky = p * T + y;
+        int kx = p * T + x, ky = p * T + y;
         a[y][x] = (r &lt; N &amp;&amp; kx &lt; N) ? A[r * N + kx] : 0;
         b[y][x] = (ky &lt; N &amp;&amp; c &lt; N) ? B[ky * N + c] : 0;
         __syncthreads();                                      // (1) iki karo da doldu
@@ -114,9 +108,7 @@ __global__ void matmul(const float* A, const float* B, float* C, int N) {
             s += a[y][k] * b[k][x];
         __syncthreads();                                      // (2) herkes bitirdi; sonraki faz üzerine yazabilir
     }
-    if (r &lt; N &amp;&amp; c &lt; N) {
-        C[r * N + c] = s;
-    }
+    if (r &lt; N &amp;&amp; c &lt; N) C[r * N + c] = s;
 }
 </pre>
 <p>Grid = (7,7), blok = (16,16), faz = ⌈100/16⌉ = <strong>7</strong>; 12544 thread, 10000 geçerli. İlk bariyer yüklemeyi, ikincisi okumanın bitmesini garanti eder. Shared 2·16²·4 = 2048 B/blok. Limitler: thread 2048/256 = 8, warp 64/8 = 8, register 65536/(256·32) = 8, shared 24, blok 16 → <strong>8 blok, %100</strong> teorik occupancy. Sınır dışı lane'ler de bariyere katılır.</p></div>
@@ -187,9 +179,7 @@ __global__ void matmul(const float* A, const float* B, float* C, int N) {
 <pre class="code" data-run="q5_vecop.cu">
 __global__ void f(const float* A, const float* B, float* C, int N) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i &lt; N) {
-        C[i] = 2 * A[i] + B[i];
-    }
+    if (i &lt; N) C[i] = 2 * A[i] + B[i];
 }
 cudaMemcpy(dA, A, bytes, cudaMemcpyHostToDevice);   // bytes = N * sizeof(float)
 cudaMemcpy(dB, B, bytes, cudaMemcpyHostToDevice);
@@ -205,9 +195,7 @@ cudaMemcpy(C, dC, bytes, cudaMemcpyDeviceToHost);
 __global__ void mm(const float* A, const float* B, float* C, int M, int K, int N) {
     int r = blockIdx.y * blockDim.y + threadIdx.y;   // C'nin satırı
     int c = blockIdx.x * blockDim.x + threadIdx.x;   // C'nin sütunu
-    if (r &gt;= M || c &gt;= N) {
-        return;
-    }
+    if (r &gt;= M || c &gt;= N) return;
     float s = 0;
     for (int k = 0; k &lt; K; k++)
         s += A[r * K + k] * B[k * N + c];
@@ -225,14 +213,11 @@ __constant__ float F[9];   // host'tan cudaMemcpyToSymbol ile doldurulur
 __global__ void conv(const float* in, float* out, int W, int H) {
     int x = blockIdx.x * blockDim.x + threadIdx.x;   // sütun
     int y = blockIdx.y * blockDim.y + threadIdx.y;   // satır
-    if (x &gt;= W || y &gt;= H) {
-        return;
-    }
+    if (x &gt;= W || y &gt;= H) return;
     float sum = 0;
     for (int dy = -1; dy &lt;= 1; dy++) {
         for (int dx = -1; dx &lt;= 1; dx++) {
-            int xx = x + dx;  // komşu
-            int yy = y + dy;
+            int xx = x + dx, yy = y + dy;                       // komşu
             if (xx &gt;= 0 &amp;&amp; xx &lt; W &amp;&amp; yy &gt;= 0 &amp;&amp; yy &lt; H)         // görüntü dışı 0 sayılır
                 sum += in[yy * W + xx] * F[(dy + 1) * 3 + dx + 1];
         }

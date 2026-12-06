@@ -30,10 +30,8 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
     __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
-    int bx = blockIdx.x;
-    int by = blockIdx.y;
-    int tx = threadIdx.x;
-    int ty = threadIdx.y;
+    int bx = blockIdx.x, by = blockIdx.y;
+    int tx = threadIdx.x, ty = threadIdx.y;
     int Row = by * TILE_WIDTH + ty;     // this thread's row of P
     int Col = bx * TILE_WIDTH + tx;     // this thread's column of P
     float Pvalue = 0;
@@ -52,9 +50,7 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 float cuMatrixMultiplication(float* M, float* N, float* P, int width, bool tiled)
 {
     int size = width * width * sizeof(float);
-    float *Md;
-    float *Nd;
-    float *Pd;
+    float *Md, *Nd, *Pd;
     // 1. allocate device memory
     CHECK(cudaMalloc((void**)&Md, size));
     CHECK(cudaMalloc((void**)&Nd, size));
@@ -66,11 +62,8 @@ float cuMatrixMultiplication(float* M, float* N, float* P, int width, bool tiled
     dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);
     dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);
     auto launch = [&] {
-        if (tiled) {
-            MatrixMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
-        } else {
-            MatMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
-        }
+        if (tiled) MatrixMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
+        else       MatMulKernel<<<dimGrid, dimBlock>>>(Md, Nd, Pd, width);
     };
     cudaEvent_t a, b;
     cudaEventCreate(&a);
@@ -86,9 +79,7 @@ float cuMatrixMultiplication(float* M, float* N, float* P, int width, bool tiled
     // 4. copy the result back to the host
     CHECK(cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost));
     // 5. free device memory
-    cudaFree(Md);
-    cudaFree(Nd);
-    cudaFree(Pd);
+    cudaFree(Md); cudaFree(Nd); cudaFree(Pd);
     return ms;
 }
 
@@ -105,14 +96,11 @@ int main(int argc, char** argv) {
         float ms = cuMatrixMultiplication(M.data(), N.data(), P.data(), width, tiled);
         int bad = 0;                                           // spot-check 64 elements against the CPU
         for (int t = 0; t < 64; t++) {
-            int i = (t * 131) % width;
-            int j = (t * 977) % width;
+            int i = (t * 131) % width, j = (t * 977) % width;
             double s = 0;
             for (int k = 0; k < width; k++)
                 s += (double)M[i * width + k] * N[k * width + j];
-            if (fabs(s - P[i * width + j]) > 1e-2 * fabs(s) + 1e-3) {
-                bad++;
-            }
+            if (fabs(s - P[i * width + j]) > 1e-2 * fabs(s) + 1e-3) bad++;
         }
         double gflops = 2.0 * width * width * width / (ms * 1e6);   // 2·width³ FLOPs (multiply + add)
         printf("%-28s %dx%d: %7.3f ms, %6.1f GFLOPS, %s\n", tiled ? "tiled (shared memory):" : "blocked (global memory):",

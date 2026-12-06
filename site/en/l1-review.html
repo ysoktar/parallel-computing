@@ -37,74 +37,7 @@
 <p><strong>1.</strong> 95% of a program can be parallelised. What are the speedup and efficiency on 19 cores? What is the most you can get with infinitely many cores?</p>
 <div class="hint"><p>1/(0.05 + 0.95/19) = 1/(0.05 + 0.05) = <strong>10</strong>; efficiency 10/19 ≈ <strong>53%</strong>. Bound: 1/0.05 = <strong>20</strong>.</p></div>
 <p><strong>2.</strong> For the same program, what are the speedup and efficiency on 19 cores according to Gustafson? Why is it different from Amdahl?</p>
-<div class="hint"><p>0.05 + 19·0.95 = 0.05 + 18.05 = <strong>18.1</strong>; efficiency 0.05/19 + 0.95 ≈ <strong>95.3%</strong>. Gustafson assumes the problem grows with the number of cores (fixed time); Amdahl keeps the problem fixed.</p>
-<figure class="memmap" role="img" aria-label="Amdahl and Gustafson comparison diagram">
-<p class="fig-label"><span>Diagram</span> Same program, two laws: α = 0.95, N = 19</p>
-<p class="fig-how">Bar length is time. Red is the serial part, green the parallel part; in Gustafson each green slice is one core's work.</p>
-<div class="oc-scroll"><svg viewBox="0 10 760 252" width="100%">
-  <style>
-    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
-    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
-    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
-    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
-    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
-    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
-    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
-    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-free{fill:var(--surface-2);stroke:var(--border)}
-    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
-    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
-    .oc-t{font:600 13px var(--font);fill:var(--text)}
-    .oc-s{font:12px var(--font);fill:var(--text-2)}
-    .oc-h{font:700 14px var(--font);fill:var(--text)}
-    .oc-r{font:700 13px var(--font);fill:var(--s8)}
-    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
-  </style>
-  <defs><marker id="oc-arrag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<text class="oc-t" x="10" y="28">Amdahl: fixed problem (1 unit = 5 px)</text>
-<text class="oc-s" x="10" y="64" style="fill:var(--text)">1 core</text>
-<rect class="oc-blk" x="150.0" y="46.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
-<text class="oc-s" x="162.5" y="64" text-anchor="middle" style="fill:var(--text)">5</text>
-<rect class="oc-blk" x="175.0" y="46.0" width="474.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="412.5" y="64" text-anchor="middle" style="fill:var(--text)">95</text>
-<text class="oc-t" x="658" y="64">100</text>
-<text class="oc-s" x="10" y="100" style="fill:var(--text)">19 cores</text>
-<rect class="oc-blk" x="150.0" y="82.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
-<rect class="oc-blk" x="175.0" y="82.0" width="24.0" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-t" x="208" y="100">5 + 95/19 = 10  ⇒  speedup 100/10 = 10</text>
-<text class="oc-t" x="10" y="150">Gustafson: fixed time, the work grows with N (1 unit = 0.30 px)</text>
-<text class="oc-s" x="10" y="186" style="fill:var(--text)">19 cores</text>
-<rect class="oc-blk" x="150.0" y="168.0" width="1.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
-<rect class="oc-blk" x="151.5" y="168.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-t" x="188.0" y="186">100 (5 serial + 95 on every core)</text>
-<text class="oc-s" x="10" y="222" style="fill:var(--text)">same work, 1 core</text>
-<rect class="oc-blk" x="150.0" y="204.0" width="1.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s8) 42%,var(--surface));stroke:var(--s8)"/>
-<rect class="oc-blk" x="151.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="180.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="208.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="237.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="265.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="294.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="322.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="351.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="379.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="408.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="436.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="465.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="493.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="522.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="550.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="579.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="607.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="636.0" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<rect class="oc-blk" x="664.5" y="204.0" width="27.5" height="26.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-t" x="701.0" y="222">1810</text>
-<text class="oc-t" x="150" y="252">5 + 19 · 95 = 1810  ⇒  speedup 1810/100 = 18.1   (= 0.05 + 19 · 0.95)</text>
-</svg></div>
-<figcaption>In Amdahl the problem stays the same and only the parallel part is divided by 19, so the 5 serial units dominate. In Gustafson the 19 cores do 19 times the parallel work in the same time; one core would need 18.1 times as long for it.</figcaption>
-</figure>
-</div>
+<div class="hint"><p>0.05 + 19·0.95 = 0.05 + 18.05 = <strong>18.1</strong>; efficiency 0.05/19 + 0.95 ≈ <strong>95.3%</strong>. Gustafson assumes the problem grows with the number of cores (fixed time); Amdahl keeps the problem fixed.</p></div>
 <p><strong>3.</strong> Why was it not possible to keep raising the clock frequency? Give two reasons.</p>
 <div class="hint"><p>(1) Power grows very fast with frequency (about f³): the heat cannot be removed. (2) A high-frequency clock signal is hard to generate and distribute across the chip (the waveform degrades). Lowering the voltage helped for a while but was not enough.</p></div>
 <p><strong>4.</strong> 10,000 nodes in a server farm will work together. Shared or distributed memory? Why?</p>

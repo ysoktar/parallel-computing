@@ -22,30 +22,21 @@ __global__ void MatAdd(float* A, float* B, float* C) {   // <<<1, dim3(N, N)>>>
 }
 
 int main() {
-    const int N = 8;
-    const int NN = N * N;
-    float hA[NN];
-    float hB[NN];
-    float hC[NN];
+    const int N = 8, NN = N * N;
+    float hA[NN], hB[NN], hC[NN];
     for (int k = 0; k < NN; k++) {
         hA[k] = k;
         hB[k] = 1000;
     }
 
-    float *A;
-    float *B;
-    float *C;
+    float *A, *B, *C;
     CHECK(cudaMalloc((void**)&A, NN * sizeof(float)));
     CHECK(cudaMalloc((void**)&B, NN * sizeof(float)));
     CHECK(cudaMalloc((void**)&C, NN * sizeof(float)));
     CHECK(cudaMemcpy(A, hA, NN * sizeof(float), cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(B, hB, NN * sizeof(float), cudaMemcpyHostToDevice));
 
-    {
-        dim3 numBlocks(1);           // gridDim  = (1, 1, 1)
-        dim3 threadsPerBlock(N);     // blockDim = (N, 1, 1): N threads
-        VecAdd<<<numBlocks, threadsPerBlock>>>(A, B, C);
-    }
+    VecAdd<<<1, N>>>(A, B, C);
     CHECK(cudaGetLastError());
     CHECK(cudaMemcpy(hC, C, N * sizeof(float), cudaMemcpyDeviceToHost));
     printf("VecAdd, first %d elements:", N);
@@ -53,9 +44,8 @@ int main() {
         printf(" %g", hC[i]);
     printf("\n");
 
-    dim3 numBlocks(1);               // gridDim  = (1, 1, 1)
-    dim3 threadsPerBlock(N, N);      // blockDim = (N, N, 1): N·N threads
-    MatAdd<<<numBlocks, threadsPerBlock>>>(A, B, C);
+    dim3 threadsPerBlock(N, N);
+    MatAdd<<<1, threadsPerBlock>>>(A, B, C);
     CHECK(cudaGetLastError());
     CHECK(cudaMemcpy(hC, C, NN * sizeof(float), cudaMemcpyDeviceToHost));
     printf("MatAdd %dx%d:\n", N, N);

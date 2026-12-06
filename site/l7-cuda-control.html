@@ -46,7 +46,7 @@
 </ul>
 <pre class="code" data-run="errors.cu" data-title="Önerilen desen">
 cudaGetLastError();                               // önceki hataları temizle: başlatmadan önce hata değişkeni cudaSuccess olsun
-k&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(d, n);
+k<<<(n + 255) / 256, 256>>>(d, n);
 cudaError_t launchErr = cudaGetLastError();       // başlatma / konfigürasyon hataları
 cudaError_t runErr = cudaDeviceSynchronize();     // çalışma sırasında oluşan hatalar
 </pre>

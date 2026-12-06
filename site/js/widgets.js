@@ -5,6 +5,7 @@
 //   tiling    tiled matrix multiplication: which tiles of M and N a block loads in phase m, who loads what
 import { h, $$ } from "./lib/ui.js";
 import { t as tl } from "./lib/i18n.js";
+import { GPU_PROFILES, computeOccupancy, DIVERGENCE_CONDITIONS, computeDivergence } from "./final-widgets-model.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs = {}, ...kids) => {
@@ -139,7 +140,7 @@ function coalesce(root) {
     ["col", tl("a[i*1024] (sütun / naive transpose yazma)", "a[i*1024] (column / naive transpose write)")], ["same", tl("a[0] (hepsi aynı adres)", "a[0] (all the same address)")],
     ["random", tl("rastgele", "random")], ["double", "double a[i]"]], root.dataset.preset || "seq", (v) => { Object.assign(st, PRESETS[v]); sync(); draw(); });
   const patSel = sel(tl("Desen", "Pattern"), [["stride", "a[offset + i*stride]"], ["same", "a[offset]"], ["random", tl("rastgele", "random")]], st.pat, (v) => { st.pat = v; draw(); });
-  const sizeSel = sel(tl("Eleman boyu (bayt)", "Word size (bytes)"), [[1, "1 (char)"], [2, "2 (short)"], [4, "4 (float/int)"], [8, "8 (double/float2)"], [16, "16 (float4)"]], st.size, (v) => { st.size = +v; draw(); });
+  const sizeSel = sel(tl("Kelime boyu (bayt)", "Word size (bytes)"), [[1, "1 (char)"], [2, "2 (short)"], [4, "4 (float/int)"], [8, "8 (double/float2)"], [16, "16 (float4)"]], st.size, (v) => { st.size = +v; draw(); });
   const strideIn = num("stride", st.stride, 0, 4096, (v) => { st.stride = v; draw(); });
   const offIn = num("offset", st.offset, 0, 4096, (v) => { st.offset = v; draw(); });
   ctl.append(presetSel.el, patSel.el, sizeSel.el, strideIn.el, offIn.el);
@@ -340,7 +341,7 @@ function banks(root) {
   const box = h("div", { class: "wgt" },
     h("div", { class: "wgt-title" }, tl("Shared memory bank'ları", "Shared memory banks")),
     h("div", { class: "wgt-sub", html: tl(
-      "Thread <code>i</code>, 4 baytlık <code>s[offset + i·stride]</code> elemanına erişir. İndeksi <code>w</code> olan eleman <code>w % 32</code> numaralı bank'tadır. Aynı bank'a düşen <strong>farklı</strong> adresler sırayla servis edilir (n-yollu conflict = n tur); aynı adresi okuyan thread'ler yayınla tek turda alır.",
+      "Thread <code>i</code>, 4 baytlık <code>s[offset + i·stride]</code> kelimesine erişir. Kelime <code>w</code>, <code>w % 32</code> numaralı bank'tadır. Aynı bank'a düşen <strong>farklı</strong> kelimeler sırayla servis edilir (n-yollu conflict = n tur); aynı kelimeyi okuyan thread'ler yayınla tek turda alır.",
       "Thread <code>i</code> accesses the 4-byte word <code>s[offset + i·stride]</code>. Word <code>w</code> is in bank <code>w % 32</code>. <strong>Different</strong> words in the same bank are served one after another (n-way conflict = n rounds); threads reading the same word get it in one round by broadcast.") }));
   const ctl = h("div", { class: "wgt-controls" });
   const pre = sel(tl("Hazır örnek", "Preset"), Object.entries(BANK_PRESETS).map(([k, v]) => [k, v.label]), root.dataset.preset || "s2",
@@ -373,7 +374,7 @@ function banks(root) {
     svg.append(s("text", { x: 2, y: 12, "font-size": 9, fill: "var(--text-2)" }, "bank"));
     fig.replaceChildren(svg);
     out.replaceChildren(kv([
-      [tl("Eleman indeksleri", "Word indices"), `${words.slice(0, 6).join(", ")}, …, ${words[31]}`],
+      [tl("Kelime indeksleri", "Word indices"), `${words.slice(0, 6).join(", ")}, …, ${words[31]}`],
       [tl("Bank'lar", "Banks"), `${words.slice(0, 6).map((w) => w % 32).join(", ")}, …, ${words[31] % 32}`],
       [tl("Sonuç", "Result"), degree <= 1
         ? `<span class="good">${tl("conflict yok: tek tur", "no conflict: one round")}</span>`
@@ -384,135 +385,159 @@ function banks(root) {
   draw();
 }
 
-// ------------------------------------------------------------------------------------------------ timegraph
-// The coalescing test code (offsetCopy / strideCopy) as a model: bytes moved per warp → relative time, per x value.
-function timegraph(root) {
-  const st = { mode: root.dataset.mode || "offset", elem: 4, seg: 32, pick: 1 };
+
+function occupancy(root) {
+  const st = {
+    gpu: root.dataset.gpu || "volta",
+    gx: +(root.dataset.gx || 8),
+    gy: +(root.dataset.gy || 4),
+    gz: +(root.dataset.gz || 1),
+    bx: +(root.dataset.bx || 16),
+    by: +(root.dataset.by || 16),
+    bz: +(root.dataset.bz || 1),
+    regs: +(root.dataset.regs || 40),
+    shm: +(root.dataset.shm || 9),
+    gran: "simple",
+  };
   const box = h("div", { class: "wgt" },
-    h("div", { class: "wgt-title" }, tl("Test kodunun zaman grafiği", "The test code's timing graph")),
-    h("div", { class: "wgt-sub", html: tl(
-      "Warp'ın 32 thread'i <code>offsetCopy</code>'de <code>a[i + offset]</code>, <code>strideCopy</code>'de <code>a[i · stride]</code> okur. Süre, warp başına <strong>taşınan</strong> baytla orantılı kabul edilir (önbelleksiz model). Bir noktaya tıklayın: hesabı tabloda.",
-      "The warp's 32 threads read <code>a[i + offset]</code> in <code>offsetCopy</code> and <code>a[i · stride]</code> in <code>strideCopy</code>. The time is taken as proportional to the bytes <strong>moved</strong> per warp (a model without caches). Click a point: its calculation is in the table.") }));
+    h("p", { class: "wgt-title" }, tl("GPU kaynak hesabı: Grid toplamı vs. SM başına yerleşik blok", "GPU resource calculator: grid launch totals vs. resident blocks/SM")),
+    h("p", { class: "wgt-sub" }, tl(
+      "Grid'de başlattığın toplam blok sayısı ile bir SM'ye aynı anda yerleşebilen blok sayısı ayrı hesaplardır. Donanım kaynak ayırma kuralını (granularity) açıp farkı gör.",
+      "Total blocks launched in the grid and blocks resident on one SM simultaneously are two separate calculations. Toggle hardware allocation granularity to see rounding effects.")));
   const ctl = h("div", { class: "wgt-controls" });
-  const mode = sel(tl("Test", "Test"), [["offset", "offsetCopy"], ["stride", "strideCopy"]], st.mode, (v) => { st.mode = v; st.pick = 1; draw(); });
-  const elem = sel(tl("Eleman", "Element"), [[4, "float (4 B)"], [8, "double (8 B)"]], st.elem, (v) => { st.elem = Number(v); draw(); });
-  const seg = sel(tl("Segment", "Segment"), [[32, "32 B"], [64, "64 B"], [128, tl("128 B (L1 satırı)", "128 B (L1 line)")]], st.seg, (v) => { st.seg = Number(v); draw(); });
-  ctl.append(mode.el, elem.el, seg.el);
+  const gpuSel = sel("GPU", Object.values(GPU_PROFILES).map((p) => [p.id, p.label]), st.gpu, (v) => { st.gpu = v; draw(); });
+  const gxIn = num("gridDim.x", st.gx, 1, 1024, (v) => { st.gx = v; draw(); });
+  const gyIn = num("gridDim.y", st.gy, 1, 1024, (v) => { st.gy = v; draw(); });
+  const bxIn = num("blockDim.x", st.bx, 1, 1024, (v) => { st.bx = v; draw(); });
+  const byIn = num("blockDim.y", st.by, 1, 1024, (v) => { st.by = v; draw(); });
+  const regIn = num(tl("reg/thread", "regs/thread"), st.regs, 0, 255, (v) => { st.regs = v; draw(); });
+  const shmIn = num(tl("shared (KB)", "shared (KB)"), st.shm, 0, 164, (v) => { st.shm = v; draw(); });
+  const granSel = sel(tl("Kaynak ayırma", "Allocation model"), [
+    ["simple", tl("Basit sınav modeli", "Simple exam model")],
+    ["hw", tl("Donanım ayırma birimi (granularity)", "Hardware granularity rounding")],
+  ], st.gran, (v) => { st.gran = v; draw(); });
+  ctl.append(gpuSel.el, gxIn.el, gyIn.el, bxIn.el, byIn.el, regIn.el, shmIn.el, granSel.el);
   const fig = h("div", { class: "wgt-grid-wrap" });
   const out = h("div", { class: "wgt-out" });
   box.append(ctl, fig, out);
   root.replaceWith(box);
-  const calc = (x) => {
-    const addr = Array.from({ length: 32 }, (_, i) => (st.mode === "offset" ? i + x : i * x) * st.elem);
-    const segs = new Set(addr.map((a) => Math.floor(a / st.seg))).size;
-    return { addr, segs, moved: segs * st.seg, want: 32 * st.elem };
-  };
+
   function draw() {
-    const xs = st.mode === "offset" ? Array.from({ length: 33 }, (_, i) => i) : Array.from({ length: 32 }, (_, i) => i + 1);
-    const base = calc(st.mode === "offset" ? 0 : 1).moved;
-    const vals = xs.map((x) => calc(x).moved / base);
-    const top = Math.max(2, Math.ceil(Math.max(...vals)));
-    const W = 640, H = 250, x0 = 48, y0 = 210, pw = 570, ph = 180;
-    const X = (i) => x0 + (i / (xs.length - 1)) * pw, Y = (v) => y0 - (v / top) * ph;
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "max-width:680px", role: "img", "aria-label": tl("Göreli süre grafiği", "Relative time graph") });
-    for (let v = 0; v <= top; v += top > 8 ? 2 : 1) {
-      svg.append(s("line", { x1: x0, x2: x0 + pw, y1: Y(v), y2: Y(v), stroke: "var(--border)", "stroke-dasharray": "3 3" }));
-      svg.append(s("text", { x: x0 - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--text-2)" }, `${v}×`));
-    }
-    svg.append(s("line", { x1: x0, x2: x0 + pw, y1: y0, y2: y0, stroke: "var(--border-strong)" }));
-    xs.forEach((x, i) => { if (st.mode === "offset" ? x % 4 === 0 : [1, 2, 4, 8, 16, 32].includes(x)) svg.append(s("text", { x: X(i), y: y0 + 16, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, x)); });
-    svg.append(s("text", { x: x0 + pw / 2, y: y0 + 34, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" },
-      st.mode === "offset" ? tl("offset (eleman)", "offset (elements)") : tl("stride (eleman)", "stride (elements)")));
-    svg.append(s("text", { x: 4, y: 14, "font-size": 11, fill: "var(--text-2)" }, tl("göreli süre", "relative time")));
-    svg.append(s("polyline", { points: vals.map((v, i) => `${X(i)},${Y(v)}`).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2 }));
-    xs.forEach((x, i) => {
-      const c = s("circle", { cx: X(i), cy: Y(vals[i]), r: x === st.pick ? 6 : 3.5, fill: x === st.pick ? "var(--accent)" : "var(--s1)", style: "cursor:pointer" });
-      c.addEventListener("click", () => { st.pick = x; draw(); });
-      c.append(s("title", {}, `${st.mode} ${x}: ${vals[i].toFixed(2)}×`));
-      svg.append(c);
+    const prof = GPU_PROFILES[st.gpu] || GPU_PROFILES.volta;
+    const r = computeOccupancy({
+      profile: prof,
+      gx: st.gx, gy: st.gy, gz: st.gz,
+      bx: st.bx, by: st.by, bz: st.bz,
+      regsPerThread: st.regs,
+      shmKBPerBlock: st.shm,
+      useGranularity: st.gran === "hw",
+    });
+    const labels = [
+      ["thread", tl("Thread sınırı", "Thread limit"), r.limits.thread],
+      ["warp", tl("Warp sınırı", "Warp limit"), r.limits.warp],
+      ["register", tl("Register sınırı", "Register limit"), r.limits.register],
+      ["shared", tl("Shared mem sınırı", "Shared mem limit"), r.limits.shared],
+      ["block", tl("SM max blok", "SM max blocks"), r.limits.block],
+    ];
+    const maxBar = Math.max(prof.maxBlocksPerSM, ...labels.map((x) => Math.min(x[2], 64)), 1);
+    const W = 540, rowH = 24, H = labels.length * rowH + 18;
+    const svg = s("svg", { width: W, height: H, role: "img", "aria-label": tl("SM kaynak sınırları", "SM resource limits") });
+    labels.forEach(([key, label, val], idx) => {
+      const y = 10 + idx * rowH;
+      const capped = Math.min(val, maxBar);
+      const barW = Math.max(4, (capped / maxBar) * 320);
+      const isMin = !r.invalidBlock && r.bottlenecks.includes(key);
+      svg.append(s("text", { x: 4, y: y + 14, "font-size": 11, fill: "var(--text)" }, label));
+      svg.append(s("rect", { x: 145, y: y + 3, width: 320, height: 15, rx: 3, fill: "var(--surface-3)" }));
+      svg.append(s("rect", { x: 145, y: y + 3, width: barW, height: 15, rx: 3, fill: isMin ? "var(--critical)" : "var(--accent)", "fill-opacity": isMin ? 0.85 : 0.7 }));
+      svg.append(s("text", { x: 472, y: y + 14, "font-size": 11, fill: isMin ? "var(--critical)" : "var(--text-2)", "font-weight": isMin ? "700" : "500" }, `${val} blk`));
     });
     fig.replaceChildren(svg);
-    const r = calc(st.pick);
-    const period = st.seg / st.elem;
+
+    const bnMap = { thread: "Thread", warp: "Warp", register: "Register", shared: "Shared memory", block: tl("Max blok/SM", "Max blocks/SM"), invalid_block: tl("Geçersiz blok (> max thread/blok)", "Invalid block (> max threads/block)") };
+    const bnText = r.bottlenecks.map((k) => bnMap[k] || k).join(" + ");
     out.replaceChildren(kv([
-      [st.mode, `${st.pick}`],
-      [tl("Adresler (bayt)", "Addresses (bytes)"), `${r.addr[0]}, ${r.addr[1]}, …, ${r.addr[31]}`],
-      [tl("Dokunulan segment", "Segments touched"), `${r.segs} × ${st.seg} B = ${r.moved} B`],
-      [tl("İstenen / taşınan", "Wanted / moved"), `${r.want} / ${r.moved} B = ${tl("%" + Math.round((100 * r.want) / r.moved), Math.round((100 * r.want) / r.moved) + "%")}`],
-      [tl("Göreli süre", "Relative time"), tl(`${(r.moved / base).toFixed(2).replace(".", ",")}×`, `${(r.moved / base).toFixed(2)}×`)],
-      [tl("Okuma kuralı", "Reading rule"), st.mode === "offset"
-        ? tl(`hızlı noktalar her ${period} elemanda bir: ${period} × ${st.elem} B = ${st.seg} B segment`, `fast points every ${period} elements: ${period} × ${st.elem} B = ${st.seg} B segment`)
-        : tl(`stride ≥ ${Math.max(1, period)} olunca her thread ayrı segment: taban %${Math.round((100 * st.elem) / st.seg)}`, `from stride ${Math.max(1, period)} every thread has its own segment: floor ${Math.round((100 * st.elem) / st.seg)}%`)],
+      [tl("1) Grid toplamı (launch)", "1) Grid launch totals"),
+        `${r.threadsPerBlock} thr/blk · ⌈${r.threadsPerBlock}/32⌉ = ${r.warpsPerBlock} warp/blk · <strong>${r.totalBlocks} blok</strong> · ${r.totalThreads} thread · ${r.totalWarps} warp` +
+        (r.partialWarp ? ` <span class="bad">(${tl("kısmi warp!", "partial warp!")})</span>` : "")],
+      [tl("2) Blok kaynakları", "2) Per-block resources"),
+        `${r.allocRegsPerBlock} reg/blk` + (st.gran === "hw" && r.allocRegsPerBlock !== r.rawRegsPerBlock ? ` (${tl("ham", "raw")} ${r.rawRegsPerBlock})` : "") +
+        ` · ${(r.shmBytesAlloc / 1024).toFixed(2)} KB shared`],
+      [tl("3) SM başına yerleşik blok", "3) Resident blocks/SM"),
+        r.invalidBlock
+          ? `<span class="bad">0 (${r.threadsPerBlock} &gt; ${prof.maxThreadsPerBlock} max thread/blok)</span>`
+          : `min(${r.limits.thread}, ${r.limits.warp}, ${r.limits.register}, ${r.limits.shared}, ${r.limits.block}) = <span class="${r.warpOccupancy >= 50 ? "good" : "bad"}">${r.blocksPerSM} blok/SM</span> (${tl("darboğaz", "bottleneck")}: ${bnText})`],
+      [tl("4) Occupancy", "4) Occupancy"),
+        r.invalidBlock ? "—"
+          : `${r.residentWarps}/${prof.maxWarpsPerSM} warp = <strong>%${r.warpOccupancy.toFixed(1)}</strong> (${tl("aktif thread", "active threads")}: ${r.residentThreads}/${prof.maxThreadsPerSM} = %${r.threadOccupancy.toFixed(1)})`],
     ]));
   }
   draw();
 }
 
-// ------------------------------------------------------------------------------------------------ roofline
-// Attainable GFLOPS = min(peak, arithmetic intensity × bandwidth); CGMA counts floats, FLOP/B counts bytes.
-const ROOF_PRESETS = {
-  g80naive: { label: "G80 · naive matmul", peak: 367, bw: 86.4, cgma: 1 },
-  g80tile: { label: "G80 · tiled T = 16", peak: 367, bw: 86.4, cgma: 16 },
-  g80tile32: { label: "G80 · T = 32 (CGMA 32)", peak: 367, bw: 86.4, cgma: 32 },
-  vecadd: { label: tl("Vektör toplama (CGMA 1/3)", "Vector add (CGMA 1/3)"), peak: 367, bw: 86.4, cgma: 1 / 3 },
-};
-function roofline(root) {
-  const st = { ...ROOF_PRESETS[root.dataset.preset || "g80naive"] };
+function divergence(root) {
+  const st = {
+    bx: +(root.dataset.bx || 16),
+    by: +(root.dataset.by || 16),
+    cond: root.dataset.cond || "ty_even",
+  };
   const box = h("div", { class: "wgt" },
-    h("div", { class: "wgt-title" }, tl("Roofline: bellek mi, hesap mı sınırlıyor?", "Roofline: memory bound or compute bound?")),
-    h("div", { class: "wgt-sub", html: tl(
-      "Ulaşılabilir hız = min(tepe, aritmetik yoğunluk × bant genişliği). Float için FLOP/bayt = CGMA / 4. Eğik kısım bellek sınırı, yatay kısım hesap sınırı; kırılma noktası = tepe / bant genişliği.",
-      "Attainable speed = min(peak, arithmetic intensity × bandwidth). For floats FLOP/byte = CGMA / 4. The slope is the memory limit, the flat part the compute limit; the ridge point = peak / bandwidth.") }));
+    h("p", { class: "wgt-title" }, tl("Warp divergence izleyici: hangi dallar yürür, kaç thread aktif?", "Warp divergence tracer: which branches execute and how many threads stay active?")),
+    h("p", { class: "wgt-sub" }, tl(
+      "Koşul her zaman warp (32 ardışık lineer thread) bazında incelenir. Aynı warp'ta hem IF hem ELSE varsa iki dal sırayla yürür (2 geçiş).",
+      "Conditions are always evaluated per warp (32 consecutive linear threads). If a warp has both IF and ELSE threads, both paths serialize (2 passes).")));
   const ctl = h("div", { class: "wgt-controls" });
-  const pre = sel(tl("Hazır örnek", "Preset"), Object.entries(ROOF_PRESETS).map(([k, v]) => [k, v.label]), root.dataset.preset || "g80naive",
-    (v) => { Object.assign(st, ROOF_PRESETS[v]); peakIn.inp.value = st.peak; bwIn.inp.value = st.bw; cgmaIn.se.value = String(st.cgma); draw(); });
-  const peakIn = num(tl("Tepe (GFLOPS)", "Peak (GFLOPS)"), st.peak, 1, 100000, (v) => { st.peak = v; draw(); });
-  const bwIn = num(tl("Bant gen. (GB/s)", "Bandwidth (GB/s)"), st.bw, 1, 10000, () => {});
-  bwIn.inp.step = "any";
-  bwIn.inp.addEventListener("input", () => { const v = Number(bwIn.inp.value); if (v > 0) { st.bw = v; draw(); } });
-  const cgmaIn = sel("CGMA", [[1 / 3, "1/3"], [1, "1"], [2, "2"], [4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"]].map(([v, l]) => [String(v), l]), String(st.cgma), (v) => { st.cgma = Number(v); draw(); });
-  ctl.append(pre.el, peakIn.el, bwIn.el, cgmaIn.el);
+  const bxIn = num("blockDim.x", st.bx, 1, 256, (v) => { st.bx = v; draw(); });
+  const byIn = num("blockDim.y", st.by, 1, 32, (v) => { st.by = v; draw(); });
+  const condSel = sel(tl("Koşul (if)", "Condition (if)"), DIVERGENCE_CONDITIONS.map((c) => [c.id, c.label]), st.cond, (v) => { st.cond = v; draw(); });
+  ctl.append(bxIn.el, byIn.el, condSel.el);
+  const leg = h("div", { class: "legend", innerHTML:
+    `<span><i style="background:var(--accent)"></i>${tl("IF dalı aktif", "IF branch active")}</span>` +
+    `<span><i style="background:var(--warn-text, #d97706)"></i>${tl("ELSE dalı aktif", "ELSE branch active")}</span>` +
+    `<span><i style="background:var(--surface-3);border:1px solid var(--border-strong)"></i>${tl("Pasif (blok dışı)", "Inactive (padding)")}</span>` });
   const fig = h("div", { class: "wgt-grid-wrap" });
   const out = h("div", { class: "wgt-out" });
-  box.append(ctl, fig, out);
+  box.append(ctl, leg, fig, out);
   root.replaceWith(box);
+
   function draw() {
-    const ai = st.cgma / 4, ridge = st.peak / st.bw, att = Math.min(st.peak, ai * st.bw);
-    const W = 640, H = 260, x0 = 60, y0 = 215, pw = 550, ph = 185;
-    const lx0 = Math.log2(1 / 32), lx1 = Math.log2(64), ly1 = Math.log2(st.peak * 2), ly0 = ly1 - 10;
-    const X = (v) => x0 + ((Math.log2(v) - lx0) / (lx1 - lx0)) * pw;
-    const Y = (v) => y0 - ((Math.log2(Math.max(v, 2 ** ly0)) - ly0) / (ly1 - ly0)) * ph;
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "max-width:680px", role: "img", "aria-label": "roofline" });
-    for (const v of [1 / 32, 1 / 8, 1 / 2, 2, 8, 32]) {
-      svg.append(s("line", { x1: X(v), x2: X(v), y1: y0, y2: y0 - ph, stroke: "var(--border)", "stroke-dasharray": "3 3" }));
-      svg.append(s("text", { x: X(v), y: y0 + 16, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, v < 1 ? `1/${1 / v}` : v));
+    const d = computeDivergence({ bx: st.bx, by: st.by, conditionId: st.cond });
+    const cw = 14, ch = 16, gap = 4, left = 56, right = 130;
+    const W = left + 32 * cw + right;
+    const showWarps = d.warps.slice(0, 12);
+    const H = 20 + showWarps.length * (ch + gap) + 6;
+    const svg = s("svg", { width: W, height: H, role: "img", "aria-label": tl("Warp lane dallanma haritası", "Warp lane divergence map") });
+    for (let l = 0; l < 32; l += 4) {
+      svg.append(s("text", { x: left + l * cw + 2, y: 12, "font-size": 9, fill: "var(--text-2)" }, l));
     }
-    svg.append(s("text", { x: x0 + pw / 2, y: y0 + 34, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" }, tl("aritmetik yoğunluk (FLOP/bayt, log)", "arithmetic intensity (FLOP/byte, log)")));
-    svg.append(s("text", { x: 4, y: 14, "font-size": 11, fill: "var(--text-2)" }, "GFLOPS (log)"));
-    svg.append(s("line", { x1: x0, x2: x0 + pw, y1: y0, y2: y0, stroke: "var(--border-strong)" }));
-    const xr = Math.min(64, ridge);
-    svg.append(s("polyline", { points: `${X(1 / 32)},${Y(st.bw / 32)} ${X(xr)},${Y(xr * st.bw)} ${X(64)},${Y(Math.min(st.peak, 64 * st.bw))}`, fill: "none", stroke: "var(--s1)", "stroke-width": 2.5 }));
-    svg.append(s("text", { x: X(64) - 4, y: Y(st.peak) - 6, "text-anchor": "end", "font-size": 11, fill: "var(--text-2)" }, tl(`tepe ${st.peak} GFLOPS`, `peak ${st.peak} GFLOPS`)));
-    if (ridge < 64) {
-      svg.append(s("line", { x1: X(ridge), x2: X(ridge), y1: y0, y2: Y(st.peak), stroke: "var(--accent)", "stroke-dasharray": "4 3" }));
-      svg.append(s("text", { x: X(ridge) + 4, y: y0 - 6, "font-size": 11, fill: "var(--accent)" }, tl(`kırılma ${ridge.toFixed(2).replace(".", ",")}`, `ridge ${ridge.toFixed(2)}`)));
-    }
-    svg.append(s("circle", { cx: X(ai), cy: Y(att), r: 6, fill: att < st.peak ? "var(--critical)" : "var(--good-text)" }));
+    showWarps.forEach((w, row) => {
+      const y = 20 + row * (ch + gap);
+      svg.append(s("text", { x: 2, y: y + 12, "font-size": 10, fill: w.diverges ? "var(--critical)" : "var(--text-2)", "font-weight": w.diverges ? "700" : "500" }, `W${w.warp}`));
+      w.lanes.forEach((ln) => {
+        const fill = ln.state === "if" ? "var(--accent)" : ln.state === "else" ? "var(--warn-text, #d97706)" : "var(--surface-3)";
+        svg.append(s("rect", {
+          x: left + ln.lane * cw, y, width: cw - 2, height: ch, rx: 2,
+          fill, "fill-opacity": ln.state === "inactive" ? 1 : 0.85,
+        }, s("title", {}, ln.state === "inactive" ? `lane ${ln.lane}: inactive` : `lane ${ln.lane} (tid=${ln.tid}, tx=${ln.tx}, ty=${ln.ty}): ${ln.state.toUpperCase()}`)));
+      });
+      const badge = w.diverges
+        ? tl(`DIVERGE (${w.ifCount}/${w.elseCount})`, `DIVERGE (${w.ifCount}/${w.elseCount})`)
+        : (w.ifCount > 0 ? tl(`Tek dal: IF (${w.ifCount})`, `Uniform: IF (${w.ifCount})`) : tl(`Tek dal: ELSE (${w.elseCount})`, `Uniform: ELSE (${w.elseCount})`));
+      svg.append(s("text", { x: left + 32 * cw + 6, y: y + 12, "font-size": 10, fill: w.diverges ? "var(--critical)" : "var(--good-text)" }, badge));
+    });
     fig.replaceChildren(svg);
-    const f = (v) => { const t = (v >= 10 ? v.toFixed(1) : v.toFixed(3)).replace(/\.?0+$/, ""); return tl(t.replace(".", ","), t); };
-    const pct = (v) => tl(`%${v}`, `${v}%`);
     out.replaceChildren(kv([
-      [tl("Aritmetik yoğunluk", "Arithmetic intensity"), `CGMA / 4 = ${f(st.cgma)} / 4 = ${f(ai)} FLOP/B`],
-      [tl("Bellek tavanı", "Memory ceiling"), `${f(ai)} × ${f(st.bw)} = ${f(ai * st.bw)} GFLOPS`],
-      [tl("Ulaşılabilir", "Attainable"), `min(${st.peak}, ${f(ai * st.bw)}) = ${f(att)} GFLOPS (${tl("tepenin", "of the peak")} ${pct(Math.round((100 * att) / st.peak))})`],
-      [tl("Kırılma noktası", "Ridge point"), `${st.peak} / ${f(st.bw)} = ${f(ridge)} FLOP/B = CGMA ${f(4 * ridge)}`],
-      [tl("Sonuç", "Result"), att < st.peak
-        ? `<span class="bad">${tl("bellekle sınırlı: CGMA'yı artırın (tiling, yeniden kullanım)", "memory bound: raise the CGMA (tiling, reuse)")}</span>`
-        : `<span class="good">${tl("hesapla sınırlı: bellek artık darboğaz değil", "compute bound: memory is no longer the bottleneck")}</span>`],
+      [tl("Blok ve warp", "Block & warps"), `${d.bx}×${d.by} = ${d.threadsPerBlock} thread → ${d.warpCount} warp` + (d.warps.length > 12 ? ` (${tl("ilk 12 warp gösteriliyor", "showing first 12 warps")})` : "")],
+      [tl("Diverge eden warp", "Diverging warps"),
+        d.divergingWarps === 0
+          ? `<span class="good">0 / ${d.warpCount} (${tl("sıfır divergence!", "zero divergence!")})</span>`
+          : `<span class="bad">${d.divergingWarps} / ${d.warpCount}</span> (${tl("tek dal", "uniform")}: ${d.uniformWarps})`],
+      [tl("Aktif thread dağılımı", "Active threads"), `IF: ${d.totalIfThreads} · ELSE: ${d.totalElseThreads} · ${tl("Toplam dal geçişi", "Total branch passes")}: ${d.totalBranchPasses} (${tl("ideal", "ideal")}: ${d.warpCount})`],
+      [tl("Warp yürütme verimi", "Warp execution efficiency"), `<strong>%${d.efficiency.toFixed(1)}</strong>`],
     ]));
   }
   draw();
 }
 
-const WIDGETS = { mapping, coalesce, tiling, drill, banks, timegraph, roofline };
+const WIDGETS = { mapping, coalesce, tiling, drill, banks, occupancy, divergence };
 for (const el of $$(".wgt-mount[data-widget]")) WIDGETS[el.dataset.widget]?.(el);

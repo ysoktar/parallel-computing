@@ -12,42 +12,32 @@ __global__ void tour(const float* in, float* out, int n, int k)
     int i = blockIdx.x * blockDim.x + threadIdx.x;   // REGISTER: every thread has its own i
     float acc = 0.0f;                           // REGISTER
     float hist[64];                             // may be LOCAL: large, indexed at run time (hist[k & 63] below)
-    for (int j = 0; j < 64; j++) {
-        hist[j] = j;
-    }
+    for (int j = 0; j < 64; j++) hist[j] = j;
 
     tile[threadIdx.x] = (i < n) ? in[i] : 0.0f; // GLOBAL read (consecutive i → coalesced) → SHARED write
     __syncthreads();                            // everyone must have written before shared memory is used
     float left = tile[(threadIdx.x + 255) % 256];    // SHARED read: a value another thread wrote
     acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k & 63];   // CONSTANT: same address for all → broadcast
-    if (i < n) {  // GLOBAL write (coalesced)
-        out[i] = acc;
-    }
-    if (i == 0) {  // GLOBAL
-        total = acc;
-    }
+    if (i < n) out[i] = acc;                    // GLOBAL write (coalesced)
+    if (i == 0) total = acc;                    // GLOBAL
 }
 
 // usage: prog [k]   (default 5). Compile with --ptxas-options=-v to see the registers and the local memory ("lmem").
 int main(int argc, char** argv) {
     int k = argc > 1 ? atoi(argv[1]) : 5;
     const int n = 1000;
-    float h[n];
-    float r[n];
+    float h[n], r[n];
     for (int i = 0; i < n; i++)
         h[i] = (float)i;
 
     float hc[4] = {1.0f, 0.5f, 0.0f, 0.0f};
     cudaMemcpyToSymbol(coef, hc, sizeof hc);    // only the host writes constant memory
 
-    float *in;
-    float *out;
+    float *in, *out;
     cudaMalloc((void**)&in, sizeof h);
     cudaMalloc((void**)&out, sizeof r);
     cudaMemcpy(in, h, sizeof h, cudaMemcpyHostToDevice);
-    dim3 block(256);                 // blockDim = (256, 1, 1)
-    dim3 grid((n + 255) / 256);      // gridDim  = (4, 1, 1)
-    tour<<<grid, block>>>(in, out, n, k);
+    tour<<<(n + 255) / 256, 256>>>(in, out, n, k);
     cudaMemcpy(r, out, sizeof r, cudaMemcpyDeviceToHost);
     float t;
     cudaMemcpyFromSymbol(&t, total, sizeof t);  // read a __device__ variable back to the host

@@ -97,12 +97,6 @@
 <h3>One kernel, every memory</h3>
 <p>In the kernel below the comments say which memory each variable lives in. While reading, ask on every line "where is this data, who sees it?".</p>
 <pre class="code" data-run="memory_tour.cu" data-title="A memory tour">
-// Host: the code that launches the kernel
-dim3 block(256);             // blockDim = (256, 1, 1)
-dim3 grid((n + 255) / 256);  // gridDim  = (4, 1, 1) for n = 1000
-tour&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out, n, k);
-
-// Kernel (device):
 __constant__ float coef[4];                     // CONSTANT: the whole grid sees it, only the host writes
 __device__ float total;                         // GLOBAL: the whole grid + the host
 
@@ -112,20 +106,14 @@ __global__ void tour(const float* in, float* out, int n, int k)
     int i = blockIdx.x * blockDim.x + threadIdx.x;   // REGISTER: every thread has its own i
     float acc = 0.0f;                           // REGISTER
     float hist[64];                             // may be LOCAL: large, indexed at run time
-    for (int j = 0; j &lt; 64; j++) {
-        hist[j] = j;
-    }
+    for (int j = 0; j < 64; j++) hist[j] = j;
 
-    tile[threadIdx.x] = (i &lt; n) ? in[i] : 0.0f; // GLOBAL read (consecutive i → coalesced) → SHARED write
+    tile[threadIdx.x] = (i < n) ? in[i] : 0.0f; // GLOBAL read (consecutive i → coalesced) → SHARED write
     __syncthreads();                            // everyone must have written before shared memory is used
     float left = tile[(threadIdx.x + 255) % 256];    // SHARED read: a value another thread wrote
-    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k &amp; 63];   // CONSTANT: same address for all → broadcast
-    if (i &lt; n) {  // GLOBAL write (coalesced)
-        out[i] = acc;
-    }
-    if (i == 0) {  // GLOBAL
-        total = acc;
-    }
+    acc = coef[0] * tile[threadIdx.x] + coef[1] * left + hist[k & 63];   // CONSTANT: same address for all → broadcast
+    if (i < n) out[i] = acc;                    // GLOBAL write (coalesced)
+    if (i == 0) total = acc;                    // GLOBAL
 }
 </pre>
 
@@ -154,6 +142,20 @@ __global__ void tour(const float* in, float* out, int n, int k)
   <p><strong>Matmul:</strong> 16×16 tiles → Mds 16·16·4 = 1 KB + Nds 1 KB = 2 KB/block → 8 blocks fit (the G80 limit anyway). But the real limit is 768 threads per SM: 768 / 256 = <strong>3 blocks</strong> → only 3·2 = 6 KB of shared memory used. All these limits are device-dependent.</p>
 </div>
 <p>Architecture list (~20 types as of 2023): Tesla (1.0, 1.1), Fermi (2.0, 2.1), Kepler (3.0, 3.5, 3.7), Maxwell (5.0, 5.2, 5.3), Pascal (6.0, 6.1, 6.2), Volta (7.0, 7.2), Turing (7.5), Ampere (8.0, 8.6, 8.7), Lovelace (8.9). Memory behaviour is device-dependent: always know the characteristics of the device you are using.</p>
+
+<div class="callout warn" data-label="Exam distinction: grid total ≠ resident blocks/SM">
+<p><strong>Total blocks launched in the grid</strong> (<code>gridDim.x × gridDim.y × gridDim.z</code>) and <strong>resident blocks that fit on one SM simultaneously</strong> are two separate calculations. You can launch 1000 blocks in the grid; each SM holds only as many as its resource limits allow (e.g., 7 blocks) at once, scheduling waiting blocks as active ones finish.</p>
+<div class="formula-box">Threads/block = blockDim.x × blockDim.y × blockDim.z
+Warps/block   = ceil(Threads/block ÷ 32)
+Total blocks  = gridDim.x × gridDim.y × gridDim.z
+Total warps   = Total blocks × Warps/block
+
+Simple register model: Regs/block = regs/thread × threads/block
+Blocks/SM (registers) = floor(regs/SM ÷ regs/block)
+Resident blocks/SM    = min(thread, warp, register, shared, max_blocks_per_SM)</div>
+<p><strong>Hardware allocation granularity:</strong> Real GPUs round register allocations up per warp (e.g., to 256 registers) and shared memory up to 128 B / 256 B chunks. When an exam problem specifies hardware granularity, round consumption up first before dividing SM capacity.</p>
+</div>
+<div class="wgt-mount" data-widget="occupancy" data-gpu="volta" data-gx="8" data-gy="5" data-bx="16" data-by="12" data-regs="40" data-shm="9"></div>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="1">

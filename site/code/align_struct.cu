@@ -3,26 +3,13 @@
 // struct does not (12 is not a legal load size), so it is read with three 4-byte loads.
 #include <cstdio>
 
-struct __align__(8)  Vec2 {  // 8 bytes, 8-aligned → one 8 B load
-    float x;
-    float y;
-};
-struct __align__(16) Vec3 {  // 12 bytes of data, rounded up to 16 → one 16 B load
-    float x;
-    float y;
-    float z;
-};
-struct Plain12 {  // 12 bytes, 4-aligned → three 4 B loads
-    float x;
-    float y;
-    float z;
-};
+struct __align__(8)  Vec2 { float x; float y; };            // 8 bytes, 8-aligned → one 8 B load
+struct __align__(16) Vec3 { float x; float y; float z; };   // 12 bytes of data, rounded up to 16 → one 16 B load
+struct Plain12 { float x; float y; float z; };              // 12 bytes, 4-aligned → three 4 B loads
 
 __global__ void sum16(const Vec3* v, float* out, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n) {
-        out[i] = v[i].x + v[i].y + v[i].z;
-    }
+    if (i < n) out[i] = v[i].x + v[i].y + v[i].z;
 }
 
 int main() {

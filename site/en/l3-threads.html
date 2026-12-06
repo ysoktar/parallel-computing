@@ -54,88 +54,6 @@ int main() {
 }
 </pre>
 
-<figure class="memmap" role="img" aria-label="Diagram of process and thread memory">
-<p class="fig-label"><span>Diagram</span> What a process and its threads share in memory</p>
-<p class="fig-how">Blue parts belong to the process and are common to all its threads; green parts are each thread's own.</p>
-<div class="oc-scroll"><svg viewBox="0 20 760 270" width="100%">
-  <style>
-    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
-    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
-    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
-    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
-    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
-    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
-    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
-    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
-    .oc-free{fill:var(--surface-2);stroke:var(--border)}
-    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
-    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
-    .oc-t{font:600 13px var(--font);fill:var(--text)}
-    .oc-s{font:12px var(--font);fill:var(--text-2)}
-    .oc-h{font:700 14px var(--font);fill:var(--text)}
-    .oc-r{font:700 13px var(--font);fill:var(--s8)}
-    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
-  </style>
-  <defs><marker id="oc-arrpt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
-<rect class="oc-box" x="20.0" y="30.0" width="330.0" height="250.0" rx="6"/>
-<text class="oc-t" x="32" y="52">Single-threaded process</text>
-<rect class="oc-blk" x="32.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="185.0" y="80.0" text-anchor="middle" style="fill:var(--text)">code</text>
-<rect class="oc-blk" x="32.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="185.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global data</text>
-<rect class="oc-blk" x="32.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="185.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
-<rect class="oc-blk" x="32.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="185.0" y="170.0" text-anchor="middle" style="fill:var(--text)">open files</text>
-<text class="oc-s" x="338" y="52" text-anchor="end"></text>
-<rect class="oc-box" x="32.0" y="190.0" width="306.0" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="185.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
-<rect class="oc-blk" x="37.0" y="212.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="185.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
-<rect class="oc-blk" x="37.0" y="231.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="185.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
-<rect class="oc-blk" x="37.0" y="250.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="185.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
-<rect class="oc-box" x="400.0" y="30.0" width="330.0" height="250.0" rx="6"/>
-<text class="oc-t" x="412" y="52">Multithreaded process</text>
-<rect class="oc-blk" x="412.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="565.0" y="80.0" text-anchor="middle" style="fill:var(--text)">code</text>
-<rect class="oc-blk" x="412.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="565.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global data</text>
-<rect class="oc-blk" x="412.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="565.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
-<rect class="oc-blk" x="412.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
-<text class="oc-s" x="565.0" y="170.0" text-anchor="middle" style="fill:var(--text)">open files</text>
-<text class="oc-s" x="718" y="52" text-anchor="end">shared by all threads ↓</text>
-<rect class="oc-box" x="412.0" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="460.3333333333333" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
-<rect class="oc-blk" x="417.0" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="460.3333333333333" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
-<rect class="oc-blk" x="417.0" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="460.3333333333333" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
-<rect class="oc-blk" x="417.0" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="460.3333333333333" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
-<rect class="oc-box" x="516.7" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="565.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 1</text>
-<rect class="oc-blk" x="521.7" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="565.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
-<rect class="oc-blk" x="521.7" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="565.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
-<rect class="oc-blk" x="521.7" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="565.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
-<rect class="oc-box" x="621.3" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="669.6666666666667" y="205" text-anchor="middle" style="fill:var(--text)">thread 2</text>
-<rect class="oc-blk" x="626.3" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="669.6666666666667" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
-<rect class="oc-blk" x="626.3" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="669.6666666666667" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
-<rect class="oc-blk" x="626.3" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
-<text class="oc-s" x="669.6666666666667" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
-</svg></div>
-<figcaption>Creating a thread is cheap because code, data and heap are not copied; it only needs a new stack and register set. That is also the price: since global data and the heap are shared, two threads writing the same variable cause a race condition.</figcaption>
-</figure>
-
 <h2>Sharing data and races</h2>
 <ul>
   <li>Reads only: no problem. If at least one writes: problems.</li>
@@ -171,21 +89,11 @@ int main() {
   </tbody>
 </table>
 <pre class="code" data-run="semaphore.cpp" data-run-note="Pseudocode; the runnable version is the same semaphore written with std::atomic (at most 3 threads inside)." data-title="Semaphore (logical) implementation">
-acquire() {
-    while (1) {
-        atomic {
-            if (count &gt; 0) {
-                count--;
-                return;
-            }
+acquire() {                       release() {
+    while (1) {                       atomic { count++; return; }
+        atomic {                  }
+            if (count > 0) { count--; return; }
         }
-    }
-}
-
-release() {
-    atomic {
-        count++;
-        return;
     }
 }
 </pre>

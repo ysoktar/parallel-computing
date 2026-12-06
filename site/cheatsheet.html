@@ -18,7 +18,7 @@
 <p class="lead">Bu kâğıt 11 Kasım'daki 2. vize için hazırlandı. Kural: 1 adet A4, iki yüz, <strong>el yazısı</strong>, sınavdan önce kontrol ediliyor. Aşağıda iki yüzü hazırlanmış A4 örneği ve gerektiğinde bakabileceğin ayrıntılı konu notları var. Sınav 2 saat; kâğıda bakma süresi kısa olsun diye en çok sorulacaklar ön yüzde.</p>
 
 <div class="callout gotcha">
-  <p>Bu sayfayı yazdırıp götüremezsiniz: fotokopi ve bilgisayar çıktısı yasak. Kendi elinizle geçirin; yazmanın kendisi de iyi bir tekrar. <strong>Yazmayın:</strong> bank conflict ve texture memory (2. vizede yoktu; final için <a href="final-cheatsheet.html">final kopya kâğıdı</a>na bakın, texture finalde de yok), slaytlardaki uzun açıklamalar.</p>
+  <p>Bu sayfayı yazdırıp götüremezsiniz: fotokopi ve bilgisayar çıktısı yasak. Kendi elinizle geçirin; yazmanın kendisi de iyi bir tekrar. <strong>Yazmayın:</strong> bank conflict ve texture memory (2. vizede yoktu; final için kâğıdınıza <a href="l6-memory-types.html">6.3</a> ve <a href="l6-texture.html">6.4</a>'ten ekleyin), slaytlardaki uzun açıklamalar.</p>
 </div>
 
 <h2 id="copy-ready">Hazır kopya kâğıdı: aynen el yazısıyla geçir</h2>
@@ -43,7 +43,6 @@ id2D = threadIdx.y * blockDim.x + threadIdx.x
 warp = id2D/32 ; lane = id2D%32
 id3D = tz*bdx*bdy + ty*bdx + tx
 grid = ((W+bx-1)/bx, (H+by-1)/by)
-her eksen ceil(veri/blok): 1D (n+b-1)/b; 3D +(D+bz-1)/bz
 warp=32 thread ; block&lt;=1024 thread</pre>
 <p>H=satır, W=sütun sayısı; tx=threadIdx.x, ty=threadIdx.y; bx=blockDim.x, by=blockDim.y; blockIdx=blok koordinatı, blockDim=bloktaki thread boyutları. warp=32 thread, lane=warp içi sıra (0–31). Tamsayı bölme ve sınır kontrolü.</p>
 </section>
@@ -486,7 +485,7 @@ reverse: s[t] = d[base+t]; sync; d[base+t] = s[B-1-t];   (sync yoksa race)
 
 <h3>7. Coalescing</h3>
 <div class="formula-box">transaction 32/64/128 B, boyutuna hizalı ; 33 B okuma = 2 × 32 B
-cudaMalloc ≥ 256 B hizalı ; eleman 1/2/4/8/16 B doğal hizalı ; struct __align__(8/16)
+cudaMalloc ≥ 256 B hizalı ; kelime 1/2/4/8/16 B doğal hizalı ; struct __align__(8/16)
 32 thread rastgele 4 B: 32×32 = 1024 B ; ardışık hizalı: 128 B → 8 kat
 float, 32 thread:  a[i] 4 seg (%100) | a[i+1] 5 seg (%80) | a[2i] 8 (%50)
                    a[3i] 12 | a[i*W] 32 (%12,5) | a[0] 1 seg | double a[i] 8 seg (%100)
