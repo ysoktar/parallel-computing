@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join } from "node:path";
 
 const site = join(import.meta.dirname, "..", "site");
 const load = (dir) => Object.fromEntries(readdirSync(join(site, dir)).filter((f) => f.endsWith(".html")).map((f) => [f, readFileSync(join(site, dir, f), "utf8")]));

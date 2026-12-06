@@ -45,7 +45,7 @@ function sumUI(){
   "  •  "+tr("Puan: ","Score: ")+(s.autoEarned+s.manualEarned).toFixed(2)+
   "/"+s.totalPossible+
   (s.unassessedPoints?"  •  "+tr("Henüz değerlendirilmeyen: ","Not yet assessed: ")+s.unassessedPoints:""));
- for(const [id,render] of cards)render();
+ for(const [,render] of cards)render();
  persist();
 }
 function roleOf(line){
@@ -145,7 +145,7 @@ function makeGrid(question,entry,onChange){
   }
   for(const line of sourceLines){
    const role=line.dataset.role;
-   line.classList.toggle("is-active",Boolean(codeHover||lockedRole)?role===(codeHover||lockedRole):
+   line.classList.toggle("is-active",(codeHover||lockedRole)?role===(codeHover||lockedRole):
      Boolean(hovered)&&["row","col","loop","guard","access"].includes(role));
   }
  }
@@ -215,7 +215,7 @@ function makeQuestion(question,i){
  card.append(top,node("p","mock-prompt",EN?question.prompt_en:question.prompt));
  const feedback=h("div",{class:"mock-feedback","aria-live":"polite"});
  const resultBox=node("div","mock-solution");
- const {wrap:source,slots,roles}=codeLines(question,entry,()=>renderFeedback());
+ const {wrap:source,roles}=codeLines(question,entry,()=>renderFeedback());
  let grid=null,essay=null,manualSlider=null,manualLabel=null;
  if(question.type==="grid"){
   grid=makeGrid(question,entry,()=>renderFeedback());

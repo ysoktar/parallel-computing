@@ -61,6 +61,7 @@ test("warp segment calculation respects stride and per-lane addresses",()=>{
   const a=warpSegments(1,0,4);
   assert.equal(a.segments,4);assert.equal(a.bytes,128);
   assert.equal(a.addresses[31],124);
+  assert.equal(a.efficiency,100);assert.deepEqual(a.segmentIds,[0,1,2,3]);assert.equal(a.segmentOf[8],1);
   const b=warpSegments(1024,0,4);
   assert.equal(b.segments,32);assert.equal(b.bytes,1024);
   const c=warpSegments(1,1,4);

@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 class N {
  constructor(tag="text",value=""){this.tag=tag;this.children=[];this.style={};this.dataset={};this.attributes={};this.listeners={};this.className="";this._t=value;
-  this.classList={toggle:(k,on)=>{const s=new Set(this.className.split(" ").filter(Boolean));on?s.add(k):s.delete(k);this.className=[...s].join(" ");}};}
+  this.classList={toggle:(k,on)=>{const s=new Set(this.className.split(" ").filter(Boolean));if(on)s.add(k);else s.delete(k);this.className=[...s].join(" ");}};}
  append(...a){this.children.push(...a);}
  replaceChildren(...a){this.children=a;}
  replaceWith(x){this.replacement=x;}
