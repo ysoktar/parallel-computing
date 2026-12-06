@@ -22,4 +22,4 @@ Preconditions: viewport 1000×1200 (set by the driver).
 ## Gotchas
 
 - 1122 or more means the printed page overflows onto a third sheet; shorten text rather than shrink fonts below the legibility tests.
-- The sheet HTML is generated; edit the generator, not the HTML, when one exists in the working notes.
+- The card grids are generated: edit `scripts/cheatsheet/cards.mjs`, run `npm run cheatsheet`, then this check. `npm test` fails if the HTML is out of date.

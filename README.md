@@ -32,6 +32,8 @@ Node 20 veya üstü gerekir; bağımlılık yok.
 npm run dev     # site/ klasörünü http://localhost:8000 adresinde sunar
 npm test        # site yapısı: iki dilde sayfalar, bağlantılar, çapalar, sınama soruları
 npm run build   # yayınlanacak siteyi dist/ klasörüne yazar
+npm run lint    # oxlint ile JS denetimi
+npm run cheatsheet  # final cheat sheet kartlarını scripts/cheatsheet/cards.mjs dosyasından yeniden yazar
 ```
 
 ## Yerleşim
