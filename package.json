@@ -2,7 +2,7 @@
   "name": "parallel-computing",
   "version": "1.0.0",
   "private": true,
-  "description": "BİL 455/533 Paralel Hesaplama: 2. ara sınav (CUDA) için iki dilli etkileşimli çalışma sitesi",
+  "description": "BİL 455/533 Paralel Hesaplama: iki dilli etkileşimli ders notları ve sınav hazırlığı",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

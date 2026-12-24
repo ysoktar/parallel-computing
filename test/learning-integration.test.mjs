@@ -13,7 +13,6 @@ const pages={
  "l6-memory-types.html":["pitch","coalesce-lanes"],
  "coalescing.html":["coalesce-lanes"],
  "coalescing-transpose.html":["transpose"],
- "exam-midterm2.html":["cuda-index","barrier","transpose"],
  "lab.html":["cuda-index"]
 };
 for (const [path, widgets] of Object.entries(pages)) {
@@ -38,7 +37,4 @@ test("new lesson widgets implement interactive reverse code highlight and pinned
  for(const klass of [".learning-code-line",".learning-cell",".learning-cell.is-row",".learning-cell.is-col",
    ".learning-cell.is-active",".learning-matrix",".learning-layout",".learning-dim"])
    assert.ok(css.includes(klass),klass);
-});
-test("exam length stays 15:30–17:30 in both languages",()=>{
- for(const lang of ["","en/"])assert.match(src(lang+"exam-midterm2.html"),/15:30–17:30/);
 });

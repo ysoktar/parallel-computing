@@ -14,7 +14,7 @@
 <main><div class="content">
 
 <h1>CUDA stream'leri ve kopya–hesap örtüşmesi</h1>
-<p class="lead">Finalde CUDA stream'leri ile ilgili soru var. Bu sayfa derste verilen örnek kodlara dayanıyor (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): veriyi parçalara bölüp kopyaları ve kernel'leri farklı stream'lerde örtüştürmek, CPU'yu stream'e bağlamak ve tek pointer'lı managed bellek.</p>
+<p class="lead">2026 finalinde bir sorunun tamamı stream pipeline'ı üzerineydi (<a href="final-asked.html#pipeline">geçmiş sınav</a>). Bu sayfa derste verilen örnek kodlara dayanıyor (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): veriyi parçalara bölüp kopyaları ve kernel'leri farklı stream'lerde örtüştürmek, CPU'yu stream'e bağlamak ve tek pointer'lı managed bellek.</p>
 
 <div class="callout goals">
   <ul>
@@ -179,7 +179,7 @@ cudaStreamSynchronize(stream);                                   // sadece sonu�
 
 <h2 id="ders-kodlari">Derste verilen kodlar (öncelik sırasıyla)</h2>
 <div class="callout key" data-label="Ne kadar önemli?">
-<p>Hoca finalde <strong>stream sorusu</strong> olacağını söyledi. Managed bellek için böyle bir açıklama bilinmiyor; kodlar paketin içinde olduğu için kavramlarını bilin, satır satır ezberlemeyin.</p>
+<p>2026'da hoca finalde <strong>stream sorusu</strong> olacağını söylemişti ve çıktı. Managed bellek sorulmadı; kodlar ders paketinde olduğu için kavramlarını bilin, satır satır ezberlemeyin.</p>
 </div>
 <table class="simple">
 <thead><tr><th>#</th><th>Kod</th><th>Öncelik</th><th>Bilinmesi gereken</th></tr></thead>

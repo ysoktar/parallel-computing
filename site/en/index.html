@@ -19,12 +19,12 @@
     <div class="kicker"><span>BİL 455/533 Parallel Computing · TOBB ETÜ · Fall 2026 · Toygar Akgün</span></div>
     <h1>Parallel Computing</h1>
     <p class="question">How do we run thousands of threads at once, and how do we keep them fed with memory?</p>
-    <p class="lead">Lecture notes that follow the slides (Lectures 1–7) in order: multi-core systems, parallel program design, C++ threads and GPU programming with CUDA. Every page has worked examples, interactive figures and quizzes.</p>
+    <p class="lead">Lecture notes that follow the slides (Lectures 1–8) in order: multi-core systems, parallel program design, C++ threads and GPU programming with CUDA. Every page has worked examples, interactive figures and quizzes.</p>
     <div class="btn-row" style="margin-top:1rem">
       <a class="btn primary" href="l1-intro.html">Start with Lecture 1 →</a>
       <a class="btn" href="l4-cuda-intro.html">Jump to CUDA (Lecture 4)</a>
       <a class="btn" href="lab.html">Index lab</a>
-      <a class="btn primary" href="mock-exam.html">120-minute coding mock</a>
+      <a class="btn" href="mock-exam.html">Coding mock exam</a>
     </div>
   </div>
   <div class="card">
@@ -34,10 +34,10 @@
 </section>
 
 <h2>Pages</h2>
-<p>The pages follow the order of the course; the buttons at the end of each page lead to the next subpage. The exam pages come last.</p>
-<div class="callout note" data-label="Next exam: the final">
-  <p class="callout key" data-label="The final is over"><a href="final-asked.html">Asked in the final</a>: the question types from the exam, with solutions.</p>
-  <p><strong>Final: Saturday 5 December, 17:30–19:30, Mavi Amfi</strong> <span id="countdown"></span>. The whole term is in scope, but <strong>the exam is entirely CUDA</strong> (no CPU multithreading or texture memory question) and <strong>there is a question on CUDA streams</strong>: <a href="l8-reduction.html">Lecture 8</a> (reduction, <a href="l8-shuffle.html">warp shuffle</a>, <a href="l8-streams.html">streams</a>). Study by question type: <a href="final-types.html">final question types</a>; every calculation question and formula: <a href="final-calc.html">calculation questions</a>. Cheat sheet: one A4, both sides, handwritten; no calculator. Every lecture's summary and final questions: <a href="final-review.html">final review</a>; a detailed summary and trick questions: <a href="final-prep.html">all-out final prep</a>. Shared memory bank conflicts, left out of midterm 2, are now in scope (<a href="l6-memory-types.html">6.3 banks</a>); <a href="l6-texture.html">6.4 texture</a> is a term topic but will not be asked on the final. Every subpage ends with its own questions; the last page of each lecture has a summary, common mistakes and final-style open-ended questions. Midterm 2 material: <a href="exam-midterm2.html">study guide</a>, <a href="cheatsheet.html">ready cheat sheet</a>, <a href="mock-exam.html">coding mock exam</a>.</p>
+<p>The pages follow the order of the course; the buttons at the end of each page lead to the next subpage. The practice and exam-prep pages come last.</p>
+<div class="callout note" data-label="Preparing for exams">
+  <p>Every subpage ends with its own questions; the last page of each lecture has a summary, common mistakes and open-ended questions. For exam time, the <strong>Practice and exam prep</strong> part at the end of the menu has <a href="final-calc.html">calculation questions and formulas</a>, the <a href="final-prep.html">CUDA review and hard questions</a>, a <a href="mock-exam.html">coding mock exam</a>, the <a href="final-cheatsheet.html">A4 cheat sheet</a> and <a href="final-asked.html">the questions of the 2026 final</a>.</p>
+  <p><strong>In Fall 2026</strong> midterm 2 covered everything from the start of term to 10 November, weighted towards CUDA (Lectures 4–6); the final was entirely CUDA (Lectures 4–8: no texture or CPU multithreading question, one on streams). The cheat sheet was one A4, both sides, handwritten; no calculator. Scope and rules can change from term to term, so check your own term's announcements.</p>
 </div>
 <div class="callout note" data-label="Install as an app, use offline" id="app-box">
   <p><strong>Android / iPhone:</strong> open the site once online in Chrome (Safari on iPhone) and choose <em>Install app</em> or <em>Add to Home screen</em> from the menu (⋮). Every page is downloaded to the phone as soon as the site opens; once the line below says <strong>✓ The whole site is on this device</strong>, it works in airplane mode too. It opens from its home-screen icon, without the browser bar.</p>
@@ -55,6 +55,7 @@
   <li><strong>Data parallelism on the GPU (L4–L5)</strong> One thread per data element: grid → block → thread, indexing with <code>blockIdx/threadIdx</code>, warps, synchronisation within a block, and tiling with shared memory.</li>
   <li><strong>Feeding the memory (L6)</strong> Arithmetic is cheap, memory is expensive: register/shared limits, coalescing, pitch, shared-memory banks, constant and texture memory. The transpose example brings all of this together.</li>
   <li><strong>Handling errors and branches (L7)</strong> Kernel errors arrive asynchronously: <code>cudaGetLastError()</code> after the launch, then <code>cudaDeviceSynchronize()</code>. Because a warp shares one program counter, <code>if</code>s should align with warp boundaries; loops get faster with unrolling and signed counters.</li>
+  <li><strong>Reducing and overlapping (L8)</strong> The parallel reduction tree, summing in registers with warp shuffles, overlapping copies and computation with streams.</li>
 </ol>
 
 <h2>Using the site</h2>
@@ -79,7 +80,7 @@
 <p>The interactive exercises live next to their concepts: <a href="l1-performance.html">Amdahl speedup</a>, <a href="l2-patterns.html">decomposition and halo cells</a>, <a href="l3-threads.html">race conditions</a>, <a href="l4-hierarchy.html">CUDA thread–matrix indexing</a>, <a href="l5-tiling.html">tiled matmul</a>, and <a href="l6-memory-types.html">pitch and coalescing</a>. Hover a cell to highlight the code, and click to pin the selection.</p>
 <h2>Sources</h2>
 <ul>
-  <li>Lecture slides: Lecture 1 (introduction), 2 (design), 3 (threads), 4 (introduction to CUDA), 5 (CUDA programming), 6 (CUDA programming interface and memory), 7 (error checking and control flow).</li>
+  <li>Lecture slides: Lecture 1 (introduction), 2 (design), 3 (threads), 4 (introduction to CUDA), 5 (CUDA programming), 6 (CUDA programming interface and memory), 7 (error checking and control flow), 8 (reduction, warp shuffle, streams).</li>
   <li>Exercises: Exercise 1–2 (histogram, integral array/image, 2D convolution, matrix multiplication with C++ threads), Exercise 3–4 (their CUDA versions). Sample code: semaphore synchronisation, image rotation with textures (<code>texRotate.cu</code>).</li>
   <li>NVIDIA, <a href="https://docs.nvidia.com/cuda/archive/12.2.2/cuda-c-programming-guide/" target="_blank" rel="noopener">CUDA C++ Programming Guide</a> and <a href="https://docs.nvidia.com/cuda/archive/12.2.2/cuda-c-best-practices-guide/" target="_blank" rel="noopener">Best Practices Guide</a> (recommended by the slides).</li>
   <li>M. Harris, <a href="https://developer.nvidia.com/blog/efficient-matrix-transpose-cuda-cc/" target="_blank" rel="noopener">An Efficient Matrix Transpose in CUDA C/C++</a> (the transpose example).</li>

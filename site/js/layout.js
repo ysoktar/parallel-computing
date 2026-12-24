@@ -6,11 +6,9 @@ import { attachRunner } from "./lib/runner.js";
 import { annotateGlossary } from "./lib/glossary.js";
 
 export const REPO = "https://github.com/ysoktar/parallel-computing";
-/** Final: Saturday 5 December 2026, 17:30–19:30 (Türkiye, UTC+3), Mavi Amfi. */
-export const EXAM = { start: new Date("2026-12-05T17:30:00+03:00"), end: new Date("2026-12-05T19:30:00+03:00") };
 
 /**
- * Site map, in the order of the course. `lec` = lecture slide deck. An item may carry a `scope` key from SCOPES.
+ * Site map, in the order of the course. `lec` = lecture slide deck.
  */
 export const NAV = [
   { part: "Başlangıç", part_en: "Start", items: [
@@ -63,28 +61,17 @@ export const NAV = [
     { id: "l8-shuffle", title: "Warp shuffle ve warp düzeyi işlemler", title_en: "Warp shuffle and warp-level primitives", lec: "L8", num: "8.2" },
     { id: "l8-streams", title: "CUDA stream'leri ve kopya–hesap örtüşmesi", title_en: "CUDA streams and copy–compute overlap", lec: "L8", num: "8.3" },
   ] },
-  { part: "Uygulama", part_en: "Practice", items: [
+  { part: "Pratik ve sınav hazırlığı", part_en: "Practice and exam prep", items: [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },
-  ] },
-  { part: "Sınav", part_en: "Exams", short: "Final", short_en: "Final", items: [
-    { id: "final-cheatsheet", title: "Final kopya kâğıdı", title_en: "Final cheat sheet", desc: "Final için iki yüzü doldurulmuş A4; sadece CUDA, stream ve shuffle dahil.", desc_en: "A filled two-sided A4 for the final; CUDA only, streams and shuffle included." },
-    { id: "final-types", title: "Final soru tipleri (CUDA)", title_en: "Final question types (CUDA)", desc: "Kaynak hesabı, launch config, kapsam, shared ile yeniden yazma, divergence, stream'ler, warp shuffle.", desc_en: "Resources, launch config, scope, shared-memory rewrites, divergence, streams, warp shuffle." },
-    { id: "final-calc", title: "Hesaplama soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Index, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },
-    { id: "final-asked", title: "Finalde sorulanlar", title_en: "Asked in the final", desc: "5 Aralık finalinde çıkan soru tipleri, çözümleriyle: RTX 3060 ile SM kaynakları, pinned bellek, 2/3 aşamalı pipeline, shuffle'sız max reduction ve atomic'e çevirme, divergence yüzdesi.", desc_en: "Question types from the 5 December final, with solutions: SM resources with the RTX 3060, pinned memory, 2/3-stage pipeline, max reduction without shuffle and making it atomic, divergence percentage." },
-    { id: "final-review", title: "Finale hazırlık", title_en: "Final review", desc: "Her dersin ana fikirleri, sık hataları, final soruları ve sınamaları tek sayfada.", desc_en: "Every lecture's key ideas, common mistakes, final questions and quizzes on one page." },
-    { id: "final-prep", title: "Deli gibi finale hazırlık", title_en: "All-out final prep", desc: "Bütün dersin ayrıntılı özeti ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "A detailed summary of the whole course and hard questions that combine topics; hidden solutions." },
-    { id: "quiz-cuda", title: "CUDA quiz: çözümlü sorular", title_en: "CUDA quiz: solved questions", desc: "31 soru, son konulardan başlayarak; çözümleri gizli.", desc_en: "31 questions, latest topics first; hidden solutions." },
-    { id: "exam-midterm2", title: "2. vize çalışma rehberi", title_en: "Midterm 2 study guide", desc: "Ne bilinmeli, çözümlü sınav tipi sorular, deneme seti.", desc_en: "What to know, worked exam-style problems, a practice set." },
-    { id: "mock-exam", title: "Kod yazmalı deneme sınavı", title_en: "Coding mock exam", desc: "CUDA kod boşlukları, for döngüsü ve matris çizimi, mutex/semaphore soruları.", desc_en: "CUDA code blanks, for-loop matrix traces, mutex/semaphore questions." },
-    { id: "cheatsheet", title: "Hazır A4 kopya kâğıdı", title_en: "Ready A4 cheat sheet", desc: "Elle geçirilecek, iki yüzü doldurulmuş A4.", desc_en: "A ready-made two-sided A4 to copy by hand." },
+    { id: "final-calc", title: "Hesap soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Indexing, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },
+    { id: "final-prep", title: "CUDA tekrarı ve zor sorular", title_en: "CUDA review and hard questions", desc: "Lecture 4–8'i sıfırdan, sırayla anlatan tek sayfa ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "Lectures 4–8 taught from zero, in order, on one page, plus hard questions that combine topics; hidden solutions." },
+    { id: "mock-exam", title: "Kod yazmalı deneme sınavı", title_en: "Coding mock exam", desc: "120 dakikalık deneme: CUDA kod boşlukları, for döngüsü ve matris çizimi, mutex/semaphore soruları.", desc_en: "A 120-minute mock: CUDA code blanks, for-loop matrix traces, mutex/semaphore questions." },
+    { id: "final-cheatsheet", title: "A4 kopya kâğıdı (CUDA)", title_en: "A4 cheat sheet (CUDA)", desc: "Elle geçirilecek, iki yüzü doldurulmuş A4: indeksten stream'lere bütün CUDA formülleri.", desc_en: "A filled two-sided A4 to copy by hand: every CUDA formula from indexing to streams." },
+    { id: "final-asked", title: "Geçmiş sınav: 2026 finali", title_en: "Past exam: the 2026 final", desc: "2026 finalinde çıkan sorular, çözümleriyle: RTX 3060 ile SM kaynakları, pinned bellek, 2/3 aşamalı pipeline, shuffle'sız max reduction ve atomic, divergence yüzdesi.", desc_en: "The questions of the 2026 final with solutions: SM resources with the RTX 3060, pinned memory, 2/3-stage pipeline, max reduction without shuffle and atomics, divergence percentage." },
   ] },
 ];
 
 const ALL = NAV.flatMap((p) => p.items.map((it) => ({ ...it, title: tx(it, "title"), desc: tx(it, "desc"), part: tx(p, "part") })));
-export const SCOPES = {
-  m2: { label: tl("2. vizenin odağı", "Focus of midterm 2"), tip: tl("CUDA dersleri (Lecture 4–6): 2. vizenin ana konusu.", "The CUDA lectures (4–6): the main subject of midterm 2.") },
-  m1: { label: tl("2. vize kapsamında (1. vize konusu)", "On midterm 2 (midterm 1 material)"), tip: tl("Duyuru: dönem başından 10 Kasım dersinin sonuna kadar her şey dahil.", "Announcement: everything from the start of term to the end of the 10 November lecture.") },
-};
 export const pageInfo = (id) => ALL.find((p) => p.id === id);
 export const PAGES = ALL;
 const href = (id) => `${id}.html`;
@@ -187,8 +174,8 @@ function buildFooter() {
 /** "Key idea", "Pitfall", … boxes get their label and icon; hints and answers get a reveal button. */
 export function enhanceCallouts(root) {
   const LABELS = EN
-    ? { look: "Look closely", discuss: "Think about it", key: "Key idea", gotcha: "Pitfall", try: "Try it", note: "Note", why: "Why it matters", connect: "Connections", example: "Worked example", goals: "By the end of this page you should be able to", beyond: "Not on midterm 2", class: "From class (not in the slides)" }
-    : { look: "Dikkat edin", discuss: "Düşünün", key: "Ana fikir", gotcha: "Tuzak", try: "Deneyin", note: "Not", why: "Neden önemli", connect: "Bağlantılar", example: "Çözümlü örnek", goals: "Bu sayfanın sonunda yapabilmeniz gerekenler", beyond: "2. vizede yok", class: "Derste anlatıldı (slaytlarda yok)" };
+    ? { look: "Look closely", discuss: "Think about it", key: "Key idea", gotcha: "Pitfall", try: "Try it", note: "Note", why: "Why it matters", connect: "Connections", example: "Worked example", goals: "By the end of this page you should be able to", beyond: "Out of scope", class: "From class (not in the slides)" }
+    : { look: "Dikkat edin", discuss: "Düşünün", key: "Ana fikir", gotcha: "Tuzak", try: "Deneyin", note: "Not", why: "Neden önemli", connect: "Bağlantılar", example: "Çözümlü örnek", goals: "Bu sayfanın sonunda yapabilmeniz gerekenler", beyond: "Kapsam dışı", class: "Derste anlatıldı (slaytlarda yok)" };
   for (const c of $$(".callout", root)) {
     const kind = Object.keys(LABELS).find((k) => c.classList.contains(k)) || "note";
     if (!c.querySelector(".callout-label")) {
@@ -271,13 +258,11 @@ export function enhanceQuizzes(root = document) {
   }
 }
 
-/** Kicker above the H1: part, lecture, scope. */
+/** Kicker above the H1: part and lecture. */
 function buildKicker(info) {
   if (!info || info.id === "index") return null;
   const k = h("div", { class: "kicker" }, h("span", {}, info.part));
   if (info.lec) k.append(h("span", { class: "chip", title: tl("Ders slaytı", "Lecture slides") }, "Lecture " + info.lec.slice(1)));
-  const sc = SCOPES[info.scope];
-  if (sc) k.append(h("span", { class: "chip scope slides", title: sc.tip }, h("span", { class: "dot" }), sc.label));
   return k;
 }
 

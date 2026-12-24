@@ -3,28 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const src=p=>readFileSync(new URL("../site/"+p,import.meta.url),"utf8");
 
-test("cheat sheet is a complete hand-copyable two-sided A4 reference in both languages",()=>{
- for(const file of ["cheatsheet.html","en/cheatsheet.html"]){
+test("the A4 cheat sheet is a complete hand-copyable two-sided reference in both languages",()=>{
+ for(const file of ["final-cheatsheet.html","en/final-cheatsheet.html"]){
   const html=src(file);
-  assert.match(html,/id="copy-ready"/);
   assert.match(html,/class="copy-sheet-page[^"]*"[^>]*data-sheet="front"/);
   assert.match(html,/class="copy-sheet-page[^"]*"[^>]*data-sheet="back"/);
-  assert.equal((html.match(/data-copy-card="/g)||[]).length,13,file);
+  assert.equal((html.match(/data-copy-card="/g)||[]).length,15,file);
   assert.match(html,/(?:js|\.\.\/js)\/cheat-copy\.js/);
-  assert.match(html,/data-copy-view="front"/);
-  assert.match(html,/data-copy-view="back"/);
-  assert.match(html,/data-copy-view="both"/);
-  assert.match(html,/data-copy-zoom/);
-  const ready=html.split('id="copy-ready"')[1].split('id="copy-ready-end"')[0];
-  assert.match(ready,/__syncthreads\(\)/);
-  assert.match(ready,/threadIdx\.y\s*\*\s*blockDim\.x/);
-  assert.match(ready,/2304/);
-  assert.match(ready,/1029/);
-  assert.match(ready,/Mds\[/);
-  assert.match(ready,/Nds\[/);
-  assert.match(ready,/32\s*B/);
-  assert.match(ready,/Amdahl/);
-  assert.doesNotMatch(ready,/(?:bank conflict|bank çatışmas).*(?:optimi[sz]|çözüm)/i);
+  for(const v of ["front","back","both"]) assert.match(html,new RegExp(`data-copy-view="${v}"`));
+  for(const term of ["__syncthreads()","blockIdx.x*blockDim.x","__shfl_down_sync","cudaStreamCreate","cudaGetLastError"])
+   assert.ok(html.includes(term),file+": "+term);
  }
 });
 

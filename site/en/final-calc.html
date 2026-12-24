@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculation questions and formulas · Parallel Computing</title>
-<meta name="description" content="Every CUDA calculation question that can come up on the final, on one page: indexing, grid size, occupancy, coalescing, pitch, bank conflicts, tiling and CGMA, divergence, reduction, warp shuffle, stream timing. Each with a formula, a worked example and an exercise.">
+<meta name="description" content="Every CUDA calculation question that can come up on an exam, on one page: indexing, grid size, occupancy, coalescing, pitch, bank conflicts, tiling and CGMA, divergence, reduction, warp shuffle, stream timing. Each with a formula, a worked example and an exercise.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
@@ -15,7 +15,7 @@
 <main><div class="content">
 
 <h1>Calculation questions and formulas</h1>
-<p class="lead">Every question type on the final that asks for a number: first the formula, then a step-by-step worked example, then an exercise with a hidden solution. The same question types with code are on <a href="final-types.html">final question types</a>; the short list is on the <a href="final-cheatsheet.html">final cheat sheet</a>.</p>
+<p class="lead">Every question type in a CUDA exam that asks for a number: first the formula, then a step-by-step worked example, then an exercise with a hidden solution. The topics taught in order, with hard questions on code, are on the <a href="final-prep.html">CUDA review</a>; the short list is on the <a href="final-cheatsheet.html">A4 cheat sheet</a>.</p>
 
 <div class="callout gotcha" data-label="No calculator"><p>The numbers are picked to be worked by hand: powers of two such as 32, 256, 1024. <strong>⌈a/b⌉ = (a + b − 1) / b</strong> (round up), <strong>⌊a/b⌋</strong> is C's integer division. Before each answer write the unit: threads, warps, blocks, bytes or elements?</p></div>
 
@@ -268,7 +268,7 @@ constant memory 64 KB = 16,384 floats</div>
 2·1024³ = 2³¹ ≈ 2.15·10⁹ FLOP  →  2.15·10⁹ / 0.01 s ≈ 215 GFLOPS</div>
 
 <h2 id="donem">13 · Whole term: speedup, Amdahl, Gustafson</h2>
-<p>The final is about CUDA, but a GPU speedup can be asked with the same formulas (<a href="l1-performance.html">1.2</a>).</p>
+<p>The final is usually about CUDA, but a GPU speedup can be asked with the same formulas (<a href="l1-performance.html">1.2</a>).</p>
 <div class="formula-box">speedup = t_serial / t_parallel          efficiency = speedup / N
 Amdahl (fixed problem):     speedup = 1 / ((1 − α) + α / N)    limit 1 / (1 − α)
 Gustafson (growing problem): speedup = (1 − α) + α · N</div>

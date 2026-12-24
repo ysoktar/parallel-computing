@@ -22,7 +22,7 @@ Maintained source for verifying what a student sees on the site. Read this index
 ## Features
 
 - [Coalescing lane widget](./coalesce.md): stride/offset controls change segments, efficiency and lane pinning.
-- [Final cheat sheet A4 fit](./cheatsheet-fit.md): both printed sides stay within one A4 page each.
+- [A4 cheat sheet fit](./cheatsheet-fit.md): both printed sides stay within one A4 page each.
 - [Header theme and language](./lang-theme.md): theme cycles and survives the switch to the twin page.
 - [Mock exam](./mock-exam.md): questions render and checking an answer shows feedback.
 - [Page health](./page-health.md): every page loads clean at phone width.

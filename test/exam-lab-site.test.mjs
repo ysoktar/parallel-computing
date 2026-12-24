@@ -11,10 +11,6 @@ test("both Lab languages embed transpose, synchronization and warp-geometry visu
   assert.match(html,/js\/exam-lab\.js/);
  }
 });
-test("both language versions describe exactly two exam hours",()=>{
- for(const path of ["exam-midterm2.html","en/exam-midterm2.html"])
-  assert.match(file(path),/15:30–17:30/);
-});
 test("the visual controls use the existing site color variables",()=>{
  const css=file("css/style.css");
  for(const selector of [".exam-lab-controls",".exam-lab-cells",".exam-lab-step",".exam-lab-status"])

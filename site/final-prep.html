@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deli gibi finale hazırlık · Paralel Hesaplama</title>
-<meta name="description" content="BİL 455/533 final: CUDA konularının sıfırdan, sırayla anlatımı (indeks, warp, divergence, kaynak hesabı, bellek, coalescing, shared, bank, reduction, warp shuffle, stream) ve kazık sorular.">
+<title>CUDA tekrarı ve zor sorular · Paralel Hesaplama</title>
+<meta name="description" content="BİL 455/533: CUDA konularının sıfırdan, sırayla anlatımı (indeks, warp, divergence, kaynak hesabı, bellek, coalescing, shared, bank, reduction, warp shuffle, stream) ve kazık sorular.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
@@ -50,15 +50,15 @@
 <body data-page="final-prep">
 <main><div class="content">
 
-<h1>Deli gibi finale hazırlık</h1>
-<p class="lead">Finalin bütün konularını (sadece CUDA: Lecture 4–8) hiç bilmeyen birine baştan sona, sırayla anlatır; her bölüm bir öncekinin üstüne kurulur. Sonda iki konuyu birleştiren kazık sorular var; çözümler gizli, önce kendiniz çözün.</p>
+<h1>CUDA tekrarı ve zor sorular</h1>
+<p class="lead">CUDA konularının hepsini (Lecture 4–8) hiç bilmeyen birine baştan sona, sırayla anlatır; her bölüm bir öncekinin üstüne kurulur. Sonda iki konuyu birleştiren kazık sorular var; çözümler gizli, önce kendiniz çözün.</p>
 
 
-<h2>0 · Sınavda ne var?</h2>
+<h2>0 · Bu sayfa ve sınavlar</h2>
 <ul>
-<li><strong>Sınav tamamen CUDA:</strong> Lecture 4–8. CPU thread'leri (Lecture 3) ve texture memory sorusu <strong>yok</strong>; CUDA stream'leri sorusu <strong>var</strong>.</li>
-<li>Hocanın söylediği soru tipleri: GPU kaynak hesabı, execution modeli ve değişken kapsamı, kernel'i shared memory ile yeniden yazma, warp divergence hesabı, stream'ler (ayrıca launch configuration, GPU'ya göre warp, warp shuffle).</li>
-<li>Bu sayfa konuları <strong>sıfırdan, sırayla</strong> anlatıyor: her bölüm bir öncekine dayanıyor. Sonda kazık sorular var. Kısa formül listesi: <a href="final-cheatsheet.html">final kopya kâğıdı</a>; soru tipine göre alıştırma: <a href="final-types.html">final soru tipleri</a>.</li>
+<li><strong>2026 finali tamamen CUDA'ydı:</strong> Lecture 4–8. CPU thread'leri (Lecture 3) ve texture memory sorulmadı, CUDA stream'leri soruldu. Çıkan sorular çözümleriyle: <a href="final-asked.html">geçmiş sınav</a>. Kendi döneminizin kapsamına bakın.</li>
+<li>2026'da hocanın söylediği soru tipleri: GPU kaynak hesabı, execution modeli ve değişken kapsamı, kernel'i shared memory ile yeniden yazma, warp divergence hesabı, stream'ler (ayrıca launch configuration, GPU'ya göre warp, warp shuffle).</li>
+<li>Bu sayfa konuları <strong>sıfırdan, sırayla</strong> anlatıyor: her bölüm bir öncekine dayanıyor. Sonda kazık sorular var. Kısa formül listesi: <a href="final-cheatsheet.html">A4 kopya kâğıdı</a>; formüller ve sayısal alıştırmalar: <a href="final-calc.html">hesap soruları</a>; kod yazma pratiği: <a href="mock-exam.html">deneme sınavı</a>.</li>
 </ul>
 
 <h2>1 · GPU nedir, neden var?</h2>
@@ -179,7 +179,7 @@ cudaFree(dA);                                         // 5) serbest bırak</div>
 <p class="fig-how" style="margin:8px 0 0;white-space:normal">⌈ ⌉ yukarı yuvarlar; kodda ⌈W / blockDim.x⌉ = (W + blockDim.x − 1) / blockDim.x. W = satır uzunluğu, H = satır sayısı, D = katman sayısı. Sınır kontrolü: grid yukarı yuvarlandığı için fazladan thread'ler oluşur, if onları durdurur.</p>
 </div>
 <p><strong>Sezgi:</strong> her sayfasında 10 satır olan bir kitapta 3. sayfanın 7. satırı baştan 3·10 + 7 = 37. satırdır. Sayfa = blok, satır = thread.</p>
-<p><strong>Çözümlü örnek</strong> (2. vize sorusu): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. Blok 8·32 = 256 thread, 9 blok = 2304 thread. Kapsanan alan 3·32 = 96 satır × 3·8 = 24 sütun. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
+<p><strong>Çözümlü örnek</strong> (2026 2. vize sorusu): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. Blok 8·32 = 256 thread, 9 blok = 2304 thread. Kapsanan alan 3·32 = 96 satır × 3·8 = 24 sütun. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Grid ve blok içinde 2D indeks hesabı şeması">
 <p class="fig-label"><span>Şema</span> 2D grid'de bir thread'in hangi elemanı işlediği</p>
 <p class="fig-how">Büyük dikdörtgen bütün veri (96 satır × 24 sütun); her kutu bir blok (8 × 32 thread). Sağda indeks hesabı.</p>
@@ -1204,7 +1204,7 @@ __global__ void kernel(...) {
 <tr><td>Global (<code>cudaMalloc</code>, <code>__device__</code>)</td><td>DRAM</td><td>bütün grid + host</td><td>400–600 çevrim; coalescing</td></tr>
 <tr><td>Constant (<code>__constant__</code>)</td><td>DRAM + önbellek</td><td>grid, sadece okur</td><td>herkes aynı adres ⇒ yayın; farklı adres ⇒ sıra</td></tr>
 </tbody></table>
-<p>Texture memory finalde yok. Yerleştirme sırası: tek thread kullanıyorsa register; bloktaki thread'ler tekrar tekrar kullanıyorsa shared; salt okunur ve herkes aynı değeri okuyorsa constant; gerisi global (coalesced).</p>
+<p>Texture memory 2026 finalinde sorulmadı. Yerleştirme sırası: tek thread kullanıyorsa register; bloktaki thread'ler tekrar tekrar kullanıyorsa shared; salt okunur ve herkes aynı değeri okuyorsa constant; gerisi global (coalesced).</p>
 
 <h2>7 · Global bellek ve coalescing</h2>
 <p>Bir warp'ın 32 thread'i global belleğe aynı anda gider. Donanım bu 32 adresi <strong>32/64/128 baytlık, boyutuna hizalı segmentlere</strong> toplar. Adresler yan yanaysa tek büyük okuma yeter; dağınıksa her biri ayrı segment taşır ve verinin çoğu boşa gider.</p>
@@ -2458,7 +2458,7 @@ for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 a
 <li>Diğerleri: <code>__ballot_sync</code> (predicate'i doğru lane'lerin maskesi), <code>__activemask()</code>, <code>__syncwarp()</code> (warp içi bariyer).</li>
 </ul>
 
-<h2>12 · CUDA stream'leri (sınavda soru var)</h2>
+<h2>12 · CUDA stream'leri</h2>
 <p>Şimdiye kadar akış hep sıralıydı: bütün veriyi kopyala → kernel → bütün sonucu geri kopyala. Kopyalar sürerken GPU'nun hesap birimleri, kernel sürerken PCIe yolu boş durur. Çözüm: veriyi <strong>parçalara</strong> bölmek ve her parçayı ayrı bir <strong>stream</strong>'e vermek; bir parça kopyalanırken diğeri hesaplanır, üçüncüsü geri kopyalanır.</p>
 <ul>
 <li><strong>Stream</strong> = GPU işlerinin sıralı kuyruğu. Aynı stream'deki işler sırayla yürür; farklı stream'lerdeki işler aynı anda yürüyebilir. Varsayılan stream (stream belirtmeyince) diğerleriyle senkronize olur.</li>
@@ -2818,7 +2818,7 @@ float c = tile[t / 2][t % 2];
 
 <h2>Sınavdan önce son kontrol</h2>
 <ul>
-<li>Kopya kâğıdını <a href="final-cheatsheet.html">final kopya kâğıdı</a>ndan elle geçir (el yazısı, tek A4, iki yüz).</li>
+<li>Kopya kâğıdını <a href="final-cheatsheet.html">A4 kopya kâğıdı</a>ndan elle geçir (el yazısı, tek A4, iki yüz).</li>
 <li>Her kod sorusunda sırayla: (1) indeks hangi eksenden, (2) sınır kontrolü, (3) bariyere herkes ulaşıyor mu, (4) aynı yere aynı anda yazan var mı (atomic), (5) global erişim coalesced mi, (6) shared'da bank conflict var mı, (7) kaç warp diverge ediyor.</li>
 <li>Kaynak sorusunda grid toplamını ve SM'ye sığan blok sayısını <strong>ayrı</strong> hesapla; bütün sınırları yaz, en küçüğünü seç.</li>
 <li>Stream sorusunda: pinned bellek, <code>cudaMemcpyAsync</code>, kernel'in 4. parametresi, senkronizasyon ve zaman çizelgesi formülü.</li>

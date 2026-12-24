@@ -423,11 +423,6 @@ dl.symbols dd { margin: 0; color: var(--text-2); }
 :root { --beyond: #7a4cc9; --beyond-wash: rgba(122, 76, 201, 0.10); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --beyond: #b08cf0; --beyond-wash: rgba(176, 140, 240, 0.16); } }
 :root[data-theme="dark"] { --beyond: #b08cf0; --beyond-wash: rgba(176, 140, 240, 0.16); }
-.chip.scope { cursor: help; }
-.chip.scope.slides .dot { background: var(--good); }
-.chip.scope.syllabus .dot { background: transparent; border: 1.5px solid var(--warning); }
-.chip.scope.beyond { border-color: var(--beyond); }
-.chip.scope.beyond .dot { background: var(--beyond); }
 .nav-scope { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 0.68rem; font-weight: 650; line-height: 1.5; vertical-align: 1px; color: var(--text-2); border: 1px solid var(--border); }
 .nav-scope.beyond { border-color: var(--beyond); background: var(--beyond-wash); }
 .nav-scope.syllabus { border-style: dashed; border-color: var(--warning); }

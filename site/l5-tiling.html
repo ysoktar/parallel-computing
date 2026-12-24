@@ -193,7 +193,44 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 <div class="wgt-mount" data-widget="tiling"></div>
 <h3>Uygula: kodla birlikte M, N ve P karo yükleri</h3>
 <div data-learning="tile"></div>
-<p>Kare olmayan blokla (ör. <code>dim3(8,32)</code>) aynı fikir: <a href="exam-midterm2.html#ayni-konfigurasyonla-tiled-shared-memory-versiyon">2. vize rehberindeki çözüm</a>.</p>
+<h3>Kare olmayan blok: 8×32 blokla tiled matmul</h3>
+<p>2026 2. vizesinde <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> konfigürasyonu verilip aynı kernel'in shared memory'li hâli istendi.</p>
+<p>Slayttaki tiled kernel <code>TILE_WIDTH × TILE_WIDTH</code> kare blok varsayar (<code>Mds[ty][tx]</code>, <code>Nds[ty][tx]</code>, her thread her matristen 1 eleman). 8×32 blokta bu doğrudan çalışmaz; P karosu <strong>32 satır × 8 sütun</strong>. Faz genişliğini (k yönü) <code>TK = 8</code> seçersek:</p>
+<pre class="code" data-run="matmul_rect.cu" data-title="8×32 blok için tiled matmul (P: 96×24, M: 96×K, N: K×24)">
+#define BX 8    // blockDim.x  = P karosunun sütun sayısı
+#define BY 32   // blockDim.y  = P karosunun satır sayısı
+#define TK 8    // her fazda k yönünde alınan genişlik
+
+__global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
+{
+    __shared__ float Mds[BY][TK];   // 32×8 = 256 eleman: her thread 1 tane yükler
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 eleman: sadece ty &lt; 8 olanlar yükler
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int row = blockIdx.y * BY + ty;
+    int col = blockIdx.x * BX + tx;
+    float sum = 0;
+    for (int m = 0; m &lt; K / TK; ++m) {
+        Mds[ty][tx] = M[row * K + (m * TK + tx)];
+        if (ty &lt; TK)
+            Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
+        __syncthreads();                  // karolar tamamen dolsun (if'in DIŞINDA!)
+        for (int k = 0; k &lt; TK; ++k)
+            sum += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                  // herkes bitirmeden bir sonraki faz üzerine yazmasın
+    }
+    P[row * Pcols + col] = sum;
+}
+
+dim3 grid(3, 3);       // 3×3 blok, her biri 8×32 thread
+dim3 block(BX, BY);
+MatMulTiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(M, N, P, K, C);   // C = 24 sütun
+</pre>
+<ul>
+  <li>Shared bellek/blok: (32·8 + 8·8)·4 B = 1280 B.</li>
+  <li>Global okuma: bir blok M'den 32×K, N'den K×8 eleman okur = 40K; naive versiyonda 256 thread × 2K = 512K. Azalma 512/40 = <strong>12,8×</strong>. Genel formül (BX×BY blok): <code>2·BX·BY / (BX + BY)</code>; kare T×T için bu <code>T</code>'ye iner (slayttaki "16×16 → 16 kat").</li>
+  <li>Alternatif: <code>TK = 32</code> ile <code>Mds[32][32]</code> (her thread 4 eleman yükler) ve <code>Nds[32][8]</code> (her thread 1). Faz sayısı azalır, shared bellek artar. Sınavda hangisini seçerseniz seçin <strong>kim neyi yüklüyor</strong> ve <strong>iki <code>__syncthreads()</code></strong> açıkça yazılmalı.</li>
+</ul>
 
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">

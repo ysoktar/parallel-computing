@@ -56,7 +56,7 @@
 <h2>Warp üyelerini tek tek gör</h2>
 <p><code>threadIdx.y * blockDim.x + threadIdx.x</code> ile bulunan lineer thread kimliği warp'a atanır. Özellikle 8×32, 12×8 ve 32×8 blok şekillerini karşılaştır.</p>
 <div data-exam-widget="warp-shape"></div>
-<p class="wgt-sub">Shared memory bank conflict'leri 2. vizede yoktu ama finalde var: <a href="l6-memory-types.html">6.3</a>.</p>
+<p class="wgt-sub">Shared memory bank conflict'leri: <a href="l6-memory-types.html">6.3</a>.</p>
 
 <h2>CUDA kodunu gerçekten çalıştırmak</h2>
 <p>Sitedeki her kod bloğunun altında <strong>▶ Çalıştır</strong> düğmesi var. Tarayıcı derleyici çalıştıramadığı için kodu sizin bilgisayarınızdaki küçük bir yardımcı program derleyip çalıştırır: C/C++ <code>g++</code>/<code>clang++</code> ile CPU'da, CUDA <code>nvcc</code> ile GPU'da.</p>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>All-out final prep · Parallel Computing</title>
-<meta name="description" content="BİL 455/533 final: the CUDA topics taught from zero, in order (indices, warps, divergence, resources, memory, coalescing, shared memory, banks, reduction, warp shuffle, streams), plus trick questions.">
+<title>CUDA review and hard questions · Parallel Computing</title>
+<meta name="description" content="BİL 455/533: the CUDA topics taught from zero, in order (indices, warps, divergence, resources, memory, coalescing, shared memory, banks, reduction, warp shuffle, streams), plus trick questions.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
@@ -50,15 +50,15 @@
 <body data-page="final-prep">
 <main><div class="content">
 
-<h1>All-out final prep</h1>
-<p class="lead">Teaches every topic of the final (CUDA only: Lectures 4–8) from start to finish, in order, to someone who knows nothing yet; each section builds on the previous one. At the end come trick questions that combine two topics; the solutions are hidden, solve them yourself first.</p>
+<h1>CUDA review and hard questions</h1>
+<p class="lead">Teaches every CUDA topic (Lectures 4–8) from start to finish, in order, to someone who knows nothing yet; each section builds on the previous one. At the end come trick questions that combine two topics; the solutions are hidden, solve them yourself first.</p>
 
 
-<h2>0 · What is on the exam?</h2>
+<h2>0 · This page and the exams</h2>
 <ul>
-<li><strong>The exam is entirely CUDA:</strong> Lectures 4–8. There is <strong>no</strong> question on CPU threads (Lecture 3) or texture memory; there <strong>is</strong> a question on CUDA streams.</li>
-<li>The question types announced: GPU resource calculations, the execution model and variable scope, rewriting a kernel with shared memory, warp divergence calculations, streams (plus launch configuration, warps per GPU, warp shuffle).</li>
-<li>This page teaches the topics <strong>from zero, in order</strong>: each section builds on the previous one. The trick questions come at the end. The short formula list: <a href="final-cheatsheet.html">final cheat sheet</a>; practice by question type: <a href="final-types.html">final question types</a>.</li>
+<li><strong>The 2026 final was entirely CUDA:</strong> Lectures 4–8. CPU threads (Lecture 3) and texture memory were not asked; CUDA streams were. The questions with solutions: <a href="final-asked.html">past exam</a>. Check your own term's scope.</li>
+<li>The question types announced in 2026: GPU resource calculations, the execution model and variable scope, rewriting a kernel with shared memory, warp divergence calculations, streams (plus launch configuration, warps per GPU, warp shuffle).</li>
+<li>This page teaches the topics <strong>from zero, in order</strong>: each section builds on the previous one. The trick questions come at the end. The short formula list: <a href="final-cheatsheet.html">A4 cheat sheet</a>; formulas and numeric exercises: <a href="final-calc.html">calculation questions</a>; practice writing code: <a href="mock-exam.html">mock exam</a>.</li>
 </ul>
 
 <h2>1 · What is a GPU, and why?</h2>
@@ -179,7 +179,7 @@ cudaFree(dA);                                         // 5) free</div>
 <p class="fig-how" style="margin:8px 0 0;white-space:normal">⌈ ⌉ rounds up; in code ⌈W / blockDim.x⌉ = (W + blockDim.x − 1) / blockDim.x. W = row length, H = number of rows, D = number of layers. Bounds check: the grid is rounded up, so there are extra threads; the if stops them.</p>
 </div>
 <p><strong>Intuition:</strong> in a book with 10 lines per page, line 7 of page 3 is line 3·10 + 7 = 37 from the start. Page = block, line = thread.</p>
-<p><strong>Worked example</strong> (a midterm 2 question): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. A block has 8·32 = 256 threads, 9 blocks = 2304 threads. The covered area is 3·32 = 96 rows × 3·8 = 24 columns. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
+<p><strong>Worked example</strong> (a 2026 midterm 2 question): <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code>. A block has 8·32 = 256 threads, 9 blocks = 2304 threads. The covered area is 3·32 = 96 rows × 3·8 = 24 columns. <code>blockIdx = (2,1)</code>, <code>threadIdx = (5,10)</code> ⇒ col = 2·8 + 5 = 21, row = 1·32 + 10 = 42 ⇒ <code>P[42·24 + 21] = P[1029]</code>.</p>
 <figure class="memmap" role="img" aria-label="Diagram of the 2D index calculation in the grid and block">
 <p class="fig-label"><span>Diagram</span> Which element a thread handles in a 2D grid</p>
 <p class="fig-how">The big rectangle is all the data (96 rows × 24 columns); each box is a block (8 × 32 threads). The index calculation is on the right.</p>
@@ -1204,7 +1204,7 @@ __global__ void kernel(...) {
 <tr><td>Global (<code>cudaMalloc</code>, <code>__device__</code>)</td><td>DRAM</td><td>whole grid + host</td><td>400–600 cycles; coalescing</td></tr>
 <tr><td>Constant (<code>__constant__</code>)</td><td>DRAM + cache</td><td>grid, read-only</td><td>everyone the same address ⇒ broadcast; different addresses ⇒ serialised</td></tr>
 </tbody></table>
-<p>Texture memory is not on the final. Order for placing data: used by one thread → register; reused by the block's threads → shared; read-only and everyone reads the same value → constant; the rest → global (coalesced).</p>
+<p>Texture memory was not asked in the 2026 final. Order for placing data: used by one thread → register; reused by the block's threads → shared; read-only and everyone reads the same value → constant; the rest → global (coalesced).</p>
 
 <h2>7 · Global memory and coalescing</h2>
 <p>The 32 threads of a warp go to global memory at the same time. The hardware gathers those 32 addresses into <strong>32/64/128-byte segments aligned to their size</strong>. Adjacent addresses ⇒ one big read; scattered ones ⇒ each moves its own segment and most of the data is wasted.</p>
@@ -2458,7 +2458,7 @@ for (o = 16; o &gt; 0; o /= 2) v += __shfl_down_sync(0xffffffff, v, o);   // 5 s
 <li>Others: <code>__ballot_sync</code> (mask of lanes whose predicate is true), <code>__activemask()</code>, <code>__syncwarp()</code> (a barrier within a warp).</li>
 </ul>
 
-<h2>12 · CUDA streams (there is an exam question)</h2>
+<h2>12 · CUDA streams</h2>
 <p>So far the flow has been serial: copy all data → kernel → copy all results back. While copying, the GPU's compute units are idle; while computing, the PCIe bus is idle. Fix: split the data into <strong>chunks</strong> and give each chunk its own <strong>stream</strong>; while one chunk is copied in, another is computed and a third copied back.</p>
 <ul>
 <li><strong>Stream</strong> = an ordered queue of GPU work. Work in one stream runs in order; work in different streams may run at the same time. The default stream (no stream given) synchronises with the others.</li>
@@ -2818,7 +2818,7 @@ float c = tile[t / 2][t % 2];
 
 <h2>Last check before the exam</h2>
 <ul>
-<li>Copy the cheat sheet by hand from the <a href="final-cheatsheet.html">final cheat sheet</a> (handwritten, one A4, both sides).</li>
+<li>Copy the cheat sheet by hand from the <a href="final-cheatsheet.html">A4 cheat sheet</a> (handwritten, one A4, both sides).</li>
 <li>For every code question, in order: (1) which axis each index comes from, (2) the bounds check, (3) does everyone reach the barrier, (4) does anyone write the same place at the same time (atomic), (5) is the global access coalesced, (6) is there a bank conflict in shared memory, (7) how many warps diverge.</li>
 <li>In a resource question compute the grid totals and the blocks that fit on an SM <strong>separately</strong>; write every limit and take the smallest.</li>
 <li>In the streams question: pinned memory, <code>cudaMemcpyAsync</code>, the kernel's 4th parameter, synchronisation and the timeline formula.</li>
