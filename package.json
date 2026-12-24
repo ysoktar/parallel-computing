@@ -10,7 +10,8 @@
     "start": "node scripts/build.mjs && node scripts/serve.mjs dist",
     "test": "node --test test/*.test.mjs",
     "lint": "npx -y oxlint@1.96.0 --deny-warnings site/js scripts test",
-    "cheatsheet": "node scripts/cheatsheet/build.mjs"
+    "cheatsheet": "node scripts/cheatsheet/build.mjs",
+    "search-index": "node scripts/search/build.mjs"
   },
   "engines": {
     "node": ">=20"
