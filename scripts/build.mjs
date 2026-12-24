@@ -103,3 +103,7 @@ try {
   console.warn("zip not created (is the zip command installed?)", e.message);
 }
 rmSync(stage, { recursive: true, force: true });
+
+// GitHub Pages' not-found page: forwards renamed pages to their new address. Written last, so it is neither in the
+// offline cache nor in the ZIP.
+cpSync(join(root, "scripts", "404.html"), join(out, "404.html"));

@@ -32,11 +32,12 @@ test("the build precaches every file, the en/ folder URL and a ZIP", () => {
   assert.ok(list.includes("./") && list.includes("en/"), "the site root and en/ must be precached");
   const cached = new Set(list.map((f) => f.replace(/\?v=.*$/, "")));
   for (const f of files(dist)) {
-    if (f === "sw.js" || f.endsWith(".zip")) continue;
+    if (f === "sw.js" || f === "404.html" || f.endsWith(".zip")) continue;   // 404.html is for GitHub Pages only
     assert.ok(cached.has(f), `not precached: ${f}`);
   }
   for (const f of cached) if (!f.endsWith("/")) assert.ok(existsSync(join(dist, f)), `precached but missing: ${f}`);
   assert.ok(existsSync(join(dist, "parallel-computing-site.zip")), "the ZIP was not built");
+  assert.match(readFileSync(join(dist, "404.html"), "utf8"), /"final-calc": "calculations"/, "the not-found page forwards renamed pages");
 });
 
 test("ZIP pages use classic bundles that compile and contain no module syntax", () => {

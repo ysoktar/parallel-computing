@@ -66,14 +66,13 @@ async function missing(cache) {
   return FILES.filter((f) => !have.has(new URL(f, self.location).href)).length;
 }
 
-// The saved copy of a page: exact URL, then a folder's index.html (en/ → en/index.html), then the home page.
+// The saved copy of a page: exact URL, then a folder's index.html (en/ → en/index.html).
 async function savedPage(cache, req) {
   const url = new URL(req.url);
   url.hash = "";
   return (await cache.match(url.href, { ignoreSearch: true }))
     || (url.pathname.endsWith("/") ? await cache.match(url.href + "index.html", { ignoreSearch: true }) : undefined)
-    || (await cache.match(url.href + "/index.html", { ignoreSearch: true }))
-    || (await cache.match(new URL("index.html", self.location).href));
+    || (await cache.match(url.href + "/index.html", { ignoreSearch: true }));
 }
 
 self.addEventListener("fetch", (event) => {
@@ -88,11 +87,13 @@ self.addEventListener("fetch", (event) => {
         return res;
       });
       const saved = await savedPage(cache, req);
-      if (!saved) return net.catch(() => Response.error());
+      // Not a saved page (a renamed or unknown address): the network's answer, its 404 page included, which forwards
+      // renamed pages; offline, the home page.
+      if (!saved) return net.catch(async () => (await cache.match(new URL("index.html", self.location).href)) || Response.error());
       const timer = new Promise((ok) => setTimeout(() => ok(null), NET_WAIT));
       try {
         const res = await Promise.race([net, timer]);
-        if (res && res.ok) return res;
+        if (res && (res.ok || res.status === 404)) return res;
       } catch { /* offline */ }
       event.waitUntil(net.catch(() => null));   // let a slow download still refresh the saved copy
       return saved;

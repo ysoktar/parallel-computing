@@ -4,6 +4,7 @@ import { h, $, $$, CALLOUT_ICONS, highlightC, dedent } from "./lib/ui.js";
 import { t as tl, tx, EN } from "./lib/i18n.js";
 import { attachRunner } from "./lib/runner.js";
 import { annotateGlossary } from "./lib/glossary.js";
+import { initSearch } from "./search.js";
 
 export const REPO = "https://github.com/ysoktar/parallel-computing";
 
@@ -133,7 +134,9 @@ function buildHeader() {
       sessionStorage.setItem("langJump", JSON.stringify({ id, section: currentSection }));
     } catch { /* storage unavailable: the switch still works, from the top of the page */ }
   });
-  return h("header", { class: "site-header" }, menu, brand, h("div", { class: "header-spacer" }), h("div", { class: "header-actions" }, langBtn, gh, themeBtn));
+  const actions = h("div", { class: "header-actions" }, langBtn, gh, themeBtn);
+  initSearch(actions, ALL);
+  return h("header", { class: "site-header" }, menu, brand, h("div", { class: "header-spacer" }), actions);
 }
 
 function buildSidebar(current) {
