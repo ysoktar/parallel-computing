@@ -14,7 +14,7 @@
 <main><div class="content">
 
 <h1>CUDA streams and copy–compute overlap</h1>
-<p class="lead">In the 2026 final a whole question was about a stream pipeline (<a href="final-asked.html#pipeline">past exam</a>). This page is based on the example code given in class (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): splitting data into chunks to overlap copies and kernels in different streams, chaining the CPU to a stream, and single-pointer managed memory.</p>
+<p class="lead">A stream pipeline matters enough to be a whole exam question on its own (<a href="past-exams.html#pipeline">an example from a past exam</a>). This page is based on the example code given in class (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): splitting data into chunks to overlap copies and kernels in different streams, chaining the CPU to a stream, and single-pointer managed memory.</p>
 
 <div class="callout goals">
   <ul>
@@ -179,7 +179,7 @@ cudaStreamSynchronize(stream);                                   // wait only wh
 
 <h2 id="class-codes">The codes given in class (by priority)</h2>
 <div class="callout key" data-label="How important?">
-<p>In 2026 the instructor said the final would have a <strong>stream question</strong>, and it did. Managed memory was not asked; the codes are in the course bundle, so know their concepts rather than memorising them line by line.</p>
+<p>The stream and managed-memory codes are in the course bundle: know their concepts rather than memorising them line by line.</p>
 </div>
 <table class="simple">
 <thead><tr><th>#</th><th>Code</th><th>Priority</th><th>What to know</th></tr></thead>

@@ -37,7 +37,7 @@
   CGMA = 1  →  at most 21.6 GFLOPS
   Peak 367 GFLOPS  →  21.6 / 367 ≈ 6%
 CGMA must be raised for higher performance.</div>
-<p>The same ratio in bytes is the <strong>arithmetic intensity</strong> (FLOP/byte = CGMA / 4); attainable speed = min(peak, intensity × bandwidth) (the roofline). Pick a CGMA and see where naive and tiled matmul land; the other ratios: <a href="final-calc.html#tiling">calculation questions</a>.</p>
+<p>The same ratio in bytes is the <strong>arithmetic intensity</strong> (FLOP/byte = CGMA / 4); attainable speed = min(peak, intensity × bandwidth) (the roofline). Pick a CGMA and see where naive and tiled matmul land; the other ratios: <a href="calculations.html#tiling">calculation questions</a>.</p>
 <div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
 
 <h2>CUDA memory types</h2>
@@ -194,7 +194,7 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 <h3>Apply: M, N and P tile loads beside the code</h3>
 <div data-learning="tile"></div>
 <h3>A non-square block: tiled matmul with an 8×32 block</h3>
-<p>The 2026 midterm 2 gave the configuration <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> and asked for the shared-memory version of the same kernel.</p>
+<p>A past midterm 2 question gave the configuration <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> and asked for the shared-memory version of the same kernel.</p>
 <p>The tiled kernel in the slides assumes a square <code>TILE_WIDTH × TILE_WIDTH</code> block (<code>Mds[ty][tx]</code>, <code>Nds[ty][tx]</code>, each thread loads one element of each matrix). With 8×32 blocks this does not work directly; the P tile is <strong>32 rows × 8 columns</strong>. Choosing a phase width (along k) of <code>TK = 8</code>:</p>
 <pre class="code" data-run="matmul_rect.cu" data-title="Tiled matmul for 8×32 blocks (P: 96×24, M: 96×K, N: K×24)">
 #define BX 8    // blockDim.x  = number of columns of the P tile

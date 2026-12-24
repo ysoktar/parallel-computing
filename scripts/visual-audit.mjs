@@ -62,7 +62,7 @@ try {
           await tracing.screenshot({path:join(out,prefix+"-trace-question.png"),animations:"disabled"});
         }
       }
-      if(file==="final-cheatsheet.html"){
+      if(file==="cheatsheet.html"){
         // Inspect each actual filled side, not only the default visible side.
         const front=page.locator('.copy-sheet-page[data-sheet="front"]');
         const back=page.locator('.copy-sheet-page[data-sheet="back"]');

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Past exam: the 2026 final · Parallel Computing</title>
+<title>Past exams · Parallel Computing</title>
 <meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, max reduction without shuffle and making it atomic and faster, active passes and efficiency in a kernel with for and if. Each with its solution.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
 <script type="module" src="../js/layout.js"></script>
 </head>
-<body data-page="final-asked">
+<body data-page="past-exams">
 <main><div class="content">
 
-<h1>Past exam: the 2026 final</h1>
-<p class="lead">The questions asked in the Fall 2026 final (5 December 2026); later terms can expect similar question types. The exam had 4 questions with sub-parts; below, the sub-parts are solved one by one, grouped by topic. The questions were <strong>reconstructed</strong> from what students told after the exam: the numbers and wording are not identical, but the question type and the way to solve it are. Under every question you find its solution and where the topic is on the site.</p>
+<h1>Past exams</h1>
+<p class="lead">Questions from the course's past exams, with solutions. The exam on this page is the <strong>Fall 2026 final</strong> (5 December 2026, 2 hours): entirely CUDA (Lectures 4–8; no CPU threads or texture), cheat sheet one A4, both sides, handwritten; no calculator. Midterm 2 of the same term covered everything from the start of term to 10 November, weighted towards CUDA (Lectures 4–6); one of its questions is solved in <a href="l5-tiling.html">5.3</a>. The final had 4 questions with sub-parts; below, the sub-parts are solved one by one, grouped by topic. The questions were <strong>reconstructed</strong> from what students told after the exam: the numbers and wording are not identical, but the question type and the way to solve it are. Under every question you find its solution and where the topic is on the site.</p>
 
 <div class="callout key" data-label="Short list">
 <ol>
@@ -89,7 +89,7 @@ if shared/block = 0 there is no shared limit; skip that term</div>
 <p>(f) 6 blocks/SM · 28 SMs = 168 blocks run at a time ⇒ ⌈1000 / 168⌉ = <strong>6 waves</strong> (5 full waves = 840 blocks, 160 blocks in the last one).</p>
 <p>(g) The table says "2 copy engines": H2D and D2H can run at the same time, so a <strong>3-stage</strong> pipeline is possible. The ridge point is 12.7 TFLOPS / 360 GB/s ≈ <strong>35 FLOP/B</strong>; 8 &lt; 35, so the kernel is <strong>memory-bound</strong>: attainable ≈ 8 · 360 = 2.9 TFLOPS (~23% of the peak).</p>
 </div>
-<p>Topic: <a href="final-calc.html#occupancy">calculation questions, occupancy</a>.</p>
+<p>Topic: <a href="calculations.html#occupancy">calculation questions, occupancy</a>.</p>
 
 <h2 id="pinned">2 · Pinned memory</h2>
 <p>This sub-part was in the same question as the <a href="#why-shared">L1 and shared memory</a> one (question 3).</p>
@@ -293,7 +293,7 @@ if iteration counts differ: the warp loops as often as its busiest thread</div>
 <p>(b) Active in total 8 + 16 + 24 + 32 = 80; possible 4 · 32 = 128 ⇒ 80 / 128 = <strong>62.5%</strong>.</p>
 <p>(c) <code>threadIdx.x / 8</code> also takes the values 0, 1, 2, 3 with 8 lanes each (in consecutive groups). The active counts are again 8, 16, 24, 32 ⇒ again 4 passes and <strong>62.5%</strong>. Which lanes are active changes, not how many. (The difference appears only for groups larger than a warp: if the condition splits along multiples of 32, the whole warp either enters or not, and there is no divergence.)</p>
 </div>
-<p>Topic: <a href="final-calc.html#divergence">calculation questions, divergence</a>.</p>
+<p>Topic: <a href="calculations.html#divergence">calculation questions, divergence</a>.</p>
 
 <h2 id="why-shared">6 · Why is there shared memory if there is an L1 cache?</h2>
 <p>A sub-part of <strong>the same question</strong> as pinned memory (<a href="#pinned">2</a>), question 3: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>

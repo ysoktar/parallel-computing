@@ -1,8 +1,7 @@
 # Paralel Hesaplama: ders notları ve sınav hazırlığı
 
-BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. 2026 Güz
-döneminde yazıldı; ders slaytlarını (Lecture 1–8), alıştırmaları ve ders notlarını sırasıyla izler. Sonraki dönemlerin
-öğrencileri için düzenlendi: döneme özgü bilgiler (tarihler, hocanın duyuruları) "2026'da" diye tarihli not olarak kaldı.
+BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. Ders
+slaytlarını (Lecture 1–8), alıştırmaları ve ders notlarını sırasıyla izler.
 
 - **Lecture 1–8**: çok çekirdekli sistemler ve performans, paralel program tasarımı, C++ thread'leri ve senkronizasyon,
   CUDA (indeksleme, warp'lar, tiling, bellek türleri, coalescing, transpose, hata kontrolü, dallanma, reduction, warp
@@ -10,7 +9,7 @@ döneminde yazıldı; ders slaytlarını (Lecture 1–8), alıştırmaları ve d
 - **Etkileşimli araçlar**: Amdahl, halo, race condition, thread–matris indeksi, tiled matmul, pitch, coalescing, bank,
   transpose, bariyer; kodla bağlantılı vurgulama.
 - **Pratik ve sınav hazırlığı** (her türden bir sayfa): indeks ve coalescing lab, hesap soruları ve formüller, CUDA
-  tekrarı ve zor sorular, kod yazmalı deneme sınavı, A4 kopya kâğıdı (CUDA), geçmiş sınav (2026 finali).
+  tekrarı ve zor sorular, kod yazmalı deneme sınavı, A4 kopya kâğıdı (CUDA), geçmiş sınavlar.
 
 ## Kodları çalıştırma
 

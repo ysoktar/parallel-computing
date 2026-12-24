@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { FRONT, BACK } from "./cards.mjs";
 
 const site = join(import.meta.dirname, "..", "..", "site");
-export const PAGES = { tr: join(site, "final-cheatsheet.html"), en: join(site, "en", "final-cheatsheet.html") };
+export const PAGES = { tr: join(site, "cheatsheet.html"), en: join(site, "en", "cheatsheet.html") };
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function cards(list, lang, start) {

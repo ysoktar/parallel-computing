@@ -63,11 +63,11 @@ export const NAV = [
   ] },
   { part: "Pratik ve sınav hazırlığı", part_en: "Practice and exam prep", items: [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },
-    { id: "final-calc", title: "Hesap soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Indexing, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },
-    { id: "final-prep", title: "CUDA tekrarı ve zor sorular", title_en: "CUDA review and hard questions", desc: "Lecture 4–8'i sıfırdan, sırayla anlatan tek sayfa ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "Lectures 4–8 taught from zero, in order, on one page, plus hard questions that combine topics; hidden solutions." },
+    { id: "calculations", title: "Hesap soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Indexing, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },
+    { id: "cuda-review", title: "CUDA tekrarı ve zor sorular", title_en: "CUDA review and hard questions", desc: "Lecture 4–8'i sıfırdan, sırayla anlatan tek sayfa ve konuları birleştiren zor sorular; çözümleri gizli.", desc_en: "Lectures 4–8 taught from zero, in order, on one page, plus hard questions that combine topics; hidden solutions." },
     { id: "mock-exam", title: "Kod yazmalı deneme sınavı", title_en: "Coding mock exam", desc: "120 dakikalık deneme: CUDA kod boşlukları, for döngüsü ve matris çizimi, mutex/semaphore soruları.", desc_en: "A 120-minute mock: CUDA code blanks, for-loop matrix traces, mutex/semaphore questions." },
-    { id: "final-cheatsheet", title: "A4 kopya kâğıdı (CUDA)", title_en: "A4 cheat sheet (CUDA)", desc: "Elle geçirilecek, iki yüzü doldurulmuş A4: indeksten stream'lere bütün CUDA formülleri.", desc_en: "A filled two-sided A4 to copy by hand: every CUDA formula from indexing to streams." },
-    { id: "final-asked", title: "Geçmiş sınav: 2026 finali", title_en: "Past exam: the 2026 final", desc: "2026 finalinde çıkan sorular, çözümleriyle: RTX 3060 ile SM kaynakları, pinned bellek, 2/3 aşamalı pipeline, shuffle'sız max reduction ve atomic, divergence yüzdesi.", desc_en: "The questions of the 2026 final with solutions: SM resources with the RTX 3060, pinned memory, 2/3-stage pipeline, max reduction without shuffle and atomics, divergence percentage." },
+    { id: "cheatsheet", title: "A4 kopya kâğıdı (CUDA)", title_en: "A4 cheat sheet (CUDA)", desc: "Elle geçirilecek, iki yüzü doldurulmuş A4: indeksten stream'lere bütün CUDA formülleri.", desc_en: "A filled two-sided A4 to copy by hand: every CUDA formula from indexing to streams." },
+    { id: "past-exams", title: "Geçmiş sınavlar", title_en: "Past exams", desc: "Dersin geçmiş sınav soruları, çözümleriyle. 2026 finali: RTX 3060 ile SM kaynakları, pinned bellek, 2/3 aşamalı pipeline, shuffle'sız max reduction ve atomic, divergence yüzdesi.", desc_en: "Past exam questions of the course, with solutions. The 2026 final: SM resources with the RTX 3060, pinned memory, 2/3-stage pipeline, max reduction without shuffle and atomics, divergence percentage." },
   ] },
 ];
 
@@ -119,7 +119,7 @@ function buildHeader() {
   });
   const brand = h("a", { class: "brand", href: "index.html" });
   brand.innerHTML = LOGO;
-  brand.append(h("span", { class: "brand-title" }, tl("Paralel Hesaplama", "Parallel Computing")), h("span", { class: "brand-sub" }, tl("BİL 455/533 · 2026 Güz", "BİL 455/533 · Fall 2026")));
+  brand.append(h("span", { class: "brand-title" }, tl("Paralel Hesaplama", "Parallel Computing")), h("span", { class: "brand-sub" }, tl("BİL 455/533 · TOBB ETÜ", "BİL 455/533 · TOBB ETÜ")));
   const gh = h("a", { class: "icon-btn", href: REPO, target: "_blank", rel: "noopener", title: tl("GitHub'daki kaynak kod", "Source code on GitHub"), "aria-label": tl("GitHub'daki kaynak kod", "Source code on GitHub") });
   gh.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.5.8.5 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z"/></svg>';
   const id = document.body.dataset.page || "index";
@@ -164,9 +164,9 @@ function buildPager(current) {
 function buildFooter() {
   const f = h("footer", { class: "site-footer" });
   f.innerHTML = EN
-    ? `<p>An unofficial study site for BİL 455/533 Parallel Computing (TOBB ETÜ, Fall 2026), following the course slides (Lectures 1–7),
+    ? `<p>An unofficial study site for BİL 455/533 Parallel Computing (TOBB ETÜ), following the course slides (Lectures 1–8),
       the exercises and class notes. Where the site goes beyond the slides it says so.</p><p><a href="${REPO}">Source code on GitHub</a>.</p>`
-    : `<p>BİL 455/533 Paralel Hesaplama (TOBB ETÜ, 2026 Güz) için hazırlanmış gayriresmî bir çalışma sitesi: ders slaytları (Lecture 1–7),
+    : `<p>BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için hazırlanmış gayriresmî bir çalışma sitesi: ders slaytları (Lecture 1–8),
       alıştırmalar ve ders notları. Slaytların dışına çıkılan yerler ayrıca belirtilir.</p><p><a href="${REPO}">GitHub'daki kaynak kod</a>.</p>`;
   return f;
 }
