@@ -62,12 +62,12 @@ try {
           await tracing.screenshot({path:join(out,prefix+"-trace-question.png"),animations:"disabled"});
         }
       }
-      if(file==="cheatsheet.html"){
+      if(file==="final-cheatsheet.html"){
         // Inspect each actual filled side, not only the default visible side.
         const front=page.locator('.copy-sheet-page[data-sheet="front"]');
         const back=page.locator('.copy-sheet-page[data-sheet="back"]');
         entry.sheetCards=await page.locator("[data-copy-card]").count();
-        if(entry.sheetCards!==13)entry.scriptErrors.push("Expected 13 filled cheat-sheet sections");
+        if(entry.sheetCards!==15)entry.scriptErrors.push("Expected 15 filled cheat-sheet sections");
         await page.locator('[data-copy-view="front"]').click();
         await front.screenshot({path:join(out,prefix+"-copy-front.png"),animations:"disabled"});
         const frontDims=await front.evaluate(el=>{

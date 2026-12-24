@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Final cheat sheet · Parallel Computing</title>
-<meta name="description" content="A filled two-sided A4 cheat sheet draft for the BİL 455/533 final: CUDA only (no texture, no CPU multithreading), with streams and warp shuffle.">
+<title>A4 cheat sheet (CUDA) · Parallel Computing</title>
+<meta name="description" content="A filled two-sided A4 cheat sheet for the BİL 455/533 CUDA topics (Lectures 4–8): indexing, resources, memory, tiling, divergence, coalescing, banks, reduction, shuffle and streams.">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/style.css">
 <script src="../js/theme-init.js"></script>
@@ -14,12 +14,12 @@
 <body data-page="final-cheatsheet">
 <main><div class="content">
 
-<h1>Final cheat sheet</h1>
-<p class="lead">A two-sided A4 draft for the final. The exam is entirely CUDA; no texture, no CPU multithreading, and there is a streams question. Rule: one A4, both sides, <strong>handwritten</strong> (no photocopies/printouts), checked before the exam.</p>
+<h1>A4 cheat sheet (CUDA)</h1>
+<p class="lead">A filled two-sided A4 for the CUDA topics (Lectures 4–8). In the 2026 final the rule was: one A4, both sides, <strong>handwritten</strong> (no photocopies/printouts), checked before the exam. Check your own term's rule and scope.</p>
 
 <h2>Ready draft: copy it by hand</h2>
-<section class="copy-ready" aria-label="Final cheat sheet">
-<p class="copy-ready-note">Copy the cards in your own handwriting; write the cards you mix up most in bigger letters. Details: <a href="final-calc.html">calculation questions</a>, <a href="final-types.html">final question types</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
+<section class="copy-ready" aria-label="A4 cheat sheet">
+<p class="copy-ready-note">Copy the cards in your own handwriting; write the cards you mix up most in bigger letters. Details: <a href="final-calc.html">calculation questions</a>, <a href="final-prep.html">CUDA review</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
 <div class="copy-sheet-controls" role="group">
 <button type="button" data-copy-view="front" aria-pressed="false">Front</button>
 <button type="button" data-copy-view="back" aria-pressed="false">Back</button>
@@ -28,7 +28,7 @@
 </div>
 <div class="copy-sheet-pair" data-view="both">
 <article class="copy-sheet-page" data-sheet="front">
-<header class="copy-sheet-page-head"><strong>FRONT · INDEX, RESOURCES, MEMORY, TILING, DIVERGENCE</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>FRONT · INDEX, RESOURCES, MEMORY, TILING, DIVERGENCE</strong><span>BİL 455/533 · CUDA</span></header>
 <div class="copy-sheet-grid">
 <section class="copy-sheet-card" data-copy-card="1">
 <h3>1. Index, grid, warp</h3>
@@ -145,7 +145,7 @@ shfl_down outside = own value, not 0            streams: pageable memory -&gt; n
 <footer class="copy-sheet-foot">1/2 · Coordinates and resources first, then trace the code.</footer>
 </article>
 <article class="copy-sheet-page" data-sheet="back">
-<header class="copy-sheet-page-head"><strong>BACK · COALESCING, BANKS, REDUCTION, SHUFFLE, STREAMS</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>BACK · COALESCING, BANKS, REDUCTION, SHUFFLE, STREAMS</strong><span>BİL 455/533 · CUDA</span></header>
 <div class="copy-sheet-grid">
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Coalescing (global)</h3>
@@ -205,7 +205,7 @@ for (int s = B/2; s &gt;= 1; s /= 2) {
 if (t == 0) {
     atomicAdd(out, input_s[0]);
 }</pre>
-<p>One sync at the loop top (midterm had 2). Zero out first. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
+<p>One sync at the loop top is enough. Zero out first. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="13">
 <h3>13. Warp shuffle</h3>
@@ -255,7 +255,7 @@ cudaDeviceSynchronize();  // before CPU reads</pre>
 <p>Same stream: in order; different streams overlap. No CUDA calls in a callback; data must live until it ends.</p>
 </section>
 </div>
-<footer class="copy-sheet-foot">2/2 · The exam is entirely CUDA. Good luck!</footer>
+<footer class="copy-sheet-foot">2/2 · Good luck!</footer>
 </article>
 </div>
 </section>

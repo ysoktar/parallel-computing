@@ -1,20 +1,16 @@
-# Paralel Hesaplama: 2. ara sınav çalışma sitesi
+# Paralel Hesaplama: ders notları ve sınav hazırlığı
 
-BİL 455/533 Paralel Hesaplama (TOBB ETÜ, 2026 Güz) için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. Ders
-slaytlarını (Lecture 1–6), alıştırmaları ve ders notlarını izler; öncelik 11 Kasım'daki 2. ara sınav (CUDA).
+BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. 2026 Güz
+döneminde yazıldı; ders slaytlarını (Lecture 1–8), alıştırmaları ve ders notlarını sırasıyla izler. Sonraki dönemlerin
+öğrencileri için düzenlendi: döneme özgü bilgiler (tarihler, hocanın duyuruları) "2026'da" diye tarihli not olarak kaldı.
 
-- **2. vize rehberi**: kapsam ve öncelikler (duyuruya göre), ezberlenecek indeks formülleri, çözümlü sınav tipi sorular
-  (`<<<(3,3),(8,32)>>>` ile tiled matmul eşlemesi, "bu kod nerelere dokunuyor", shared memory, `__syncthreads()`,
-  coalescing, sayısal sorular) ve bir deneme seti.
-- **İndeks ve coalescing laboratuvarı**: grid/blok konfigürasyonundan thread → (row, col) eşlemesi ve warp'lar, rastgele
-  indeks antrenmanı, bir warp'ın dokunduğu 32/128 B segmentler, tiled matmul'ün faz faz görselleştirmesi.
-- **Coalescing, transpose, unrolling**: Lecture 6'nın global bellek kısmı, NVIDIA'nın transpose kernel serisi (copy, naive,
-  shared memory), loop unrolling.
-- **Lecture 4–6** (CUDA) ve **Lecture 1–3** (1. vize konuları) sayfaları, her biri sınama sorularıyla.
-- **Kopya kâğıdı planı**: el yazısı A4'e ne yazılmalı.
-
-Slaytların dışında kalan (derste anlatılan) içerik "derste" etiketiyle, sınav kapsamı dışındaki içerik (shared memory bank
-conflict'leri) "finalde" etiketiyle işaretlidir.
+- **Lecture 1–8**: çok çekirdekli sistemler ve performans, paralel program tasarımı, C++ thread'leri ve senkronizasyon,
+  CUDA (indeksleme, warp'lar, tiling, bellek türleri, coalescing, transpose, hata kontrolü, dallanma, reduction, warp
+  shuffle, stream'ler). Her alt sayfa sınama sorularıyla, her dersin son sayfası özet ve açık uçlu sorularla biter.
+- **Etkileşimli araçlar**: Amdahl, halo, race condition, thread–matris indeksi, tiled matmul, pitch, coalescing, bank,
+  transpose, bariyer; kodla bağlantılı vurgulama.
+- **Pratik ve sınav hazırlığı** (her türden bir sayfa): indeks ve coalescing lab, hesap soruları ve formüller, CUDA
+  tekrarı ve zor sorular, kod yazmalı deneme sınavı, A4 kopya kâğıdı (CUDA), geçmiş sınav (2026 finali).
 
 ## Kodları çalıştırma
 
@@ -33,7 +29,7 @@ npm run dev     # site/ klasörünü http://localhost:8000 adresinde sunar
 npm test        # site yapısı: iki dilde sayfalar, bağlantılar, çapalar, sınama soruları
 npm run build   # yayınlanacak siteyi dist/ klasörüne yazar
 npm run lint    # oxlint ile JS denetimi
-npm run cheatsheet  # final cheat sheet kartlarını scripts/cheatsheet/cards.mjs dosyasından yeniden yazar
+npm run cheatsheet  # A4 kopya kâğıdı kartlarını scripts/cheatsheet/cards.mjs dosyasından yeniden yazar
 ```
 
 ## Yerleşim

@@ -1,4 +1,4 @@
-# Final cheat sheet A4 fit
+# A4 cheat sheet fit
 
 `final-cheatsheet.html` is the printable two-sided sheet students take into the exam. Each side must fit one A4 page.
 
@@ -9,7 +9,7 @@
 
 ## How to get to it (user POV)
 
-- Sidebar → Final cheat sheet; buttons "Ön yüz/Front", "Arka yüz/Back" (`[data-copy-view]`).
+- Sidebar → Practice and exam prep → A4 cheat sheet (CUDA); buttons "Ön yüz/Front", "Arka yüz/Back" (`[data-copy-view]`).
 
 ## Driving it with drive.mjs
 

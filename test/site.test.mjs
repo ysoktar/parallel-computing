@@ -80,12 +80,6 @@ test("quizzes have a valid answer and every option explains itself", () => {
   }
 });
 
-test("the exam dates are the announced ones", () => {
-  assert.match(layout, /2026-12-05T17:30:00\+03:00/);   // the final: 5 December 2026, 17:30–19:30
-  assert.match(tr["exam-midterm2.html"], /11 Kasım 2026 Çarşamba, 15:30–17:30 · Derslik 306/);
-  assert.match(en["exam-midterm2.html"], /Wednesday 11 November 2026, 15:30–17:30 · Room 306/);
-});
-
 // Runnable code blocks: every <pre class="code"> names a full program in site/code/, and (unless it is marked as
 // pseudocode with data-run-note) every line shown in the block appears in that program.
 const unescape = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -106,15 +100,13 @@ test("every code block runs a program that contains it", () => {
 
 // A kernel is only half the story: the reader also needs the launch configuration that sets gridDim and blockDim.
 // Every code block that defines a __global__ kernel shows how it is launched (dim3 grid/block + <<<grid, block>>>).
-// Exceptions: pseudocode, blocks that deliberately show only a kernel body, and the exam/quiz pages, which reproduce
-// the questions exactly as they were set (a launch line there could give the answer away).
+// Exceptions: pseudocode and blocks that deliberately show only a kernel body.
 const KERNEL_ONLY = new Set(["final_tricky.cu", "texrotate.cu"]);
-const EXAM_PAGE = /^(?:exam-|quiz-)/;
 test("every kernel code block shows its launch configuration", () => {
   for (const [dir, pages] of [[".", tr], ["en", en]]) for (const [p, src] of Object.entries(pages)) {
     for (const m of src.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)) {
       const file = (m[1].match(/data-run="([^"]+)"/) || [])[1];
-      if (/data-run-note=/.test(m[1]) || KERNEL_ONLY.has(file) || EXAM_PAGE.test(p)) continue;
+      if (/data-run-note=/.test(m[1]) || KERNEL_ONLY.has(file)) continue;
       const code = unescape(m[2]).split("\n").map(norm).join("\n");
       if (!/__global__/.test(code)) continue;
       assert.match(code, /\bdim3\s+\w+\(/, `${dir}/${p} (${file}): a kernel shown without the dim3 that configures it`);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hesaplama soruları ve formüller · Paralel Hesaplama</title>
-<meta name="description" content="Finalde çıkabilecek bütün CUDA hesaplama soruları tek sayfada: indeks, grid boyutu, occupancy, coalescing, pitch, bank conflict, tiling ve CGMA, divergence, reduction, warp shuffle, stream süresi. Her biri formül, çözümlü örnek ve alıştırmayla.">
+<meta name="description" content="Sınavda çıkabilecek bütün CUDA hesaplama soruları tek sayfada: indeks, grid boyutu, occupancy, coalescing, pitch, bank conflict, tiling ve CGMA, divergence, reduction, warp shuffle, stream süresi. Her biri formül, çözümlü örnek ve alıştırmayla.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
@@ -15,7 +15,7 @@
 <main><div class="content">
 
 <h1>Hesaplama soruları ve formüller</h1>
-<p class="lead">Finalde sayı isteyen her soru tipi burada: önce formül, sonra adım adım çözülmüş örnek, sonra çözümü gizli alıştırma. Soru tiplerinin kodlu hâli <a href="final-types.html">final soru tipleri</a> sayfasında, kısa liste <a href="final-cheatsheet.html">final kopya kâğıdı</a>nda.</p>
+<p class="lead">CUDA sınavlarında sayı isteyen her soru tipi burada: önce formül, sonra adım adım çözülmüş örnek, sonra çözümü gizli alıştırma. Konuların sırayla anlatımı ve kodlu zor sorular <a href="final-prep.html">CUDA tekrarı</a> sayfasında, kısa liste <a href="final-cheatsheet.html">A4 kopya kâğıdı</a>nda.</p>
 
 <div class="callout gotcha" data-label="Hesap makinesi yok"><p>Sayılar elle hesaplanacak şekilde seçilir: 32, 256, 1024 gibi ikinin kuvvetleri. <strong>⌈a/b⌉ = (a + b − 1) / b</strong> (yukarı yuvarlama), <strong>⌊a/b⌋</strong> C'nin tamsayı bölmesi. Her sorudan önce birimi yazın: thread mi, warp mı, blok mu, bayt mı, eleman mı?</p></div>
 
@@ -268,7 +268,7 @@ constant memory 64 KB = 16.384 float</div>
 2·1024³ = 2³¹ ≈ 2,15·10⁹ FLOP  →  2,15·10⁹ / 0,01 s ≈ 215 GFLOPS</div>
 
 <h2 id="donem">13 · Dönem geneli: speedup, Amdahl, Gustafson</h2>
-<p>Final CUDA ağırlıklı ama GPU hızlanması da aynı formüllerle sorulabilir (<a href="l1-performance.html">1.2</a>).</p>
+<p>Final genelde CUDA ağırlıklı ama GPU hızlanması da aynı formüllerle sorulabilir (<a href="l1-performance.html">1.2</a>).</p>
 <div class="formula-box">speedup = t_seri / t_paralel          verim = speedup / N
 Amdahl (sabit problem):     speedup = 1 / ((1 − α) + α / N)    sınır 1 / (1 − α)
 Gustafson (büyüyen problem): speedup = (1 − α) + α · N</div>

@@ -1,4 +1,4 @@
-// Content of the final cheat sheet (site/final-cheatsheet.html and its English twin).
+// Content of the A4 cheat sheet (site/final-cheatsheet.html and its English twin).
 // One entry per card, numbered by position: FRONT is printed side 1, BACK side 2.
 // Each side must fit one A4 page: check with the verify-site skill's cheatsheet-fit
 // (scrollHeight <= 1121 at 794 px) in both languages after any edit.
@@ -311,8 +311,8 @@ if (t == 0) {
     atomicAdd(out, input_s[0]);
 }`),
     note: {
-      tr: `Döngü başında tek sync yeter (vizede 2). out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+).`,
-      en: `One sync at the loop top (midterm had 2). Zero out first. atomicAdd: int, unsigned, float, double (CC 6.0+).` } },
+      tr: `Döngü başında tek sync yeter. out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+).`,
+      en: `One sync at the loop top is enough. Zero out first. atomicAdd: int, unsigned, float, double (CC 6.0+).` } },
   {
     title: same(`Warp shuffle`),
     code: {

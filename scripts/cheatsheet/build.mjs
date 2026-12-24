@@ -1,4 +1,4 @@
-// Writes the card grids of the final cheat sheet from cards.mjs.
+// Writes the card grids of the A4 cheat sheet from cards.mjs.
 //   node scripts/cheatsheet/build.mjs          rewrite both pages
 //   node scripts/cheatsheet/build.mjs --check  exit 1 if a page is out of date
 import { readFileSync, writeFileSync } from "node:fs";

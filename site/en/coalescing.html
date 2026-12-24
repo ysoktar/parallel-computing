@@ -16,7 +16,7 @@
 <main><div class="content">
 
 <h1>Coalescing: global memory transactions</h1>
-<p class="lead">The 32 threads of a warp go to global memory at the same time. If their addresses are next to each other, the hardware serves them all with one large read; if they are scattered, it reads again and again for the same data. This is the most important performance topic of the course: for midterm 2 and for the final.</p>
+<p class="lead">The 32 threads of a warp go to global memory at the same time. If their addresses are next to each other, the hardware serves them all with one large read; if they are scattered, it reads again and again for the same data. This is the most important performance topic of the course.</p>
 
 <div class="callout goals">
   <ul>
@@ -134,7 +134,7 @@ cudaMemcpy2D(devPtr, devPitch,            // destination and its pitch (GPU)
 <p>Pitch examples (256 B alignment): width 5, 50, 250 B → pitch 256; 500 B → 512; 700 B → 768.</p>
 
 <h2>Test code and the timing graph</h2>
-<p>A topic the instructor said may be on the exam: finding the GPU's memory transaction (segment, "chunk") size and its alignment rule <strong>by measuring</strong>. The two test kernels from the CUDA Best Practices Guide copy an array: one shifts the start by <code>offset</code> elements, the other makes threads read <code>stride</code> elements apart. Each value is timed (<code>cudaEventRecord</code>) and plotted.</p>
+<p>A topic the instructor said in 2026 may be on the exam: finding the GPU's memory transaction (segment, "chunk") size and its alignment rule <strong>by measuring</strong>. The two test kernels from the CUDA Best Practices Guide copy an array: one shifts the start by <code>offset</code> elements, the other makes threads read <code>stride</code> elements apart. Each value is timed (<code>cudaEventRecord</code>) and plotted.</p>
 <pre class="code" data-run="coalesce_bench.cu" data-title="offsetCopy and strideCopy">
 // Host: the code that launches the kernel
 dim3 block(256);                        // blockDim = (256, 1, 1)

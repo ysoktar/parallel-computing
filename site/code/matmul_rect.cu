@@ -1,4 +1,4 @@
-// Midterm 2 guide, worked example: <<<dim3(3,3), dim3(8,32)>>>. P is 96×24, M is 96×K, N is K×24.
+// 2026 midterm 2 worked example (now in 5.3 tiling): <<<dim3(3,3), dim3(8,32)>>>. P is 96×24, M is 96×K, N is K×24.
 // MatMul: every thread computes one element of P from global memory.
 // MatMulTiled: the same launch with shared tiles Mds[32][8] and Nds[8][8] (the blocks are not square).
 #include <cstdio>
@@ -88,12 +88,14 @@ int main() {
     printf("grid 3x3 blocks of 8x32 threads = %d threads, %d warps; P covers %d rows x %d cols\n",
            9 * 256, 9 * 8, 3 * 32, 3 * 8);
 
+    dim3 grid(3, 3);                                    // 3x3 blocks
+    dim3 block(BX, BY);                                 // 8 x 32 threads
     for (int v = 0; v < 2; v++) {                       // v = 0: MatMul, v = 1: MatMulTiled
         CHECK(cudaMemset(P, 0, sizeof hP));
         if (v == 0) {
-            MatMul<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
+            MatMul<<<grid, block>>>(M, N, P, K, C);
         } else {
-            MatMulTiled<<<dim3(3, 3), dim3(8, 32)>>>(M, N, P, K, C);
+            MatMulTiled<<<grid, block>>>(M, N, P, K, C);
         }
         CHECK(cudaGetLastError());
         CHECK(cudaDeviceSynchronize());

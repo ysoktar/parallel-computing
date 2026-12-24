@@ -19,12 +19,12 @@
     <div class="kicker"><span>BİL 455/533 Paralel Hesaplama · TOBB ETÜ · 2026 Güz · Toygar Akgün</span></div>
     <h1>Paralel Hesaplama</h1>
     <p class="question">Binlerce thread'i aynı anda nasıl çalıştırırız ve belleği nasıl besleriz?</p>
-    <p class="lead">Ders slaytlarını (Lecture 1–7) sırasıyla izleyen ders notları: çok çekirdekli sistemler, paralel program tasarımı, C++ thread'leri ve CUDA ile GPU programlama. Her sayfada çözümlü örnekler, etkileşimli şekiller ve sınama soruları var.</p>
+    <p class="lead">Ders slaytlarını (Lecture 1–8) sırasıyla izleyen ders notları: çok çekirdekli sistemler, paralel program tasarımı, C++ thread'leri ve CUDA ile GPU programlama. Her sayfada çözümlü örnekler, etkileşimli şekiller ve sınama soruları var.</p>
     <div class="btn-row" style="margin-top:1rem">
       <a class="btn primary" href="l1-intro.html">Lecture 1'den başla →</a>
       <a class="btn" href="l4-cuda-intro.html">CUDA'ya geç (Lecture 4)</a>
       <a class="btn" href="lab.html">İndeks laboratuvarı</a>
-      <a class="btn primary" href="mock-exam.html">Kod yazmalı 120 dk deneme</a>
+      <a class="btn" href="mock-exam.html">Kod yazmalı deneme sınavı</a>
     </div>
   </div>
   <div class="card">
@@ -34,10 +34,10 @@
 </section>
 
 <h2>Sayfalar</h2>
-<p>Sayfalar ders sırasını izler; her sayfanın sonundaki düğmeler bir sonraki alt sayfaya götürür. Sınav sayfaları en sonda.</p>
-<div class="callout note" data-label="Sıradaki sınav: final">
-  <p class="callout key" data-label="Final bitti"><a href="final-asked.html">Finalde sorulanlar</a>: sınavda çıkan soru tipleri, çözümleriyle.</p>
-  <p><strong>Final: 5 Aralık Cumartesi, 17:30–19:30, Mavi Amfi</strong> <span id="countdown"></span>. Bütün dönemden sorumlusunuz ama <strong>sınav tamamen CUDA</strong> (CPU multithreading ve texture memory sorusu yok) ve <strong>CUDA stream'leri ile ilgili soru var</strong>: <a href="l8-reduction.html">Lecture 8</a> (reduction, <a href="l8-shuffle.html">warp shuffle</a>, <a href="l8-streams.html">stream'ler</a>). Soru tiplerine göre çalışma: <a href="final-types.html">final soru tipleri</a>; bütün hesap soruları ve formülleri: <a href="final-calc.html">hesaplama soruları</a>. Kopya kâğıdı: tek A4, iki yüz, el yazısı; hesap makinesi yok. Bütün derslerin özeti ve final soruları: <a href="final-review.html">finale hazırlık</a>; ayrıntılı özet ve kazık sorular: <a href="final-prep.html">deli gibi finale hazırlık</a>. 2. vizede dışarıda kalan shared memory bank conflict'leri artık kapsamda (<a href="l6-memory-types.html">6.3 bank'lar</a>); <a href="l6-texture.html">6.4 texture</a> dönem konusu ama finalde sorulmayacak. Her alt sayfa kendi sorularıyla biter; her dersin son sayfasında özet, sık yapılan hatalar ve final tipi açık uçlu sorular var. 2. vize materyalleri: <a href="exam-midterm2.html">çalışma rehberi</a>, <a href="cheatsheet.html">hazır kopya kâğıdı</a>, <a href="mock-exam.html">kod yazmalı deneme</a>.</p>
+<p>Sayfalar ders sırasını izler; her sayfanın sonundaki düğmeler bir sonraki alt sayfaya götürür. Pratik ve sınav hazırlığı sayfaları en sonda.</p>
+<div class="callout note" data-label="Sınava hazırlık">
+  <p>Her alt sayfa kendi sorularıyla biter; her dersin son sayfasında özet, sık yapılan hatalar ve açık uçlu sorular var. Sınav dönemi için menünün sonundaki <strong>Pratik ve sınav hazırlığı</strong> bölümü: <a href="final-calc.html">hesap soruları ve formüller</a>, <a href="final-prep.html">CUDA tekrarı ve zor sorular</a>, <a href="mock-exam.html">kod yazmalı deneme sınavı</a>, <a href="final-cheatsheet.html">A4 kopya kâğıdı</a> ve <a href="final-asked.html">2026 finalinde çıkan sorular</a>.</p>
+  <p><strong>2026 güzünde</strong> 2. vize dönem başından 10 Kasım'a kadarki konuları kapsıyordu, ağırlık CUDA'daydı (Lecture 4–6); final tamamen CUDA'ydı (Lecture 4–8: texture ve CPU multithreading sorulmadı, stream sorusu vardı). Kopya kâğıdı tek A4, iki yüz, el yazısıydı; hesap makinesi yoktu. Kapsam ve kurallar dönemden döneme değişebilir, kendi döneminizin duyurularına bakın.</p>
 </div>
 <div class="callout note" data-label="Uygulama olarak kur, internetsiz kullan" id="app-box">
   <p><strong>Android / iPhone:</strong> siteyi internet varken Chrome'da (iPhone'da Safari) açın, menüden (⋮) <em>Uygulamayı yükle</em> veya <em>Ana ekrana ekle</em> deyin. Site açılır açılmaz bütün sayfalar telefona indirilir; aşağıda <strong>✓ Bütün site bu cihazda</strong> yazınca uçak modunda da çalışır. Ana ekrandaki ikondan, tarayıcı çubuğu olmadan açılır.</p>
@@ -55,6 +55,7 @@
   <li><strong>GPU'da veri paralelliği (L4–L5)</strong> Her veri elemanına bir thread: grid → blok → thread, <code>blockIdx/threadIdx</code> ile indeksleme, warp'lar, blok içi senkronizasyon ve shared memory ile tiling.</li>
   <li><strong>Belleği beslemek (L6)</strong> Hesap ucuz, bellek pahalı: register/shared sınırları, coalescing, pitch, shared memory bank'ları, constant ve texture bellek. Transpose örneği bunların hepsini bir araya getirir.</li>
   <li><strong>Hataları ve dallanmayı yönetmek (L7)</strong> Kernel hataları asenkron gelir: başlatmadan sonra <code>cudaGetLastError()</code>, sonra <code>cudaDeviceSynchronize()</code>. Warp tek komut sayacı paylaştığı için <code>if</code>'ler warp sınırına hizalanmalı; döngüler unrolling ve signed sayaçla hızlanır.</li>
+  <li><strong>Toplamak ve örtüştürmek (L8)</strong> Parallel reduction ağacı, warp shuffle ile register üzerinden toplama, stream'lerle kopya ve hesabı örtüştürmek.</li>
 </ol>
 
 <h2>Sitenin kullanımı</h2>
@@ -79,7 +80,7 @@
 <p>İlgili derslerin içine yerleştirilen uygulamalar: <a href="l1-performance.html">Amdahl hızlanması</a>, <a href="l2-patterns.html">geometrik ayrıştırma ve halo</a>, <a href="l3-threads.html">race condition</a>, <a href="l4-hierarchy.html">CUDA thread–matris indeksi</a>, <a href="l5-tiling.html">tiled matmul</a>, <a href="l6-memory-types.html">pitch ve coalescing</a>. Hücrenin üzerine gel, kodun nasıl vurgulandığını gör; tıklayıp seçimi sabitle.</p>
 <h2>Kaynaklar</h2>
 <ul>
-  <li>Ders slaytları: Lecture 1 (giriş), 2 (tasarım), 3 (thread'ler), 4 (CUDA'ya giriş), 5 (CUDA programlama), 6 (CUDA programlama arayüzü ve bellek), 7 (hata kontrolü ve kontrol akışı).</li>
+  <li>Ders slaytları: Lecture 1 (giriş), 2 (tasarım), 3 (thread'ler), 4 (CUDA'ya giriş), 5 (CUDA programlama), 6 (CUDA programlama arayüzü ve bellek), 7 (hata kontrolü ve kontrol akışı), 8 (reduction, warp shuffle, stream'ler).</li>
   <li>Alıştırmalar: Exercise 1–2 (C++ thread'leriyle histogram, integral dizi/görüntü, 2D konvolüsyon, matris çarpımı), Exercise 3–4 (aynılarının CUDA versiyonları). Örnek kodlar: semafor senkronizasyonu, texture ile görüntü döndürme (<code>texRotate.cu</code>).</li>
   <li>NVIDIA, <a href="https://docs.nvidia.com/cuda/archive/12.2.2/cuda-c-programming-guide/" target="_blank" rel="noopener">CUDA C++ Programming Guide</a> ve <a href="https://docs.nvidia.com/cuda/archive/12.2.2/cuda-c-best-practices-guide/" target="_blank" rel="noopener">Best Practices Guide</a> (slaytların önerdiği).</li>
   <li>M. Harris, <a href="https://developer.nvidia.com/blog/efficient-matrix-transpose-cuda-cc/" target="_blank" rel="noopener">An Efficient Matrix Transpose in CUDA C/C++</a> (transpose örneği).</li>

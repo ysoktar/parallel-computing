@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Final kopya kâğıdı · Paralel Hesaplama</title>
-<meta name="description" content="BİL 455/533 final için iki yüzü doldurulmuş A4 kopya kâğıdı taslağı: sadece CUDA (texture ve CPU multithreading yok), stream ve warp shuffle dahil.">
+<title>A4 kopya kâğıdı (CUDA) · Paralel Hesaplama</title>
+<meta name="description" content="BİL 455/533 CUDA konuları (Lecture 4–8) için iki yüzü doldurulmuş A4 kopya kâğıdı: indeks, kaynak, bellek, tiling, divergence, coalescing, bank, reduction, shuffle, stream ve warp shuffle dahil.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
@@ -14,12 +14,12 @@
 <body data-page="final-cheatsheet">
 <main><div class="content">
 
-<h1>Final kopya kâğıdı</h1>
-<p class="lead">Final için iki yüzlü A4 taslağı. Sınav tamamen CUDA; texture ve CPU multithreading yok, stream sorusu var. Kural: tek A4, iki yüz, <strong>el yazısı</strong> (fotokopi/çıktı olmaz), sınavdan önce kontrol edilir.</p>
+<h1>A4 kopya kâğıdı (CUDA)</h1>
+<p class="lead">CUDA konuları (Lecture 4–8) için doldurulmuş iki yüzlü A4. 2026 finalinde kural şuydu: tek A4, iki yüz, <strong>el yazısı</strong> (fotokopi/çıktı olmaz), sınavdan önce kontrol edilir. Kendi döneminizin kuralına ve kapsamına bakın.</p>
 
 <h2>Hazır taslak: el yazısıyla geçir</h2>
-<section class="copy-ready" aria-label="Final kopya kâğıdı">
-<p class="copy-ready-note">Kartları kendi el yazınla aktar; en çok karıştırdığın kartları büyük yaz. Ayrıntıları için: <a href="final-calc.html">hesaplama soruları</a>, <a href="final-types.html">final soru tipleri</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
+<section class="copy-ready" aria-label="A4 kopya kâğıdı">
+<p class="copy-ready-note">Kartları kendi el yazınla aktar; en çok karıştırdığın kartları büyük yaz. Ayrıntıları için: <a href="final-calc.html">hesaplama soruları</a>, <a href="final-prep.html">CUDA tekrarı</a>, <a href="l8-reduction.html">Lecture 8</a>.</p>
 <div class="copy-sheet-controls" role="group">
 <button type="button" data-copy-view="front" aria-pressed="false">Ön yüz</button>
 <button type="button" data-copy-view="back" aria-pressed="false">Arka yüz</button>
@@ -28,7 +28,7 @@
 </div>
 <div class="copy-sheet-pair" data-view="both">
 <article class="copy-sheet-page" data-sheet="front">
-<header class="copy-sheet-page-head"><strong>ÖN YÜZ · İNDEKS, KAYNAK, BELLEK, TILING, DIVERGENCE</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>ÖN YÜZ · İNDEKS, KAYNAK, BELLEK, TILING, DIVERGENCE</strong><span>BİL 455/533 · CUDA</span></header>
 <div class="copy-sheet-grid">
 <section class="copy-sheet-card" data-copy-card="1">
 <h3>1. İndeks, grid, warp</h3>
@@ -145,7 +145,7 @@ shfl_down dışı = kendi değeri, 0 değil          stream: pageable bellek -&g
 <footer class="copy-sheet-foot">1/2 · Önce koordinat ve kaynak hesabı, sonra kodu izle.</footer>
 </article>
 <article class="copy-sheet-page" data-sheet="back">
-<header class="copy-sheet-page-head"><strong>ARKA YÜZ · COALESCING, BANK, REDUCTION, SHUFFLE, STREAM</strong><span>BİL 455/533 · Final</span></header>
+<header class="copy-sheet-page-head"><strong>ARKA YÜZ · COALESCING, BANK, REDUCTION, SHUFFLE, STREAM</strong><span>BİL 455/533 · CUDA</span></header>
 <div class="copy-sheet-grid">
 <section class="copy-sheet-card" data-copy-card="9">
 <h3>9. Coalescing (global)</h3>
@@ -205,7 +205,7 @@ for (int s = B/2; s &gt;= 1; s /= 2) {
 if (t == 0) {
     atomicAdd(out, input_s[0]);
 }</pre>
-<p>Döngü başında tek sync yeter (vizede 2). out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
+<p>Döngü başında tek sync yeter. out önce 0. atomicAdd: int, unsigned, float, double (CC 6.0+).</p>
 </section>
 <section class="copy-sheet-card" data-copy-card="13">
 <h3>13. Warp shuffle</h3>
@@ -255,7 +255,7 @@ cudaDeviceSynchronize();  // CPU okumadan önce</pre>
 <p>Aynı stream sıralı, farklılar örtüşür. Callback'te CUDA çağrısı yok; data callback bitene kadar yaşamalı.</p>
 </section>
 </div>
-<footer class="copy-sheet-foot">2/2 · Sınav tamamen CUDA. Başarılar!</footer>
+<footer class="copy-sheet-foot">2/2 · Başarılar!</footer>
 </article>
 </div>
 </section>

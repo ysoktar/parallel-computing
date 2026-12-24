@@ -193,7 +193,44 @@ __global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
 <div class="wgt-mount" data-widget="tiling"></div>
 <h3>Apply: M, N and P tile loads beside the code</h3>
 <div data-learning="tile"></div>
-<p>The same idea with a non-square block (e.g. <code>dim3(8,32)</code>): <a href="exam-midterm2.html#the-tiled-shared-memory-version-with-the-same-configuration">the solution in the midterm 2 guide</a>.</p>
+<h3>A non-square block: tiled matmul with an 8×32 block</h3>
+<p>The 2026 midterm 2 gave the configuration <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> and asked for the shared-memory version of the same kernel.</p>
+<p>The tiled kernel in the slides assumes a square <code>TILE_WIDTH × TILE_WIDTH</code> block (<code>Mds[ty][tx]</code>, <code>Nds[ty][tx]</code>, each thread loads one element of each matrix). With 8×32 blocks this does not work directly; the P tile is <strong>32 rows × 8 columns</strong>. Choosing a phase width (along k) of <code>TK = 8</code>:</p>
+<pre class="code" data-run="matmul_rect.cu" data-title="Tiled matmul for 8×32 blocks (P: 96×24, M: 96×K, N: K×24)">
+#define BX 8    // blockDim.x  = number of columns of the P tile
+#define BY 32   // blockDim.y  = number of rows of the P tile
+#define TK 8    // width taken along k in each phase
+
+__global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
+{
+    __shared__ float Mds[BY][TK];   // 32×8 = 256 elements: every thread loads one
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 elements: only threads with ty &lt; 8 load
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int row = blockIdx.y * BY + ty;
+    int col = blockIdx.x * BX + tx;
+    float sum = 0;
+    for (int m = 0; m &lt; K / TK; ++m) {
+        Mds[ty][tx] = M[row * K + (m * TK + tx)];
+        if (ty &lt; TK)
+            Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
+        __syncthreads();                  // tiles completely filled (OUTSIDE the if!)
+        for (int k = 0; k &lt; TK; ++k)
+            sum += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                  // nobody overwrites for the next phase before all are done
+    }
+    P[row * Pcols + col] = sum;
+}
+
+dim3 grid(3, 3);       // 3×3 blocks of 8×32 threads
+dim3 block(BX, BY);
+MatMulTiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(M, N, P, K, C);   // C = 24 columns
+</pre>
+<ul>
+  <li>Shared memory per block: (32·8 + 8·8)·4 B = 1280 B.</li>
+  <li>Global reads: one block reads 32×K elements of M and K×8 of N = 40K; the naive version reads 256 threads × 2K = 512K. Reduction 512/40 = <strong>12.8×</strong>. General formula (BX×BY block): <code>2·BX·BY / (BX + BY)</code>; for a square T×T this reduces to <code>T</code> (the slides' "16×16 → 16 times").</li>
+  <li>Alternative: <code>TK = 32</code> with <code>Mds[32][32]</code> (each thread loads 4 elements) and <code>Nds[32][8]</code> (each thread 1). Fewer phases, more shared memory. Whichever you choose in the exam, write clearly <strong>who loads what</strong> and the <strong>two <code>__syncthreads()</code></strong>.</li>
+</ul>
 
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">

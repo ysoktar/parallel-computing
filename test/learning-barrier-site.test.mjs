@@ -11,7 +11,6 @@ test("block-wide barrier teaching lives at synchronization section, in both lang
    const before=page.lastIndexOf("<h2>",idx),after=page.indexOf("<h2>",idx);
    assert.ok(page.slice(before,idx).includes("__syncthreads"),"should be in synchronization section");
    assert.ok(after>idx);
-   assert.ok(src(prefix+"exam-midterm2.html").includes('data-learning="barrier"'));
  }
 });
 test("the barrier control is linked to displayed CUDA source, not a timing claim",()=>{

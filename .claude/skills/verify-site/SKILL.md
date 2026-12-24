@@ -1,6 +1,6 @@
 ---
 name: verify-site
-description: Launch and drive the BİL 455/533 Parallel Computing study site (static HTML/JS, Turkish site/ and English site/en/) in real Chromium to prove a change works — widgets, the two-page final cheat sheet, header theme/language controls, the mock exam, and page health. Use after editing anything under site/ or scripts/, before merging, or when asked to check the site.
+description: Launch and drive the BİL 455/533 Parallel Computing study site (static HTML/JS, Turkish site/ and English site/en/) in real Chromium to prove a change works — widgets, the two-page A4 cheat sheet, header theme/language controls, the mock exam, and page health. Use after editing anything under site/ or scripts/, before merging, or when asked to check the site.
 ---
 
 # Verify the study site
