@@ -15,8 +15,8 @@
     { "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Final kopya kâğıdı", "url": "./final-cheatsheet.html" },
-    { "name": "Deli gibi finale hazırlık", "url": "./final-prep.html" },
+    { "name": "A4 kopya kâğıdı", "url": "./cheatsheet.html" },
+    { "name": "CUDA tekrarı", "url": "./cuda-review.html" },
     { "name": "English", "url": "./en/index.html" }
   ]
 }

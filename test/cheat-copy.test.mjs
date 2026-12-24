@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const src=p=>readFileSync(new URL("../site/"+p,import.meta.url),"utf8");
 
 test("the A4 cheat sheet is a complete hand-copyable two-sided reference in both languages",()=>{
- for(const file of ["final-cheatsheet.html","en/final-cheatsheet.html"]){
+ for(const file of ["cheatsheet.html","en/cheatsheet.html"]){
   const html=src(file);
   assert.match(html,/class="copy-sheet-page[^"]*"[^>]*data-sheet="front"/);
   assert.match(html,/class="copy-sheet-page[^"]*"[^>]*data-sheet="back"/);

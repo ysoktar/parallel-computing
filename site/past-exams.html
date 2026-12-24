@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geçmiş sınav: 2026 finali · Paralel Hesaplama</title>
+<title>Geçmiş sınavlar · Paralel Hesaplama</title>
 <meta name="description" content="5 Aralık 2026 finalinde çıkan soru tipleri (öğrenci notlarından): SM'ye sığan thread ve shared memory, pinned bellek, 2 ve 3 aşamalı stream pipeline, shuffle kullanmadan max reduction ve onu atomic'e çevirip iyileştirmek, for ve if içeren kernel'de aktif geçiş yüzdesi. Her biri çözümüyle.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 <script type="module" src="js/layout.js"></script>
 </head>
-<body data-page="final-asked">
+<body data-page="past-exams">
 <main><div class="content">
 
-<h1>Geçmiş sınav: 2026 finali</h1>
-<p class="lead">2026 güz dönemi finalinde (5 Aralık 2026) çıkan sorular; sonraki dönemlerde benzer soru tipleri beklenebilir. Sınav alt şıkları olan 4 sorudan oluşuyordu; aşağıda alt şıklar konularına göre ayrı ayrı çözüldü. Sorular sınavdan çıkan öğrencilerin anlattıklarından <strong>yeniden kuruldu</strong>: sayılar ve ifadeler birebir aynı değil, ama soru tipi ve çözüm yolu aynı. Her sorunun altında çözümü ve sitede ilgili konunun yeri var.</p>
+<h1>Geçmiş sınavlar</h1>
+<p class="lead">Dersin geçmiş sınavlarında çıkan sorular, çözümleriyle. Bu sayfadaki sınav <strong>2026 güz finali</strong> (5 Aralık 2026, 2 saat): tamamen CUDA (Lecture 4–8; CPU thread'leri ve texture sorulmadı), kopya kâğıdı tek A4, iki yüz, el yazısı; hesap makinesi yok. Aynı dönemin 2. vizesi dönem başından 10 Kasım'a kadarki konuları kapsıyordu, ağırlık CUDA'daydı (Lecture 4–6); oradan bir soru <a href="l5-tiling.html">5.3</a>'te çözüldü. Final alt şıkları olan 4 sorudan oluşuyordu; aşağıda alt şıklar konularına göre ayrı ayrı çözüldü. Sorular sınavdan çıkan öğrencilerin anlattıklarından <strong>yeniden kuruldu</strong>: sayılar ve ifadeler birebir aynı değil, ama soru tipi ve çözüm yolu aynı. Her sorunun altında çözümü ve sitede ilgili konunun yeri var.</p>
 
 <div class="callout key" data-label="Kısa liste">
 <ol>
@@ -89,7 +89,7 @@ shared/blok = 0 ise shared sınırı yoktur, o terim atlanır</div>
 <p>(f) Aynı anda 6 blok/SM · 28 SM = 168 blok çalışır ⇒ ⌈1000 / 168⌉ = <strong>6 dalga</strong> (5 tam dalga = 840 blok, son dalgada 160 blok).</p>
 <p>(g) Tabloda "2 kopya motoru" yazıyor: H2D ve D2H aynı anda yürüyebilir, yani <strong>3 aşamalı</strong> pipeline mümkün. Kırılma noktası 12,7 TFLOPS / 360 GB/s ≈ <strong>35 FLOP/B</strong>; 8 &lt; 35 olduğu için kernel <strong>bellek sınırlı</strong>: ulaşılabilir hız ≈ 8 · 360 = 2,9 TFLOPS (tepenin ~%23'ü).</p>
 </div>
-<p>Konu anlatımı: <a href="final-calc.html#occupancy">hesaplama soruları, occupancy</a>.</p>
+<p>Konu anlatımı: <a href="calculations.html#occupancy">hesaplama soruları, occupancy</a>.</p>
 
 <h2 id="pinned">2 · Pinned bellek</h2>
 <p>Bu alt şık, <a href="#neden-shared">L1 ve shared memory</a> sorusuyla aynı sorunun içindeydi (3. soru).</p>
@@ -293,7 +293,7 @@ tur sayısı farklıysa: warp, en çok tur atan thread kadar döner</div>
 <p>(b) Aktif toplam 8 + 16 + 24 + 32 = 80; olası 4 · 32 = 128 ⇒ 80 / 128 = <strong>%62,5</strong>.</p>
 <p>(c) <code>threadIdx.x / 8</code> de 0, 1, 2, 3 değerlerini alır ve her birinden 8 lane var (ardışık bloklar hâlinde). Aktif sayılar yine 8, 16, 24, 32 ⇒ yine 4 geçiş ve <strong>%62,5</strong>. Hangi lane'lerin aktif olduğu değişir, sayısı değişmez. (Fark sadece warp'tan büyük gruplarda ortaya çıkar: koşul 32'nin katı gruplara göre bölünüyorsa bütün warp ya girer ya girmez ve divergence olmaz.)</p>
 </div>
-<p>Konu anlatımı: <a href="final-calc.html#divergence">hesaplama soruları, divergence</a>.</p>
+<p>Konu anlatımı: <a href="calculations.html#divergence">hesaplama soruları, divergence</a>.</p>
 
 <h2 id="neden-shared">6 · L1 cache varken shared memory neden var?</h2>
 <p>Pinned bellek sorusuyla (<a href="#pinned">2</a>) <strong>aynı sorunun</strong> (3. soru) alt şıklarından biri: <em>"L1 cache olmasına rağmen shared memory neden var? Nedenlerini sayın (çoğu donanımla, biri ikisi yazılımla ilgili) ve birini örnekle açıklayın."</em> Yeni GPU'larda L1 ve shared memory aynı yonga üstü SRAM'dir, yani ham hızları yakındır. Fark, <strong>kimin yönettiğinde</strong>: L1'i donanım yönetir, shared memory'yi programcı.</p>

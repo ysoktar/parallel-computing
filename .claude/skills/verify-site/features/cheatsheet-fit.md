@@ -1,6 +1,6 @@
 # A4 cheat sheet fit
 
-`final-cheatsheet.html` is the printable two-sided sheet students take into the exam. Each side must fit one A4 page.
+`cheatsheet.html` is the printable two-sided sheet students take into the exam. Each side must fit one A4 page.
 
 ## Sub-features
 

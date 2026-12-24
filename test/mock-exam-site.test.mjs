@@ -13,7 +13,7 @@ test("both language exams are fully integrated with navigation, index and the CU
   assert.match(html,/id="mock-exam"/);
   assert.match(html,/120/);
   assert.match(src(lang+"index.html"),/href="mock-exam\.html"/);
-  assert.match(src(lang+"final-prep.html"),/href="mock-exam\.html"/);
+  assert.match(src(lang+"cuda-review.html"),/href="mock-exam\.html"/);
  }
 });
 test("mock-exam UI supports timer, editable code, keyboard grid, local progress and revealed rubrics",()=>{

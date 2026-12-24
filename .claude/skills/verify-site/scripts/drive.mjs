@@ -48,7 +48,7 @@ const features = {
   // Final cheat sheet must stay exactly two A4 pages (scrollHeight <= 1121 at 794 px width).
   async "cheatsheet-fit"() {
     await page.setViewportSize({ width: 1000, height: 1200 });
-    await page.goto(base + "final-cheatsheet.html", { waitUntil: "networkidle" });
+    await page.goto(base + "cheatsheet.html", { waitUntil: "networkidle" });
     for (const side of ["front", "back"]) {
       await page.click(`[data-copy-view="${side}"]`);
       const el = page.locator(`.copy-sheet-page[data-sheet="${side}"]`);

@@ -134,7 +134,7 @@ cudaMemcpy2D(devPtr, devPitch,            // hedef ve pitch'i (GPU)
 <p>Pitch örnekleri (256 B hizalama): genişlik 5, 50, 250 B → pitch 256; 500 B → 512; 700 B → 768.</p>
 
 <h2>Test kodu ve zaman grafiği</h2>
-<p>Hocanın 2026'da sınavda çıkabilir dediği konu: GPU'nun bellek transaction (segment, "chunk") boyutunu ve hizalama kuralını <strong>ölçerek</strong> bulmak. CUDA Best Practices Guide'daki iki test kernel'i bir diziyi kopyalar: biri başlangıcı <code>offset</code> eleman kaydırır, öbürü thread'leri <code>stride</code> eleman aralıklı okutur. Her değer için süre ölçülür (<code>cudaEventRecord</code>) ve grafiği çizilir.</p>
+<p>Hocanın sınavda çıkabilir dediği konu: GPU'nun bellek transaction (segment, "chunk") boyutunu ve hizalama kuralını <strong>ölçerek</strong> bulmak. CUDA Best Practices Guide'daki iki test kernel'i bir diziyi kopyalar: biri başlangıcı <code>offset</code> eleman kaydırır, öbürü thread'leri <code>stride</code> eleman aralıklı okutur. Her değer için süre ölçülür (<code>cudaEventRecord</code>) ve grafiği çizilir.</p>
 <pre class="code" data-run="coalesce_bench.cu" data-title="offsetCopy ve strideCopy">
 // Host: kernel'i başlatan kod
 dim3 block(256);                        // blockDim = (256, 1, 1)
