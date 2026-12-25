@@ -118,9 +118,9 @@ function buildHeader() {
     const open = document.body.classList.toggle("nav-open");
     menu.setAttribute("aria-expanded", String(open));
   });
-  const brand = h("a", { class: "brand", href: "index.html" });
+  const brand = h("a", { class: "brand", href: "index.html", "aria-label": tl("Paralel Hesaplama: ana sayfa", "Parallel Computing: home") });
   brand.innerHTML = LOGO;
-  brand.append(h("span", { class: "brand-title" }, tl("Paralel Hesaplama", "Parallel Computing")), h("span", { class: "brand-sub" }, tl("BİL 455/533 · TOBB ETÜ", "BİL 455/533 · TOBB ETÜ")));
+  brand.append(h("span", { class: "brand-title" }, tl("Paralel Hesaplama", "Parallel Computing")), h("span", { class: "brand-short", "aria-hidden": "true" }, tl("Paralel", "Parallel")), h("span", { class: "brand-sub" }, tl("BİL 455/533 · TOBB ETÜ", "BİL 455/533 · TOBB ETÜ")));
   const gh = h("a", { class: "icon-btn", href: REPO, target: "_blank", rel: "noopener", title: tl("GitHub'daki kaynak kod", "Source code on GitHub"), "aria-label": tl("GitHub'daki kaynak kod", "Source code on GitHub") });
   gh.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.5.8.5 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z"/></svg>';
   const id = document.body.dataset.page || "index";
@@ -265,7 +265,6 @@ export function enhanceQuizzes(root = document) {
 function buildKicker(info) {
   if (!info || info.id === "index") return null;
   const k = h("div", { class: "kicker" }, h("span", {}, info.part));
-  if (info.lec) k.append(h("span", { class: "chip", title: tl("Ders slaytı", "Lecture slides") }, "Lecture " + info.lec.slice(1)));
   return k;
 }
 

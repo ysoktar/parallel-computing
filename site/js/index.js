@@ -12,6 +12,6 @@ for (const p of NAV.slice(1).filter((p) => !p.lecture)) {
 
 const lec = $("#lectures");
 if (lec) for (const p of NAV.filter((p) => p.lecture)) {
-  lec.append(h("li", {}, h("a", { href: `${p.items[0].id}.html` }, tx(p, "part")),
-    h("div", { class: "small muted" }, p.items.map((it) => `${it.num} ${tx(it, "title")}`).join(" · "))));
+  lec.append(h("li", { class: "lec-card" }, h("a", { class: "lec-card-title", href: `${p.items[0].id}.html` }, tx(p, "part")),
+    h("ul", {}, ...p.items.map((it) => h("li", {}, h("a", { href: `${it.id}.html` }, h("span", { class: "lec-step-num" }, it.num), " ", tx(it, "title")))))));
 }
